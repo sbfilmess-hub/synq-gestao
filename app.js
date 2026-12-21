@@ -95,7 +95,7 @@ export function parseVideo(raw) {
 function autoCover(v) {
   if (!v) return "";
   if (v.provider === "youtube") return `https://i.ytimg.com/vi/${v.id}/maxresdefault.jpg`;
-  if (v.provider === "drive") return `https://drive.google.com/thumbnail?id=${v.id}&sz=w1920`;
+  if (v.provider === "drive") return `https://drive.google.com/thumbnail?id=${v.id}&sz=w2560`;
   if (v.provider === "vimeo") return `https://vumbnail.com/${v.id}.jpg`;
   return "";
 }
@@ -1290,8 +1290,10 @@ function openPlayer(item, opts = {}) {
 
   const directStream = v.provider === "file" ? v.id : (v.provider === "drive" ? streamUrl(item) : "");
   if (directStream) {
+    const posterUrl = coverOf(item);
     videoEl = h("video", {
       src: directStream,
+      poster: posterUrl || null,
       controls: true,
       autoplay: true,
       playsinline: true,
@@ -1300,15 +1302,23 @@ function openPlayer(item, opts = {}) {
       "x-webkit-airplay": "allow",
       airplay: "allow",
     });
+    videoEl.volume = 1;
+    const bufEl = h("div", { class: "cx-pl-buf", "aria-hidden": "true" }, h("div", { class: "spinner" }));
+    const hideBuf = () => bufEl.classList.add("hidden");
+    const showBuf = () => { if (videoEl) bufEl.classList.remove("hidden"); };
+    videoEl.addEventListener("loadstart", showBuf);
+    videoEl.addEventListener("waiting", showBuf);
+    videoEl.addEventListener("canplay", hideBuf);
+    videoEl.addEventListener("playing", hideBuf);
+    videoEl.addEventListener("pause", () => { hideBuf(); persistPos(false); });
     videoEl.addEventListener("loadedmetadata", () => {
       if (savedPos?.t > 10 && (!videoEl?.duration || savedPos.t < videoEl.duration - 20)) {
         videoEl.currentTime = savedPos.t;
         toast("Continuando de " + fmtTime(savedPos.t));
       }
     }, { once: true });
-    videoEl.addEventListener("pause", () => persistPos(false));
-    videoEl.addEventListener("ended", () => { persistPos(true); showUpNext(); });
-    const wrap = h("div", { style: { width: "100%", height: "100%" } }, videoEl);
+    videoEl.addEventListener("ended", () => { hideBuf(); persistPos(true); showUpNext(); });
+    const wrap = h("div", { style: { position: "relative", width: "100%", height: "100%" } }, videoEl, bufEl);
     if (v.provider === "drive") {
       videoEl.addEventListener("error", () => {
         if (!wrap.isConnected) return;
@@ -2337,12 +2347,14 @@ function readLocalVideoMeta(file) {
         const vw = v.videoWidth || 0;
         const vh = v.videoHeight || 0;
         if (!vw || !vh) return finish({ duration: durationTxt, posterBlob: null, posterPreviewUrl: "" });
-        const tw = 1280;
-        const th = 720;
+        const tw = vw >= 2560 ? 2560 : 1920;
+        const th = vw >= 2560 ? 1440 : 1080;
         const canvas = document.createElement("canvas");
         canvas.width = tw;
         canvas.height = th;
         const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
         const scale = Math.max(tw / vw, th / vh);
         const sw = vw * scale;
         const sh = vh * scale;
@@ -2350,7 +2362,7 @@ function readLocalVideoMeta(file) {
         canvas.toBlob((blob) => {
           const preview = blob ? URL.createObjectURL(blob) : "";
           finish({ duration: durationTxt, posterBlob: blob || null, posterPreviewUrl: preview });
-        }, "image/jpeg", 0.82);
+        }, "image/jpeg", 0.92);
       } catch {
         finish({ duration: durationTxt, posterBlob: null, posterPreviewUrl: "" });
       }
@@ -2361,7 +2373,7 @@ function readLocalVideoMeta(file) {
       try {
         const d = v.duration || 0;
         if (d > 0 && isFinite(d)) {
-          v.currentTime = Math.min(3, Math.max(0.5, d * 0.12));
+          v.currentTime = Math.min(8, Math.max(1.5, d * 0.15));
         } else {
           captureFrame();
         }

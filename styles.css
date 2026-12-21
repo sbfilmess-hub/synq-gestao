@@ -537,7 +537,9 @@ body, .ed-films, .ed-footer { background: #000; }
 .cx-pl-bts { display: flex; align-items: center; gap: 8px; flex: none; }
 .cx-pl-stage { display: grid; place-items: center; padding: 0 clamp(0px, 2vw, 24px) max(16px, env(safe-area-inset-bottom)); min-height: 0; position: relative; }
 .cx-pl-box { width: min(100%, calc((100vh - 96px) * 16 / 9)); aspect-ratio: 16 / 9; background: #000; border-radius: 6px; overflow: hidden; box-shadow: 0 30px 90px rgba(0,0,0,.75); }
-.cx-pl-box iframe, .cx-pl-box video { width: 100%; height: 100%; border: 0; display: block; background: #000; }
+.cx-pl-box iframe, .cx-pl-box video { width: 100%; height: 100%; border: 0; display: block; background: #000; object-fit: contain; }
+.cx-pl-buf { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; background: rgba(0,0,0,.22); transition: opacity .25s ease; z-index: 3; }
+.cx-pl-buf.hidden { opacity: 0; visibility: hidden; }
 .cx-player:fullscreen .cx-pl-box, .cx-player:-webkit-full-screen .cx-pl-box { width: 100%; height: 100%; border-radius: 0; aspect-ratio: auto; }
 @media (max-width: 640px) {
   .cx-pl-topo { flex-wrap: wrap; }
