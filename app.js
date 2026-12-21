@@ -2212,6 +2212,83 @@ function escapeDriveQuery(val) {
   return String(val || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }
 
+/* ===================== apagar no Google Drive (vai para a Lixeira do Drive, recuperável por 30 dias) ===================== */
+function driveFileIdOf(u) {
+  const raw = (u || "").trim();
+  if (!raw) return "";
+  const v = parseVideo(raw);
+  if (v?.provider === "drive") return v.id;
+  const m = raw.match(/googleusercontent\.com\/d\/([A-Za-z0-9_-]{20,})/) || raw.match(/drive\.google\.com\/(?:thumbnail|uc)\?(?:.*&)?id=([A-Za-z0-9_-]{20,})/);
+  return m ? m[1] : "";
+}
+async function driveTrash(id) {
+  if (!id) return false;
+  try {
+    await driveApiFetch(`https://www.googleapis.com/drive/v3/files/${id}?supportsAllDrives=true`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ trashed: true }),
+    });
+    return true;
+  } catch (e) {
+    if (/not found|404/i.test(e?.message || "")) return true; // já não existe
+    console.warn("Drive: não foi possível apagar", id, e);
+    return false;
+  }
+}
+async function driveParentOf(id) {
+  if (!id) return "";
+  try {
+    const res = await driveApiFetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=parents&supportsAllDrives=true`);
+    const d = await res.json();
+    return d?.parents?.[0] || "";
+  } catch { return ""; }
+}
+async function driveFolderIsEmpty(folderId) {
+  try {
+    const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
+    const res = await driveApiFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&pageSize=1&supportsAllDrives=true&includeItemsFromAllDrives=true`);
+    const d = await res.json();
+    return !(d?.files?.length);
+  } catch { return false; }
+}
+/* Apaga os arquivos (filme, capa) e a pasta do tipo se ela ficar vazia */
+async function driveDeleteFiles(urls) {
+  const ids = [...new Set(urls.map(driveFileIdOf).filter(Boolean))];
+  if (!ids.length) return { ok: true, count: 0 };
+  const folders = new Set();
+  for (const id of ids) { const p = await driveParentOf(id); if (p) folders.add(p); }
+  let okAll = true;
+  for (const id of ids) okAll = (await driveTrash(id)) && okAll;
+  for (const f of folders) {
+    if (f === driveSession.rootFolder?.id) continue;
+    if (await driveFolderIsEmpty(f)) await driveTrash(f);
+  }
+  return { ok: okAll, count: ids.length };
+}
+/* Apaga a pasta inteira do casal (com todos os filmes, capas e fundo) */
+async function driveDeleteGallery(data) {
+  const urls = [];
+  (data.videos || []).forEach((v) => urls.push(v.url, v.download, v.cover));
+  urls.push(data.heroBackground, data.heroCover);
+  const ids = [...new Set(urls.map(driveFileIdOf).filter(Boolean))];
+  if (!ids.length) return { ok: true, count: 0 };
+  // pasta do casal = avó do arquivo (Galeria SB Filmes / Casal / Tipo / arquivo)
+  const coupleFolders = new Set();
+  for (const id of ids) {
+    const typeFolder = await driveParentOf(id);
+    const couple = typeFolder ? await driveParentOf(typeFolder) : "";
+    if (couple && couple !== driveSession.rootFolder?.id && couple !== "root") coupleFolders.add(couple);
+  }
+  let okAll = true;
+  if (coupleFolders.size) {
+    for (const f of coupleFolders) okAll = (await driveTrash(f)) && okAll;
+  } else {
+    for (const id of ids) okAll = (await driveTrash(id)) && okAll;
+  }
+  return { ok: okAll, count: ids.length };
+}
+
 async function driveApiFetch(url, init = {}) {
   const token = await ensureDriveToken();
   const headers = new Headers(init.headers || {});
@@ -3150,9 +3227,11 @@ async function renderEditor(uid) {
             signal: ctrl.signal,
             onProgress: (p) => renderUploadProgress(progBox, p, p.pct < 100 ? () => ctrl.abort() : null),
           });
+          const oldFiles = [v.url, v.download, v.cover].filter((u) => driveFileIdOf(u) && driveFileIdOf(u) !== res.fileId);
           v.url = res.viewUrl;
           v.download = res.viewUrl;
           if (res.coverUrl) v.cover = res.coverUrl;
+          if (oldFiles.length) driveDeleteFiles(oldFiles).catch(() => {});
           if (meta.duration) v.duration = meta.duration;
           updThumb();
           updStatus();
@@ -3200,7 +3279,23 @@ async function renderEditor(uid) {
             h("label", { class: "hero-toggle" }, radio, v.id === heroId ? "Destaque da tela inicial" : "Usar como destaque"),
             h("button", { class: "icon-btn", title: "Subir", disabled: i === 0, onclick: () => { [videos[i - 1], videos[i]] = [videos[i], videos[i - 1]]; markDirty(); drawVideos(); } }, icon("up")),
             h("button", { class: "icon-btn", title: "Descer", disabled: i === videos.length - 1, onclick: () => { [videos[i + 1], videos[i]] = [videos[i], videos[i + 1]]; markDirty(); drawVideos(); } }, icon("chevronDown")),
-            h("button", { class: "btn btn-danger btn-sm", onclick: () => { if (!confirm(`Remover “${v.title || "este vídeo"}”?`)) return; videos.splice(i, 1); if (heroId === v.id) heroId = videos[0]?.id || ""; markDirty(); drawVideos(); } }, "Remover"))));
+            h("button", { class: "btn btn-danger btn-sm", onclick: async (ev) => {
+              const hasDrive = [v.url, v.download, v.cover].some(driveFileIdOf);
+              if (!confirm(`Remover “${v.title || "este vídeo"}”?` + (hasDrive ? "\n\nO arquivo também será apagado do Google Drive (fica 30 dias na Lixeira do Drive)." : ""))) return;
+              const btn = ev.currentTarget; btn.disabled = true; btn.textContent = "Apagando…";
+              const removed = { url: v.url, download: v.download, cover: v.cover };
+              videos.splice(i, 1);
+              if (heroId === v.id) heroId = videos[0]?.id || "";
+              markDirty(); drawVideos();
+              if (!isNew) { try { await persistAfterUpload(); } catch (e) { toast(authError(e), true); } }
+              if (hasDrive) {
+                try {
+                  const r = await driveDeleteFiles([removed.url, removed.download, removed.cover]);
+                  toast(r.ok ? "Vídeo removido da galeria e do Google Drive." : "Vídeo removido da galeria, mas não consegui apagar no Drive. Apague manualmente na pasta.", !r.ok);
+                  fetchDriveAbout().then(notifyDrive).catch(() => {});
+                } catch (e) { toast("Vídeo removido da galeria. Conecte o Google Drive para apagar o arquivo lá.", true); }
+              } else toast("Vídeo removido.");
+            } }, "Remover"))));
 
       card.addEventListener("dragover", (e) => {
         if (e.dataTransfer?.types?.includes("Files")) { e.preventDefault(); card.classList.add("dragover"); }
@@ -3244,6 +3339,9 @@ async function renderEditor(uid) {
     class: "btn btn-danger btn-sm",
     type: "button",
     onclick: async () => {
+      const oldBg = heroBackground;
+      if (driveFileIdOf(oldBg) && !confirm("Remover o vídeo de fundo? O arquivo também será apagado do Google Drive.")) return;
+      if (driveFileIdOf(oldBg)) driveDeleteFiles([oldBg]).catch(() => {});
       heroBackground = "";
       bgProgBox.className = "hidden";
       markDirty();
@@ -3276,6 +3374,7 @@ async function renderEditor(uid) {
         signal: ctrl.signal,
         onProgress: (p) => renderUploadProgress(bgProgBox, p, p.pct < 100 ? () => ctrl.abort() : null),
       });
+      if (driveFileIdOf(heroBackground) && driveFileIdOf(heroBackground) !== res.fileId) driveDeleteFiles([heroBackground]).catch(() => {});
       heroBackground = res.viewUrl;
       updBgCard();
       markDirty();
@@ -3306,6 +3405,7 @@ async function renderEditor(uid) {
     class: "btn btn-danger btn-sm",
     type: "button",
     onclick: async () => {
+      if (driveFileIdOf(heroCover)) driveDeleteFiles([heroCover]).catch(() => {});
       heroCover = "";
       markDirty();
       updCovCard();
@@ -3339,6 +3439,7 @@ async function renderEditor(uid) {
       const ext = extMatch ? extMatch[1].toLowerCase() : ".jpg";
       const res = await uploadSmallImageToDrive({ blob: file, fileName: `capa${ext}`, folderId: videoFolder.id });
       if (!res?.imageUrl) throw new Error("Não foi possível salvar a foto de capa.");
+      if (driveFileIdOf(heroCover)) driveDeleteFiles([heroCover]).catch(() => {});
       heroCover = res.imageUrl;
       updCovCard();
       markDirty();
@@ -3480,8 +3581,13 @@ async function renderEditor(uid) {
   const leftActions = isNew ? [] : [
     h("a", { class: "btn btn-line", href: "#/galeria/" + uid, style: { textDecoration: "none" } }, "Ver como cliente"),
     h("button", { class: "btn btn-danger", onclick: async () => {
-        if (!confirm(`Apagar a galeria de “${data.coupleName}”? O casal perde o acesso aos filmes. Isso não pode ser desfeito.`)) return;
+        if (!confirm(`Apagar a galeria de “${data.coupleName}”?\n\nO casal perde o acesso e a pasta do casal no Google Drive (filmes, capas e fundo) também é apagada — fica 30 dias na Lixeira do Drive.`)) return;
         try {
+          let driveMsg = "";
+          try {
+            const r = await driveDeleteGallery(data);
+            if (r.count) driveMsg = r.ok ? " e do Google Drive" : " (não consegui apagar tudo no Drive — confira a pasta)";
+          } catch { driveMsg = " (conecte o Google Drive para apagar os arquivos lá)"; }
           if (data.shareToken) {
             try { await fb.deleteDoc(fb.doc(fb.db, "shares", data.shareToken)); } catch {}
             try { await fb.deleteDoc(fb.doc(fb.db, "galleryFavorites", data.shareToken)); } catch {}
@@ -3490,7 +3596,7 @@ async function renderEditor(uid) {
             try { await fb.deleteDoc(fb.doc(fb.db, "invites", data.inviteCode)); } catch {}
           }
           await fb.deleteDoc(fb.doc(fb.db, "galleries", uid));
-          toast("Galeria apagada.");
+          toast("Galeria apagada" + driveMsg + ".");
           go("");
         } catch (e) { toast(authError(e), true); }
       } }, "Apagar galeria"),
