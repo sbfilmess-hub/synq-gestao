@@ -88,7 +88,7 @@ const coverOf = (item) => safeUrl(item.cover) || autoCover(parseVideo(item.url))
 
 function playerEmbed(v) {
   if (v.provider === "youtube")
-    return `https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&vq=hd2160`;
+    return `https://www.youtube.com/embed/${v.id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&vq=hd2160`;
   if (v.provider === "drive") return `https://drive.google.com/file/d/${v.id}/preview`;
   if (v.provider === "vimeo") return `https://player.vimeo.com/video/${v.id}?autoplay=1&title=0&byline=0&portrait=0${v.hash ? "&h=" + v.hash : ""}`;
   return "";
@@ -335,8 +335,7 @@ function startHeroBackground(src, media, poster, soundBtn, start) {
       if (!alive) return;
       player = new YT.Player("hero-yt", {
         videoId: src.id,
-        host: "https://www.youtube-nocookie.com",
-        playerVars: { autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: src.id, playsinline: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, start: start || 0 },
+        playerVars: { autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: src.id, playsinline: 1, origin: location.origin, modestbranding: 1, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, start: start || 0 },
         events: {
           onReady: (e) => { e.target.mute(); try { e.target.setPlaybackQuality("highres"); } catch {} e.target.playVideo(); },
           onStateChange: (e) => {
