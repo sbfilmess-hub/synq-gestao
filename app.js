@@ -2019,8 +2019,21 @@ const VIDEO_TYPE_PRESETS = [
 ];
 
 let gisPromise = null;
+const DRIVE_SESSION_KEY = "sb-drive-session";
 const driveSession = { token: "", expiresAt: 0, email: "", rootFolder: null, quota: null };
 const driveListeners = new Set();
+let driveConnectPromise = null;
+let driveBridgeError = "";
+try {
+  const saved = JSON.parse(localStorage.getItem(DRIVE_SESSION_KEY) || "null");
+  if (saved?.token && Date.now() < (saved.expiresAt || 0) - 60000) Object.assign(driveSession, saved);
+} catch {}
+function saveDriveSession() {
+  try {
+    if (driveSession.token) localStorage.setItem(DRIVE_SESSION_KEY, JSON.stringify(driveSession));
+    else localStorage.removeItem(DRIVE_SESSION_KEY);
+  } catch {}
+}
 const folderPromiseCache = new Map();
 let activeUploads = 0;
 
@@ -2099,6 +2112,7 @@ async function driveApiFetch(url, init = {}) {
     if (res.status === 401) {
       driveSession.token = "";
       driveSession.expiresAt = 0;
+      saveDriveSession();
       notifyDrive();
     }
     throw new Error(msg);
@@ -2112,7 +2126,45 @@ async function fetchDriveAbout() {
     const data = await res.json();
     driveSession.email = data?.user?.emailAddress || driveSession.email;
     driveSession.quota = data?.storageQuota || null;
+    saveDriveSession();
   } catch {}
+}
+
+/* Conexão permanente: ponte no Google Apps Script da conta do Drive (só responde ao Admin logado) */
+function autoConnectDrive() {
+  if (isDriveConnected()) return Promise.resolve(driveSession.token);
+  if (!googleDriveConfig?.tokenBridgeUrl || !currentUser || currentUser.isAnonymous || !isAdmin) return Promise.resolve("");
+  if (driveConnectPromise) return driveConnectPromise;
+  driveConnectPromise = (async () => {
+    try {
+      const idToken = await currentUser.getIdToken();
+      const res = await fetch(googleDriveConfig.tokenBridgeUrl, {
+        method: "POST",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ idToken }),
+      });
+      const data = JSON.parse(await res.text());
+      if (!data?.ok || !data.token) throw new Error(data?.error === "unauthorized" ? "Acesso negado pela ponte do Drive." : (data?.error || "Falha na ponte do Drive."));
+      driveSession.token = data.token;
+      driveSession.expiresAt = Date.now() + ((Number(data.expiresIn) || 3000) * 1000);
+      driveSession.email = data.email || googleDriveConfig.defaultAccountHint || "";
+      driveSession.rootFolder = data.rootFolder || driveSession.rootFolder;
+      driveBridgeError = "";
+      folderPromiseCache.clear();
+      saveDriveSession();
+      notifyDrive();
+      fetchDriveAbout().then(notifyDrive).catch(() => {});
+      return driveSession.token;
+    } catch (e) {
+      driveBridgeError = e?.message || "Falha na ponte do Drive.";
+      notifyDrive();
+      return "";
+    } finally {
+      driveConnectPromise = null;
+    }
+  })();
+  return driveConnectPromise;
 }
 
 async function connectGoogleDrive({ selectAccount = false } = {}) {
@@ -2140,6 +2192,7 @@ async function connectGoogleDrive({ selectAccount = false } = {}) {
   folderPromiseCache.clear();
   await fetchDriveAbout();
   driveSession.rootFolder = await ensureDriveFolder(googleDriveConfig.rootFolderName || "Galeria SB Filmes", "root");
+  saveDriveSession();
   notifyDrive();
   toast(`Google Drive conectado! Pasta “${driveSession.rootFolder.name}” pronta.`);
   return driveSession.token;
@@ -2147,6 +2200,10 @@ async function connectGoogleDrive({ selectAccount = false } = {}) {
 
 async function ensureDriveToken() {
   if (isDriveConnected()) return driveSession.token;
+  if (googleDriveConfig?.tokenBridgeUrl) {
+    const t = await autoConnectDrive();
+    if (t) return t;
+  }
   return connectGoogleDrive({ selectAccount: false });
 }
 
@@ -2510,25 +2567,28 @@ function createDriveStatusBar({ coupleName = "", compact = false, onOrganizeAll 
       ? `${fmtBytes(driveSession.quota.usage)} usados de ${fmtBytes(driveSession.quota.limit)}`
       : "Pasta raiz: " + (googleDriveConfig?.rootFolderName || "Galeria SB Filmes");
 
+    const connecting = !connected && !!driveConnectPromise;
     const statusEl = h("div", { class: "drv-status" },
       h("span", { class: "drv-dot" + (connected ? " on" : "") }),
       h("div", {},
-        h("b", {}, connected ? `Google Drive conectado${driveSession.email ? " · " + driveSession.email : ""}` : "Google Drive (5 TB)"),
-        h("small", {}, connected ? quotaTxt : `Conecte ${googleDriveConfig?.defaultAccountHint || "sua conta"} para subir filmes direto pelo painel e organizar em pastas.`)));
+        h("b", {}, connected ? `Google Drive conectado${driveSession.email ? " · " + driveSession.email : ""}` : (connecting ? "Conectando ao Google Drive…" : "Google Drive (5 TB)")),
+        h("small", {}, connected ? quotaTxt : (connecting ? "Conexão automática, sem precisar clicar." : (driveBridgeError ? `Não conectou automaticamente (${driveBridgeError}).` : `Conectando ${googleDriveConfig?.defaultAccountHint || "sua conta"}…`)))));
 
     const actions = h("div", { class: "drv-actions" });
-    if (!connected) {
+    if (connecting) {
+      // aguardando conexão automática
+    } else if (!connected) {
       const btn = h("button", {
         class: "btn btn-gold btn-sm",
         type: "button",
         onclick: async () => {
           btn.disabled = true;
           btn.textContent = "Conectando…";
-          try { await connectGoogleDrive({ selectAccount: false }); }
+          try { await ensureDriveToken(); }
           catch (e) { toast(e.message || "Não foi possível conectar o Google Drive.", true); }
           render();
         },
-      }, icon("cloud"), "Conectar Google Drive");
+      }, icon("cloud"), driveBridgeError ? "Reconectar Google Drive" : "Conectar Google Drive");
       actions.append(btn);
     } else {
       if (driveSession.rootFolder?.id) {
@@ -2563,21 +2623,19 @@ function createDriveStatusBar({ coupleName = "", compact = false, onOrganizeAll 
         }, icon("folder"), "Organizar pastas dos clientes");
         actions.append(orgBtn);
       }
-      actions.append(h("button", {
-        class: "btn btn-line btn-sm",
-        type: "button",
-        onclick: async () => {
-          try { await connectGoogleDrive({ selectAccount: true }); }
-          catch (e) { toast(e.message || "Não foi possível trocar de conta.", true); }
-        },
-      }, "Trocar conta"));
     }
     bar.replaceChildren(statusEl, actions);
     return true;
   };
   driveListeners.add(render);
-  // Renderiza imediatamente no próximo frame para garantir que bar.isConnected seja true
-  requestAnimationFrame(() => render());
+  // Renderiza no próximo frame (bar já no DOM) e conecta automaticamente
+  requestAnimationFrame(() => {
+    if (!isDriveConnected() && googleDriveConfig?.tokenBridgeUrl) {
+      const p = autoConnectDrive();
+      render();
+      p.finally(() => render());
+    } else render();
+  });
   return bar;
 }
 
@@ -2589,6 +2647,23 @@ async function renderAdmin() {
   const grid = h("div", { class: "client-grid" }, h("div", { class: "spinner" }));
   const search = h("input", { type: "search", placeholder: "Buscar casal, e-mail ou local…", "aria-label": "Buscar" });
   let list = [];
+  let organizeRan = false;
+
+  // Organiza automaticamente (em segundo plano) as pastas com o nome de cada casal
+  const autoOrganize = async () => {
+    if (organizeRan || !list.length) return;
+    const t = await autoConnectDrive();
+    if (!t) return;
+    organizeRan = true;
+    try {
+      for (const c of list) {
+        await ensureClientFolder(c.coupleName || "Cliente sem nome");
+        for (const v of (c.videos || []).filter((x) => (x.title || "").trim())) {
+          await ensureClientVideoFolder(c.coupleName || "Cliente sem nome", v.title);
+        }
+      }
+    } catch {}
+  };
 
   const organizeAllFolders = async (btn) => {
     if (!list.length) return toast("Nenhum cliente cadastrado ainda.");
@@ -2724,6 +2799,7 @@ async function renderAdmin() {
   drawStats();
   drawFilters();
   draw();
+  autoOrganize();
 }
 
 /* ===================== admin: editor ===================== */

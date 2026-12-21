@@ -13,4 +13,5 @@ export const googleDriveConfig = {
   clientId: "407133123152-8umuloitbk9celsje8sv1h8grp737ldt.apps.googleusercontent.com",
   rootFolderName: "Galeria SB Filmes",
   defaultAccountHint: "synqagencia@gmail.com",
+  tokenBridgeUrl: "https://script.google.com/macros/s/AKfycbwIYXF2Yjm80jDtqP_tr8YoPqL97QxgEcZT-kbuXMCnYJ_erCRZdYXuDMZrMFgyMnxlmg/exec",
 };
