@@ -274,3 +274,23 @@ video.hero-frame { object-fit: cover; width: 100%; height: 100%; min-width: 0; m
 .ed-dl svg { width: 12px; height: 12px; }
 .ed-btn-sm { padding: 10px 16px; font-size: 10px; display: inline-block; }
 @media (max-width: 600px) { .player-bar .ed-btn-sm { padding: 9px 10px; letter-spacing: .14em; } }
+/* controle remoto / teclado */
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+body.tv-nav :focus { outline: 3px solid var(--gold); outline-offset: 5px; }
+body.tv-nav .ed-card-btn:focus .card-img { filter: brightness(1); transform: scale(1.04); }
+body.tv-nav .ed-card-btn:focus .ed-card-play { opacity: 1; }
+.player-bar { gap: 12px; }
+.player-bar h3 { margin-right: auto; }
+.ed-cast { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.ed-cast svg { width: 14px; height: 14px; }
+@media (max-width: 600px) { .player-bar { flex-wrap: wrap; } .player-bar h3 { width: 100%; order: -1; } }
+/* TV e telas muito grandes */
+@media (min-width: 1800px) {
+  :root { --pad: 90px; }
+  .ed-title { font-size: 92px; }
+  .ed-btn { font-size: 14px; padding: 18px 30px; }
+  .ed-card { width: 420px; }
+  .ed-card-title { font-size: 15px; }
+  .ed-card-sub, .ed-mini { font-size: 13px; }
+  .ed-brand, .ed-link { font-size: 15px; }
+}

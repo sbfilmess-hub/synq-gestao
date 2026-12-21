@@ -16,6 +16,7 @@ const ICONS = {
   left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>',
   right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>',
   up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 15l7-7 7 7"/></svg>',
+  tv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M8 21h8M12 17v4"/></svg>',
   down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 9l7 7 7-7"/></svg>',
   down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>',
   muted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>',
@@ -432,7 +433,8 @@ function openPlayer(item) {
   const content = h("div", { class: "player" },
     h("div", { class: "player-bar" },
       h("h3", {}, item.title || "Filme"),
-      downloadUrl(item) ? h("a", { class: "ed-btn ed-btn-sm", href: downloadUrl(item), target: "_blank", rel: "noopener", download: "", style: { marginLeft: "auto", textDecoration: "none" } }, "Baixar em alta qualidade") : null,
+      castButton(v, () => media),
+      downloadUrl(item) ? h("a", { class: "ed-btn ed-btn-sm", href: downloadUrl(item), target: "_blank", rel: "noopener", download: "", style: { textDecoration: "none" } }, "Baixar em alta qualidade") : null,
       h("button", { class: "icon-btn", "aria-label": "Fechar", onclick: () => closeOverlay(ov, after) }, icon("close"))),
     h("div", { class: "player-stage" }, h("div", { class: "player-box" }, media)));
   const after = () => { try { ytPlayer?.destroy(); } catch {} heroVid?.play().catch(() => {}); };
@@ -452,6 +454,66 @@ function openInfo(data, videos) {
     data.message ? h("p", {}, data.message) : null);
   ov = overlay(d);
 }
+
+/* ===================== TV: transmitir e controle remoto ===================== */
+function castButton(v, getMedia) {
+  if (v.provider === "youtube") {
+    // No celular abre o app do YouTube, que tem o botão de transmitir (Chromecast, Smart TV, AirPlay).
+    return h("a", { class: "ed-btn ed-btn-sm ed-cast", href: `https://www.youtube.com/watch?v=${v.id}`, target: "_blank", rel: "noopener" }, icon("tv"), "Assistir na TV");
+  }
+  if (v.provider === "file") {
+    return h("button", { class: "ed-btn ed-btn-sm ed-cast", onclick: async () => {
+      const el = getMedia();
+      try {
+        if (el.webkitShowPlaybackTargetPicker) return el.webkitShowPlaybackTargetPicker();
+        if (el.remote?.prompt) return await el.remote.prompt();
+      } catch {}
+      toast("Use o espelhamento de tela do seu celular ou computador para enviar à TV.");
+    } }, icon("tv"), "Assistir na TV");
+  }
+  return null;
+}
+
+const BACK_KEYS = new Set(["Escape", "Backspace", "GoBack", "BrowserBack", "XF86Back"]);
+const BACK_CODES = new Set([10009, 461, 8, 27]);
+function focusables() {
+  const root = document.querySelector(".overlay") || document;
+  return [...root.querySelectorAll("button:not([disabled]), a[href], input:not([disabled]), textarea, [tabindex='0']")]
+    .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest(".hidden"); });
+}
+function moveFocus(dir) {
+  const items = focusables();
+  if (!items.length) return;
+  const cur = document.activeElement;
+  if (!cur || cur === document.body || !items.includes(cur)) { items[0].focus(); return; }
+  const a = cur.getBoundingClientRect();
+  const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best = null, bestScore = Infinity;
+  for (const el of items) {
+    if (el === cur) continue;
+    const b = el.getBoundingClientRect();
+    const bx = b.left + b.width / 2, by = b.top + b.height / 2;
+    const dx = bx - ax, dy = by - ay;
+    const ok = dir === "right" ? dx > 4 : dir === "left" ? dx < -4 : dir === "down" ? dy > 4 : dy < -4;
+    if (!ok) continue;
+    const main = dir === "left" || dir === "right" ? Math.abs(dx) : Math.abs(dy);
+    const cross = dir === "left" || dir === "right" ? Math.abs(dy) : Math.abs(dx);
+    const score = main + cross * 2.5;
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); }
+}
+document.addEventListener("keydown", (e) => {
+  const tag = (document.activeElement?.tagName || "").toLowerCase();
+  const typing = tag === "input" || tag === "textarea";
+  const map = { ArrowRight: "right", ArrowLeft: "left", ArrowDown: "down", ArrowUp: "up" };
+  if (map[e.key] && !typing) { e.preventDefault(); document.body.classList.add("tv-nav"); moveFocus(map[e.key]); return; }
+  if ((BACK_KEYS.has(e.key) || BACK_CODES.has(e.keyCode)) && !typing) {
+    const ov = document.querySelector(".overlay");
+    if (ov) { e.preventDefault(); ov.querySelector("[aria-label='Fechar']")?.click(); }
+  }
+});
+document.addEventListener("mousedown", () => document.body.classList.remove("tv-nav"));
 
 /* ===================== admin: lista ===================== */
 async function renderAdmin() {
