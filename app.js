@@ -78,7 +78,7 @@ export function parseVideo(raw) {
   m = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
   if (m) return { provider: "youtube", id: m[1] };
   // Google Drive
-  m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?(?:.*&)?id=|uc\?(?:.*&)?id=)([A-Za-z0-9_-]{20,})/);
+  m = url.match(/(?:drive\.google\.com\/(?:file\/d\/|open\?(?:.*&)?id=|uc\?(?:.*&)?id=)|drive\.usercontent\.google\.com\/download\?(?:.*&)?id=)([A-Za-z0-9_-]{20,})/);
   if (m) return { provider: "drive", id: m[1] };
   // Vimeo
   m = url.match(/vimeo\.com\/(?:video\/)?(\d{6,})(?:\/([a-f0-9]{6,})|[^#]*[?&]h=([a-f0-9]{6,}))?/i);
@@ -98,11 +98,14 @@ function autoCover(v) {
 function downloadUrl(item) {
   const raw = (item.download || "").trim();
   const d = parseVideo(raw) || (raw ? null : parseVideo(item.url));
-  if (d?.provider === "drive") return `https://drive.google.com/uc?export=download&id=${d.id}`;
+  if (d?.provider === "drive") return `https://drive.usercontent.google.com/download?id=${d.id}&export=download&confirm=t`;
   if (d?.provider === "file") return d.id;
   if (raw && safeUrl(raw) && !d) return safeUrl(raw);
   if (raw && d && d.provider !== "youtube" && d.provider !== "vimeo") return safeUrl(raw);
   return "";
+}
+function isAutoDownloadUrl(url) {
+  return /^https:\/\/drive\.usercontent\.google\.com\/download\?/i.test(url || "");
 }
 /* Endereço de vídeo direto (para AirPlay): arquivo .mp4 ou Google Drive via API */
 const DRIVE_KEY = "";
@@ -559,12 +562,21 @@ function openDownloadModal(videos) {
   const dls = (videos || []).map((v) => ({ v, url: downloadUrl(v) })).filter((x) => x.url);
   if (!dls.length) return toast("Nenhum arquivo disponível para baixar.");
   let ov;
-  const rows = dls.map(({ v, url }) =>
-    h("div", { class: "cx-dl-row" },
+  const rows = dls.map(({ v, url }) => {
+    const auto = isAutoDownloadUrl(url);
+    return h("div", { class: "cx-dl-row" },
       h("div", { class: "cx-dl-info" },
         h("b", {}, v.title || "Filme"),
         h("span", {}, [v.duration, "Arquivo original em alta"].filter(Boolean).join(" · "))),
-      h("a", { class: "cx-dl-btn", href: url, target: "_blank", rel: "noopener", download: "", onclick: () => toast("Iniciando download…") }, "Baixar")));
+      h("a", {
+        class: "cx-dl-btn",
+        href: url,
+        ...(auto ? {} : { target: "_blank" }),
+        rel: "noopener",
+        download: "",
+        onclick: () => toast("Iniciando download em qualidade máxima…"),
+      }, "Baixar"));
+  });
   const modal = h("div", { class: "cx-dl-modal" },
     h("button", { class: "close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
     h("h3", {}, "Baixar"),
@@ -824,7 +836,7 @@ function buildRow(title, items, heroItem, opts = {}) {
         h("div", { class: "ed-card-info" },
           h("div", { class: "ed-card-title" }, it.title || "Filme"),
           h("div", { class: "ed-card-sub" }, icon("play"), "Ver", it.duration ? h("span", { class: "ed-dur" }, it.duration) : null))),
-      dl && !opts.tvMode ? h("a", { class: "round-btn card-dl", href: dl, target: "_blank", rel: "noopener", download: "", title: "Baixar " + (it.title || ""), "aria-label": "Baixar " + (it.title || "") }, icon("down")) : null);
+      dl && !opts.tvMode ? h("a", { class: "round-btn card-dl", href: dl, ...(isAutoDownloadUrl(dl) ? {} : { target: "_blank" }), rel: "noopener", download: "", title: "Baixar " + (it.title || ""), "aria-label": "Baixar " + (it.title || ""), onclick: () => toast("Iniciando download em qualidade máxima…") }, icon("down")) : null);
     track.append(card);
   });
   const scroll = (dir) => track.scrollBy({ left: dir * track.clientWidth * 0.85, behavior: "smooth" });
@@ -1444,7 +1456,7 @@ function openPlayer(item, opts = {}) {
         v.provider === "youtube" ? qBtn : null,
         h("button", { class: "cx-pilula", type: "button", title: "Assistir na TV", "aria-label": "Assistir na TV", onclick: () => tvButton(galleryId || "", [item, ...playlist.filter((x) => x !== item)], shareToken) }, icon("tv"), "TV"),
         fsBtn,
-        dl ? h("a", { class: "cx-redondo", href: dl, target: "_blank", rel: "noopener", download: "", title: "Baixar original em alta qualidade", "aria-label": "Baixar original" }, icon("down")) : null,
+        dl ? h("a", { class: "cx-redondo", href: dl, ...(isAutoDownloadUrl(dl) ? {} : { target: "_blank" }), rel: "noopener", download: "", title: "Baixar original em alta qualidade", "aria-label": "Baixar original", onclick: () => toast("Iniciando download em qualidade máxima…") }, icon("down")) : null,
         closeBtn);
 
   content.append(
@@ -2189,7 +2201,7 @@ async function renderEditor(uid) {
             field("Título", bind("title", { placeholder: "Filme Completo · Cerimônia na Íntegra · Pré-Wedding" })),
             field("Duração (opcional)", bind("duration", { placeholder: "45 min" }))),
           field("Link do vídeo", bind("url", { placeholder: "https://youtu.be/…  ou  https://drive.google.com/file/d/…" })),
-          field("Link para baixar (Google Drive)", bind("download", { placeholder: "https://drive.google.com/file/d/…  (arquivo original em alta)" }), "Compartilhe o arquivo como “Qualquer pessoa com o link” (MP4). Para assistir na TV pelo YouTube, o botão TV abre no app do YouTube (AirPlay/Chromecast); AirPlay direto fora do YouTube exige link direto .mp4."),
+          field("Link para baixar (Google Drive)", bind("download", { placeholder: "https://drive.google.com/file/d/…  (arquivo original em alta)" }), "Cole o link do arquivo no Google Drive (“Qualquer pessoa com o link → Leitor”). O site converte automaticamente para download direto, sem abrir a tela do Drive."),
           field("Capa (opcional)", bind("cover", { placeholder: "Link de imagem. Em branco = capa automática do vídeo" })),
           h("div", { class: "video-actions" },
             h("label", { class: "hero-toggle" }, radio, v.id === heroId ? "Destaque da tela inicial" : "Usar como destaque"),
