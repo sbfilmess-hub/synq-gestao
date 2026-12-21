@@ -92,10 +92,17 @@ export function parseVideo(raw) {
   return null;
 }
 
+function normalizeCoverUrl(u) {
+  const clean = safeUrl(u);
+  if (!clean) return "";
+  const m = clean.match(/drive\.google\.com\/thumbnail\?(?:.*&)?id=([A-Za-z0-9_-]{20,})/i);
+  if (m) return `https://lh3.googleusercontent.com/d/${m[1]}=w2560`;
+  return clean;
+}
 function autoCover(v) {
   if (!v) return "";
   if (v.provider === "youtube") return `https://i.ytimg.com/vi/${v.id}/maxresdefault.jpg`;
-  if (v.provider === "drive") return `https://drive.google.com/thumbnail?id=${v.id}&sz=w2560`;
+  if (v.provider === "drive") return `https://lh3.googleusercontent.com/d/${v.id}=w2560`;
   if (v.provider === "vimeo") return `https://vumbnail.com/${v.id}.jpg`;
   return "";
 }
@@ -120,9 +127,9 @@ function streamUrl(item) {
   }
   return "";
 }
-const coverOf = (item) => safeUrl(item?.cover) || autoCover(parseVideo(item?.url));
+const coverOf = (item) => normalizeCoverUrl(item?.cover) || autoCover(parseVideo(item?.url));
 function applyCover(el, item, customCover = "", fallbackBg = "") {
-  const explicit = safeUrl(customCover || item?.cover);
+  const explicit = normalizeCoverUrl(customCover || item?.cover);
   const v = item ? parseVideo(item.url) : null;
   const cover = explicit || autoCover(v);
   if (!cover) { if (fallbackBg) el.style.background = fallbackBg; return; }
@@ -813,7 +820,9 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
   // fade-in cinematográfico (.pronta) + vídeo de fundo
   const markReady = () => heroSection.classList.add("pronta");
   setTimeout(markReady, 220);
-  const bgSource = parseVideo(data.heroBackground || "") || (heroItem ? parseVideo(heroItem.url) : null);
+  const customBg = parseVideo(data.heroBackground || "");
+  const heroSrc = heroItem ? parseVideo(heroItem.url) : null;
+  const bgSource = customBg || (heroSrc && heroSrc.provider !== "drive" ? heroSrc : null);
   if (bgSource) {
     startHeroBackground(bgSource, bgWrap, poster, soundBtn, data.heroStart || 0, {
       cinema: true,
@@ -1200,8 +1209,8 @@ function openQualityModal(provider, currentQ, onPick) {
         onclick: () => { onPick(q); closeOverlay(ov); }
       }, h("b", {}, q.label), h("span", {}, q.desc)))
     : [h("div", { class: "fp-opt on", style: { cursor: "default" } },
-        h("b", {}, "Qualidade original"),
-        h("span", {}, provider === "drive" ? "Reproduzindo o arquivo original em qualidade máxima direto do Google Drive." : (provider === "file" ? "Reproduzindo o arquivo direto na melhor resolução enviada." : "A qualidade é ajustada automaticamente pelo servidor de vídeo.")))];
+        h("b", {}, (provider === "drive" || provider === "file") ? "4K · Qualidade original" : "Qualidade automática"),
+        h("span", {}, (provider === "drive" || provider === "file") ? "Reproduzindo o arquivo original em qualidade máxima sem compressão." : "A qualidade é ajustada automaticamente pelo servidor de vídeo."))];
   const box = h("div", { class: "fp-caixa" },
     h("button", { class: "close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
     h("h3", {}, "Qualidade"),
@@ -1295,18 +1304,19 @@ function openPlayer(item, opts = {}) {
       controls: true,
       autoplay: true,
       playsinline: true,
-      preload: "auto",
+      preload: v.provider === "drive" ? "metadata" : "auto",
       controlsList: "nodownload",
       crossorigin: v.provider === "drive" ? "anonymous" : null,
       "x-webkit-airplay": "allow",
       airplay: "allow",
     });
     videoEl.volume = 1;
-    const bufEl = h("div", { class: "cx-pl-buf", "aria-hidden": "true" }, h("div", { class: "spinner" }));
+    const bufEl = h("div", { class: "cx-pl-buf hidden", "aria-hidden": "true" }, h("div", { class: "spinner" }));
     const hideBuf = () => bufEl.classList.add("hidden");
     const showBuf = () => { if (videoEl) bufEl.classList.remove("hidden"); };
-    videoEl.addEventListener("loadstart", showBuf);
     videoEl.addEventListener("waiting", showBuf);
+    videoEl.addEventListener("loadedmetadata", hideBuf);
+    videoEl.addEventListener("loadeddata", hideBuf);
     videoEl.addEventListener("canplay", hideBuf);
     videoEl.addEventListener("playing", hideBuf);
     videoEl.addEventListener("pause", () => { hideBuf(); persistPos(false); });
@@ -1321,6 +1331,7 @@ function openPlayer(item, opts = {}) {
     if (v.provider === "drive") {
       videoEl.addEventListener("error", () => {
         if (!wrap.isConnected) return;
+        hideBuf();
         videoEl = null;
         wrap.replaceChildren(h("iframe", {
           src: playerEmbed(v),
@@ -1390,7 +1401,7 @@ function openPlayer(item, opts = {}) {
 
   const qPillText = h("span", {}, "4K");
   const qBtn = h("button", {
-    class: "cx-pilula",
+    class: "cx-pilula cx-pl-q",
     type: "button",
     title: "Qualidade",
     "aria-label": "Qualidade",
@@ -1496,13 +1507,13 @@ function openPlayer(item, opts = {}) {
     subOv = overlay(box);
   };
   const playlistBtn = playlist.length > 1
-    ? h("button", { class: "cx-pilula", type: "button", title: "Escolher filme", "aria-label": "Escolher filme", onclick: openPlaylistModal }, icon("list"), `Filmes (${index + 1}/${playlist.length})`)
+    ? h("button", { class: "cx-pilula cx-pl-list", type: "button", title: "Escolher filme", "aria-label": "Escolher filme", onclick: openPlaylistModal }, icon("list"), h("span", { class: "cx-pl-lbl" }, `Filmes (${index + 1}/${playlist.length})`))
     : null;
 
   const dl = downloadUrl(item);
   const closeBtn = h("button", { class: "cx-redondo", type: "button", "aria-label": "Fechar", title: "Fechar (Esc)", onclick: () => closeOverlay(ov, after) }, icon("close"));
   const tvOrAirplayBtn = h("button", {
-    class: "cx-pilula",
+    class: "cx-pilula cx-pl-ap",
     type: "button",
     title: "Enviar para TV via AirPlay",
     "aria-label": "Enviar para TV via AirPlay",
@@ -1512,12 +1523,13 @@ function openPlayer(item, opts = {}) {
       }
       airplayButton([item, ...playlist.filter((x) => x !== item)].filter(Boolean));
     },
-  }, icon("airplay"), "AirPlay");
+  }, icon("airplay"), h("span", { class: "cx-pl-lbl" }, "AirPlay"));
+  const showQualityBtn = v.provider === "youtube" || v.provider === "drive" || v.provider === "file";
   const actions = tvMode
     ? h("div", { class: "cx-pl-bts" }, playlistBtn, fsBtn, closeBtn)
     : h("div", { class: "cx-pl-bts" },
         playlistBtn,
-        v.provider === "youtube" ? qBtn : null,
+        showQualityBtn ? qBtn : null,
         tvOrAirplayBtn,
         fsBtn,
         dl ? h("a", { class: "cx-redondo", href: dl, ...(isAutoDownloadUrl(dl) ? {} : { target: "_blank" }), rel: "noopener", download: "", title: "Baixar original em alta qualidade", "aria-label": "Baixar original", onclick: () => toast("Iniciando download em qualidade máxima…") }, icon("down")) : null,
@@ -2442,7 +2454,7 @@ async function uploadSmallImageToDrive({ blob, fileName = "capa.jpg", folderId }
   } catch {}
   return {
     fileId: data.id,
-    imageUrl: `https://drive.google.com/thumbnail?id=${data.id}&sz=w2560`,
+    imageUrl: `https://lh3.googleusercontent.com/d/${data.id}=w2560`,
     folderLink: `https://drive.google.com/drive/folders/${folderId}`,
   };
 }

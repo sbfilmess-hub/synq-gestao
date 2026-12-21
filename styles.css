@@ -441,6 +441,8 @@ body, .ed-films, .ed-footer { background: #000; }
 .cx-hero-poster { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity 1.2s ease; }
 .cx-hero.pronta .cx-hero-poster { opacity: 1; }
 .cx-hero.video-on .cx-hero-poster { opacity: 0; }
+@keyframes cx-ken { from { transform: scale(1); } to { transform: scale(1.06); } }
+.cx-hero.pronta:not(.video-on) .cx-hero-poster { animation: cx-ken 24s ease-in-out infinite alternate; }
 .cx-hero-ytwrap { position: absolute; top: 50%; left: 50%; width: 100vw; height: 56.25vw; min-height: 100%; min-width: 177.78vh; transform: translate(-50%, -50%) scale(1.12); opacity: 0; transition: opacity 1.2s ease; pointer-events: none; }
 .cx-hero-ytwrap.on { opacity: 1; }
 .cx-hero-ytwrap iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
@@ -542,11 +544,15 @@ body, .ed-films, .ed-footer { background: #000; }
 .cx-pl-buf.hidden { opacity: 0; visibility: hidden; }
 .cx-player:fullscreen .cx-pl-box, .cx-player:-webkit-full-screen .cx-pl-box { width: 100%; height: 100%; border-radius: 0; aspect-ratio: auto; }
 @media (max-width: 640px) {
-  .cx-pl-topo { flex-wrap: wrap; }
-  .cx-pl-titulo { width: 100%; order: -1; }
-  .cx-pl-bts { width: 100%; justify-content: flex-end; }
-  .cx-pl-bts .fp-auto { display: none; }
-  .cx-pl-box { width: 100%; border-radius: 0; }
+  .cx-pl-topo { flex-wrap: nowrap; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; gap: 8px; background: #000; }
+  .cx-pl-titulo { width: auto; order: 0; flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin-right: 0; }
+  .cx-pl-bts { width: auto; gap: 7px; flex: none; justify-content: flex-end; }
+  .cx-pl-bts .fp-auto, .cx-pl-bts .cx-pl-lbl { display: none; }
+  .cx-pl-bts .cx-pl-ap, .cx-pl-bts .cx-pl-list { width: 36px; padding: 0; justify-content: center; }
+  .cx-pl-bts .cx-pl-q { min-width: 36px; width: 36px; padding: 0; justify-content: center; font-size: 11px; font-weight: 600; }
+  .cx-pl-bts .cx-pl-q svg { display: none; }
+  .cx-pl-stage { padding: 0 0 env(safe-area-inset-bottom); place-items: stretch; }
+  .cx-pl-box { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
 }
 
 .cx-prox { position: absolute; right: 20px; bottom: 24px; z-index: 15; width: min(320px, calc(100% - 40px)); background: rgba(28,28,31,.94); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 14px 16px; display: grid; gap: 10px; box-shadow: 0 18px 50px rgba(0,0,0,.6); font-family: -apple-system, BlinkMacSystemFont, "Inter", "Jost", system-ui, sans-serif; }
