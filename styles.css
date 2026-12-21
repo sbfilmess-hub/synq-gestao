@@ -203,3 +203,64 @@ video.hero-frame { object-fit: cover; width: 100%; height: 100%; min-width: 0; m
 .center-msg > div { display: grid; gap: 16px; max-width: 520px; justify-items: center; }
 .center-msg h2 { font-family: var(--serif); font-weight: 500; font-size: 36px; }
 .center-msg p { color: var(--muted); line-height: 1.6; }
+
+/* ================= visão do cliente (editorial) ================= */
+:root { --ed-sans: "Jost", "Inter", system-ui, sans-serif; }
+.ed-top { position: fixed; inset: 0 0 auto 0; z-index: 30; display: flex; justify-content: space-between; align-items: center; padding: 22px var(--pad); padding-top: max(22px, env(safe-area-inset-top)); pointer-events: none; }
+.ed-top > * { pointer-events: auto; }
+.ed-brand { font-family: var(--ed-sans); font-weight: 400; font-size: 12px; letter-spacing: .42em; color: rgba(255,255,255,.9); text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+.ed-top-right { display: flex; gap: 22px; align-items: center; }
+.ed-link { font-family: var(--ed-sans); font-size: 11px; letter-spacing: .28em; text-transform: uppercase; color: rgba(255,255,255,.85); text-decoration: none; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+.ed-link:hover { color: #fff; }
+.ed-note { font-family: var(--ed-sans); font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+
+.ed-hero { position: relative; height: 100vh; height: 100svh; min-height: 520px; overflow: hidden; background: #000; display: grid; place-items: center; }
+.ed-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background:
+  radial-gradient(ellipse at center, rgba(0,0,0,.15) 0%, rgba(0,0,0,.45) 75%),
+  linear-gradient(0deg, rgba(10,9,8,1) 0%, rgba(10,9,8,0) 22%),
+  linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,0) 18%); }
+.ed-center { position: relative; z-index: 2; text-align: center; padding: 0 24px; display: grid; justify-items: center; gap: 14px; animation: rise 1.2s .4s both; }
+.ed-title { font-family: var(--ed-sans); font-weight: 400; text-transform: uppercase; letter-spacing: .14em; font-size: clamp(30px, 6vw, 76px); line-height: 1.05; color: #fff; text-shadow: 0 2px 30px rgba(0,0,0,.45); }
+.ed-date { font-family: var(--ed-sans); font-size: clamp(10px, 1.1vw, 12px); letter-spacing: .32em; text-transform: uppercase; color: rgba(255,255,255,.85); white-space: pre; }
+.ed-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 18px; }
+.ed-btn { font-family: var(--ed-sans); font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: #fff; padding: 13px 22px; border: 1px solid rgba(255,255,255,.75); background: rgba(0,0,0,.08); backdrop-filter: blur(2px); transition: background .25s, color .25s; }
+.ed-btn:hover { background: #fff; color: #0a0908; }
+.ed-sign { position: absolute; z-index: 2; bottom: clamp(26px, 6vh, 56px); left: 0; right: 0; text-align: center; font-family: var(--ed-sans); font-size: 10px; letter-spacing: .5em; color: rgba(255,255,255,.75); }
+.ed-sound { position: absolute; z-index: 3; right: var(--pad); bottom: clamp(22px, 6vh, 50px); width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.5); color: #fff; background: rgba(0,0,0,.2); }
+.ed-sound svg { width: 17px; height: 17px; }
+.ed-sound:hover { border-color: #fff; }
+
+.ed-films { position: relative; z-index: 4; padding: 46px 0 30px; }
+.ed-films-head { display: flex; align-items: baseline; gap: 14px; padding: 0 var(--pad); margin-bottom: 6px; font-family: var(--ed-sans); font-size: 11px; letter-spacing: .38em; text-transform: uppercase; color: rgba(255,255,255,.7); }
+.ed-count { color: var(--gold); letter-spacing: .2em; }
+.ed-card { position: relative; flex: none; width: clamp(240px, 26vw, 380px); scroll-snap-align: start; text-align: left; outline: none; }
+.ed-card .card-img { aspect-ratio: 16/9; border-radius: 2px; overflow: hidden; transition: filter .35s, transform .5s cubic-bezier(.2,.8,.2,1); filter: brightness(.82); }
+.ed-card .card-img::after { display: none; }
+.ed-card:hover .card-img, .ed-card:focus-visible .card-img { filter: brightness(1); transform: scale(1.02); }
+.ed-card-play { position: absolute; top: 0; left: 0; right: 0; aspect-ratio: 16/9; display: grid; place-items: center; opacity: 0; transition: opacity .3s; color: #fff; }
+.ed-card-play svg { width: 34px; height: 34px; filter: drop-shadow(0 2px 10px rgba(0,0,0,.6)); }
+.ed-card:hover .ed-card-play, .ed-card:focus-visible .ed-card-play { opacity: 1; }
+.ed-card-info { padding: 12px 2px 0; display: grid; gap: 5px; }
+.ed-card-title { font-family: var(--ed-sans); font-size: 12px; letter-spacing: .28em; text-transform: uppercase; color: #fff; }
+.ed-card-sub { display: flex; align-items: center; gap: 7px; font-family: var(--ed-sans); font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: rgba(255,255,255,.55); }
+.ed-card-sub svg { width: 9px; height: 9px; }
+.ed-card-sub span { color: rgba(255,255,255,.4); }
+.ed-card-sub span::before { content: "·"; margin-right: 7px; }
+
+.ed-message { padding: 30px 0 60px; }
+.ed-message p { padding: 14px var(--pad) 0; max-width: 760px; font-family: var(--serif); font-style: italic; font-size: clamp(20px, 2.2vw, 26px); line-height: 1.55; color: #e7dfd3; white-space: pre-line; }
+.ed-footer { padding: 40px var(--pad) 50px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-family: var(--ed-sans); font-size: 10px; letter-spacing: .25em; text-transform: uppercase; color: rgba(255,255,255,.45); }
+.ed-footer .ed-brand { text-shadow: none; font-size: 10px; color: rgba(255,255,255,.7); }
+
+/* filmes sobre o fundo no computador, como na referência */
+@media (min-width: 900px) and (min-height: 700px) {
+  .ed-films { margin-top: -230px; padding-top: 0; }
+  .ed-center { margin-top: -120px; }
+  .ed-sign { display: none; }
+}
+@media (max-width: 600px) {
+  .ed-top-right { gap: 14px; }
+  .ed-note { display: none; }
+  .ed-btn { padding: 12px 16px; letter-spacing: .24em; }
+  .ed-card { width: 78vw; }
+}

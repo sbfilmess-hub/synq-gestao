@@ -224,64 +224,64 @@ async function renderGallery(uid, asAdmin) {
   const videos = (data.videos || []).filter((v) => parseVideo(v.url)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const heroItem = videos.find((v) => v.id === data.heroId) || videos[0];
 
-  const extra = asAdmin ? [h("a", { class: "btn btn-gold btn-sm", href: "#/cliente/" + uid, style: { textDecoration: "none" } }, "Editar")] : [];
-  const bar = topbar(asAdmin ? "Visualizando como cliente" : couple, extra);
+  // ----- topo minimalista
+  const bar = h("header", { class: "ed-top" },
+    h("div", { class: "ed-brand" }, "SB FILMES"),
+    h("div", { class: "ed-top-right" },
+      asAdmin ? h("a", { class: "ed-link", href: "#/cliente/" + uid }, "Editar") : null,
+      asAdmin ? h("span", { class: "ed-note" }, "Visão do cliente") : null,
+      h("button", { class: "ed-link", onclick: () => fb.signOut(fb.auth) }, "Sair")));
 
-  // ----- hero
+  // ----- tela cheia com o filme de fundo
   const media = h("div", { class: "hero-media" });
   const poster = h("div", { class: "hero-poster" });
   const heroCover = safeUrl(data.heroCover) || (heroItem ? coverOf(heroItem) : "");
   if (heroCover) poster.style.backgroundImage = bgUrl(heroCover);
-  else poster.style.background = "radial-gradient(ellipse at 30% 30%, #3a2f24, #0a0908 70%)";
+  else poster.style.background = "radial-gradient(ellipse at 50% 40%, #3a2f24, #0a0908 70%)";
   media.append(poster);
 
-  const meta = h("div", { class: "hero-meta" },
-    data.date ? h("span", {}, formatDate(data.date)) : null,
-    data.venue ? h("span", {}, data.venue) : null,
-    videos.length ? h("span", {}, videos.length === 1 ? "1 filme" : `${videos.length} filmes`) : null);
+  const soundBtn = h("button", { class: "ed-sound hidden", title: "Som do filme de fundo", "aria-label": "Ativar som" }, icon("muted"));
+  const filmsAnchor = h("div", { id: "filmes" });
 
-  const soundBtn = h("button", { class: "icon-btn hero-sound hidden", title: "Som do vídeo de fundo", "aria-label": "Ativar som" }, icon("muted"));
-
-  const hero = h("section", { class: "hero" }, media,
-    h("div", { class: "hero-content" },
-      h("div", { class: "hero-kicker" }, "Um filme SB Filmes"),
-      h("h1", { class: "hero-title" }, couple),
-      meta,
-      h("div", { class: "hero-actions" },
-        heroItem ? h("button", { class: "btn btn-primary", onclick: () => openPlayer(heroItem) }, icon("play"), "Assistir") : null,
-        h("button", { class: "btn btn-ghost", onclick: () => openInfo(data, videos) }, icon("info"), "Mais informações"))),
+  const hero = h("section", { class: "ed-hero" }, media,
+    h("div", { class: "ed-center" },
+      h("h1", { class: "ed-title" }, couple),
+      data.date || data.venue ? h("div", { class: "ed-date" }, [formatDate(data.date), data.venue].filter(Boolean).join("  ·  ")) : null,
+      h("div", { class: "ed-actions" },
+        heroItem ? h("button", { class: "ed-btn", onclick: () => openPlayer(heroItem) }, "Assistir ao filme") : null,
+        videos.length > 1 ? h("button", { class: "ed-btn", onclick: () => filmsAnchor.scrollIntoView({ behavior: "smooth" }) }, "Todos os filmes") : null)),
+    h("div", { class: "ed-sign" }, "SB FILMES"),
     soundBtn);
 
-  // vídeo de fundo
   const bgSource = parseVideo(data.heroBackground || "") || (heroItem ? parseVideo(heroItem.url) : null);
   if (bgSource) startHeroBackground(bgSource, media, poster, soundBtn, data.heroStart || 0);
 
-  // ----- fileiras
-  const rows = h("div", { class: "rows" });
-  if (videos.length) {
-    rows.append(buildRow("Seus filmes", videos, heroItem));
-  } else {
-    rows.append(h("div", {}, h("div", { class: "row-head" }, h("h2", { class: "row-title" }, "Seus filmes")),
-      h("div", { class: "empty-row" }, "Seus filmes estão sendo finalizados com carinho. Volte em breve.")));
-  }
+  // ----- filmes
+  const films = h("section", { class: "ed-films" }, filmsAnchor,
+    h("div", { class: "ed-films-head" }, h("span", {}, "Filmes"), h("span", { class: "ed-count" }, videos.length ? String(videos.length).padStart(2, "0") : "")),
+    videos.length ? buildRow("", videos, heroItem)
+      : h("div", { class: "empty-row" }, "Seus filmes estão sendo finalizados com carinho. Volte em breve."));
 
-  const footer = h("footer", { class: "footer" },
-    h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")),
-    h("div", {}, "Galeria exclusiva · © " + new Date().getFullYear() + " SB Filmes"));
+  const msg = data.message ? h("section", { class: "ed-message" },
+    h("div", { class: "ed-films-head" }, h("span", {}, "Para vocês")),
+    h("p", {}, data.message)) : null;
 
-  mount(bar, hero, rows, footer);
+  const footer = h("footer", { class: "ed-footer" },
+    h("div", { class: "ed-brand" }, "SB FILMES"),
+    h("div", {}, couple + (data.date ? " · " + formatDate(data.date) : "")));
+
+  mount(bar, hero, films, msg, footer);
 }
 
 function buildRow(title, items, heroItem) {
   const track = h("div", { class: "row-track" });
   items.forEach((it) => {
-    const card = h("button", { class: "card", onclick: () => openPlayer(it), "aria-label": "Assistir " + (it.title || "") },
+    const card = h("button", { class: "ed-card", onclick: () => openPlayer(it), "aria-label": "Assistir " + (it.title || "") },
       h("div", { class: "card-img", style: { backgroundImage: bgUrl(coverOf(it)) } }),
-      it === heroItem ? h("div", { class: "card-badge" }, "Destaque") : null,
-      h("div", { class: "card-play" }, h("span", {}, icon("play"))),
-      h("div", { class: "card-info" },
-        h("div", { class: "card-title" }, it.title || "Filme"),
-        it.duration || it.subtitle ? h("div", { class: "card-sub" }, [it.subtitle, it.duration].filter(Boolean).join(" · ")) : null));
+      h("div", { class: "ed-card-play" }, icon("play")),
+      h("div", { class: "ed-card-info" },
+        h("div", { class: "ed-card-title" }, it.title || "Filme"),
+        h("div", { class: "ed-card-sub" }, icon("play"), "Assistir", it.duration ? h("span", {}, it.duration) : null)));
     // fallback de capa do YouTube
     const img = new Image();
     const v = parseVideo(it.url);
@@ -293,7 +293,7 @@ function buildRow(title, items, heroItem) {
   });
   const scroll = (dir) => track.scrollBy({ left: dir * track.clientWidth * 0.85, behavior: "smooth" });
   return h("section", {},
-    h("div", { class: "row-head" }, h("h2", { class: "row-title" }, title)),
+    title ? h("div", { class: "row-head" }, h("h2", { class: "row-title" }, title)) : null,
     h("div", { class: "row-wrap" },
       h("button", { class: "row-arrow left", "aria-label": "Anterior", onclick: () => scroll(-1) }, icon("left")),
       track,
