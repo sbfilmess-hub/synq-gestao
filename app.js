@@ -183,7 +183,6 @@ function authError(e) {
 }
 
 /* ===================== roteamento ===================== */
-let topbarScrollCleanup = null;
 function closeAllOverlays() {
   document.querySelectorAll(".overlay").forEach((ov) => closeOverlay(ov, ov._onClose, true));
 }
@@ -218,7 +217,6 @@ window.addEventListener("popstate", () => {
 const go = (path) => { if (location.hash === "#/" + path) route(); else location.hash = "/" + path; };
 
 function mount(...nodes) {
-  if (topbarScrollCleanup) { topbarScrollCleanup(); topbarScrollCleanup = null; }
   app.replaceChildren(...nodes.flat().filter((n) => n != null && n !== false));
   window.scrollTo(0, 0);
 }
@@ -408,11 +406,13 @@ function topbar(label, extra = []) {
       h("button", { class: "btn btn-line btn-sm", onclick: () => fb.signOut(fb.auth) }, "Sair")
     )
   );
-  const onScroll = () => bar.classList.toggle("solid", window.scrollY > 40);
-  window.addEventListener("scroll", onScroll, { passive: true });
-  topbarScrollCleanup = () => window.removeEventListener("scroll", onScroll);
+  bar.classList.toggle("solid", window.scrollY > 40);
   return bar;
 }
+window.addEventListener("scroll", () => {
+  const bar = document.querySelector(".topbar");
+  if (bar) bar.classList.toggle("solid", window.scrollY > 40);
+}, { passive: true });
 
 /* ===================== galeria do cliente ===================== */
 let heroCleanup = null;
