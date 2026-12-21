@@ -18,7 +18,7 @@ const ICONS = {
   up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 15l7-7 7 7"/></svg>',
   share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19v-3a6 6 0 0 1 6-6h10"/><path d="M15 5l5 5-5 5"/></svg>',
   tv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M8 21h8M12 17v4"/></svg>',
-  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 9l7 7 7-7"/></svg>',
+  chevronDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 9l7 7 7-7"/></svg>',
   down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   muted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>',
   sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
@@ -73,8 +73,8 @@ export function parseVideo(raw) {
   m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?(?:.*&)?id=|uc\?(?:.*&)?id=)([A-Za-z0-9_-]{20,})/);
   if (m) return { provider: "drive", id: m[1] };
   // Vimeo
-  m = url.match(/vimeo\.com\/(?:video\/)?(\d{6,})(?:\/([a-f0-9]{6,}))?/);
-  if (m) return { provider: "vimeo", id: m[1], hash: m[2] || "" };
+  m = url.match(/vimeo\.com\/(?:video\/)?(\d{6,})(?:\/([a-f0-9]{6,})|[^#]*[?&]h=([a-f0-9]{6,}))?/i);
+  if (m) return { provider: "vimeo", id: m[1], hash: m[2] || m[3] || "" };
   // Arquivo direto (mp4, webm, m3u8...)
   if (/^https:\/\/.+\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url)) return { provider: "file", id: url };
   return null;
@@ -106,7 +106,21 @@ function streamUrl(item) {
   }
   return "";
 }
-const coverOf = (item) => safeUrl(item.cover) || autoCover(parseVideo(item.url));
+const coverOf = (item) => safeUrl(item?.cover) || autoCover(parseVideo(item?.url));
+function applyCover(el, item, customCover = "", fallbackBg = "") {
+  const explicit = safeUrl(customCover || item?.cover);
+  const v = item ? parseVideo(item.url) : null;
+  const cover = explicit || autoCover(v);
+  if (!cover) { if (fallbackBg) el.style.background = fallbackBg; return; }
+  el.style.backgroundImage = bgUrl(cover);
+  if (!explicit && v?.provider === "youtube") {
+    const img = new Image();
+    img.onload = () => {
+      if (img.naturalWidth < 200) el.style.backgroundImage = bgUrl(`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`);
+    };
+    img.src = cover;
+  }
+}
 
 function playerEmbed(v) {
   if (v.provider === "youtube")
@@ -130,16 +144,27 @@ async function initFirebase() {
   fb = { initializeApp, fapp, auth, db, ...authMod, ...fsMod };
 }
 
-async function createClientAccount(email, password) {
+async function createClientWithRollback(email, password, onCreated) {
   // Usa uma instância secundária para não deslogar o administrador.
+  // Se salvar a galeria ou o convite falhar, apaga o usuário recém-criado para não deixar conta órfã.
   const name = "secondary-" + Date.now();
   const sec = fb.initializeApp(firebaseConfig, name);
   const secAuth = fb.getAuth(sec);
+  let cred = null;
+  let created = false;
   try {
-    const cred = await fb.createUserWithEmailAndPassword(secAuth, email, password);
+    cred = await fb.createUserWithEmailAndPassword(secAuth, email, password);
     const uid = cred.user.uid;
+    const result = await onCreated(uid);
+    created = true;
     await fb.signOut(secAuth);
-    return uid;
+    return result;
+  } catch (e) {
+    if (cred && !created) {
+      try { await fb.deleteUser(cred.user); } catch {}
+    }
+    try { await fb.signOut(secAuth); } catch {}
+    throw e;
   } finally {
     try { const { deleteApp } = await import(SDK + "firebase-app.js"); await deleteApp(sec); } catch {}
   }
@@ -158,9 +183,14 @@ function authError(e) {
 }
 
 /* ===================== roteamento ===================== */
+let topbarScrollCleanup = null;
+function closeAllOverlays() {
+  document.querySelectorAll(".overlay").forEach((ov) => closeOverlay(ov, ov._onClose, true));
+}
 function route() {
   stopHero();
   stopTV();
+  closeAllOverlays();
   const hash = location.hash.replace(/^#\/?/, "");
   const [page, id] = hash.split("/");
   if (page === "convite" && id) return renderInvite(id);
@@ -181,12 +211,14 @@ function route() {
 }
 window.addEventListener("hashchange", route);
 window.addEventListener("popstate", () => {
-  const ov = document.querySelector(".overlay");
+  const ovs = document.querySelectorAll(".overlay");
+  const ov = ovs[ovs.length - 1];
   if (ov) closeOverlay(ov, ov._closing || ov._onClose, true);
 });
 const go = (path) => { if (location.hash === "#/" + path) route(); else location.hash = "/" + path; };
 
 function mount(...nodes) {
+  if (topbarScrollCleanup) { topbarScrollCleanup(); topbarScrollCleanup = null; }
   app.replaceChildren(...nodes);
   window.scrollTo(0, 0);
 }
@@ -213,8 +245,10 @@ async function installApp() {
     : [h("li", {}, "Toque no menu ", h("b", {}, "⋮"), " do navegador (canto de cima)."),
        h("li", {}, "Toque em ", h("b", {}, "Adicionar à tela inicial"), " ou ", h("b", {}, "Instalar app"), "."),
        h("li", {}, "Confirme. O ícone SB Filmes fica junto dos seus apps.")];
-  const note = IS_IOS && !/Safari/.test(UA) || /CriOS|FxiOS|Instagram|FBAN|WhatsApp/.test(UA)
-    ? h("p", { class: "note" }, "Se não aparecer a opção, abra este link no Safari.") : null;
+  const inApp = /Instagram|FBAN|FBAV|WhatsApp/i.test(UA);
+  const note = IS_IOS && (!/Safari/.test(UA) || /CriOS|FxiOS/.test(UA) || inApp)
+    ? h("p", { class: "note" }, "Se não aparecer a opção, abra este link no Safari.")
+    : (IS_ANDROID && inApp ? h("p", { class: "note" }, "Se não aparecer a opção, abra este link no Chrome.") : null);
   const d = h("div", { class: "dialog tv-dialog install" },
     h("button", { class: "icon-btn close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
     h("img", { src: "icons/icon-192.png", alt: "", class: "install-icon" }),
@@ -274,7 +308,17 @@ async function renderInvite(code) {
   const box = h("div", { class: "login-card" }, h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")), h("div", { class: "spinner" }));
   mount(h("div", { class: "login" }, h("div", { class: "login-bg" }), box));
   let inv = null;
-  try { const snap = await fb.getDoc(fb.doc(fb.db, "invites", code)); inv = snap.exists() ? snap.data() : null; } catch {}
+  let loadErr = null;
+  try { const snap = await fb.getDoc(fb.doc(fb.db, "invites", code)); inv = snap.exists() ? snap.data() : null; }
+  catch (e) { loadErr = e; }
+  if (loadErr) {
+    box.replaceChildren(h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")),
+      h("div", { class: "tagline" }, "Não foi possível abrir este convite."),
+      h("p", { class: "note", style: { textAlign: "center" } }, authError(loadErr)),
+      h("button", { class: "btn btn-gold", type: "button", onclick: () => renderInvite(code) }, "Tentar novamente"),
+      h("a", { class: "link-btn", href: "#/" }, "Ir para o login"));
+    return;
+  }
   const valid = inv && (!inv.expires || inv.expires.toMillis() > Date.now());
   if (!valid) {
     box.replaceChildren(h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")),
@@ -296,8 +340,10 @@ async function renderInvite(code) {
           !confirm(`Você está conectado como ${currentUser.email}. Continuar vai sair dessa conta. Continuar?`)) return;
       btn.disabled = true; btn.textContent = "Criando…";
       inviteBusy = true;
+      let signedInTemp = false;
       try {
         const cred = await fb.signInWithEmailAndPassword(fb.auth, inv.email, inv.tmp);
+        signedInTemp = true;
         await fb.updatePassword(cred.user, p1.value);
         try { await fb.deleteDoc(fb.doc(fb.db, "invites", code)); } catch {}
         inviteBusy = false;
@@ -307,6 +353,9 @@ async function renderInvite(code) {
         history.replaceState(null, "", location.pathname + location.search + "#/");
         route();
       } catch (ex) {
+        if (signedInTemp) {
+          try { await fb.signOut(fb.auth); } catch {}
+        }
         inviteBusy = false;
         err.textContent = ex?.code?.includes("invalid-credential") ? "Este convite não é mais válido. Peça um novo à SB Filmes." : authError(ex);
         btn.disabled = false; btn.textContent = "Criar senha e assistir";
@@ -361,12 +410,15 @@ function topbar(label, extra = []) {
   );
   const onScroll = () => bar.classList.toggle("solid", window.scrollY > 40);
   window.addEventListener("scroll", onScroll, { passive: true });
+  topbarScrollCleanup = () => window.removeEventListener("scroll", onScroll);
   return bar;
 }
 
 /* ===================== galeria do cliente ===================== */
 let heroCleanup = null;
-function stopHero() { if (heroCleanup) { heroCleanup(); heroCleanup = null; } }
+let heroPause = null;
+let heroResume = null;
+function stopHero() { if (heroCleanup) { heroCleanup(); heroCleanup = null; } heroPause = null; heroResume = null; }
 
 async function renderGallery(uid, asAdmin, tvMode = false) {
   mount(h("div", { class: "boot" }, h("div", { class: "spinner" })));
@@ -397,13 +449,10 @@ async function renderGallery(uid, asAdmin, tvMode = false) {
   // ----- tela cheia com o filme de fundo
   const media = h("div", { class: "hero-media" });
   const poster = h("div", { class: "hero-poster" });
-  const heroCover = safeUrl(data.heroCover) || (heroItem ? coverOf(heroItem) : "");
-  if (heroCover) poster.style.backgroundImage = bgUrl(heroCover);
-  else poster.style.background = "radial-gradient(ellipse at 50% 40%, #3a2f24, #0a0908 70%)";
+  applyCover(poster, heroItem, data.heroCover, "radial-gradient(ellipse at 50% 40%, #3a2f24, #0a0908 70%)");
   media.append(poster);
 
   const soundBtn = h("button", { class: "round-btn hidden", title: "Som do filme de fundo", "aria-label": "Ativar som" }, icon("muted"));
-  const heroV = heroItem ? parseVideo(heroItem.url) : null;
   const heroDl = heroItem ? downloadUrl(heroItem) : "";
   const heroBar = h("div", { class: "hero-bar" },
     tvMode ? h("button", { class: "pill-btn", onclick: disconnectTV }, icon("tv"), "Desconectar")
@@ -419,7 +468,7 @@ async function renderGallery(uid, asAdmin, tvMode = false) {
     h("div", { class: "ed-center" },
       h("h1", { class: "ed-title" }, couple),
       data.date || data.venue ? h("div", { class: "ed-date" }, [formatDate(data.date), data.venue].filter(Boolean).join("  ·  ")) : null,
-      heroItem ? h("button", { class: "ver-btn", onclick: () => openPlayer(heroItem) }, icon("play"), "Ver") : null),
+      heroItem ? h("button", { class: "ver-btn", onclick: () => openPlayer(heroItem, { tvMode }) }, icon("play"), "Ver") : null),
     heroBar);
 
   const bgSource = parseVideo(data.heroBackground || "") || (heroItem ? parseVideo(heroItem.url) : null);
@@ -428,7 +477,7 @@ async function renderGallery(uid, asAdmin, tvMode = false) {
   // ----- filmes
   const films = h("section", { class: "ed-films" }, filmsAnchor,
     h("div", { class: "ed-films-head" }, h("span", {}, "Filmes"), h("span", { class: "ed-count" }, videos.length ? String(videos.length).padStart(2, "0") : "")),
-    videos.length ? buildRow("", videos, heroItem)
+    videos.length ? buildRow("", videos, heroItem, { tvMode })
       : h("div", { class: "empty-row" }, "Seus filmes estão sendo finalizados com carinho. Volte em breve."));
 
   const msg = data.message ? h("section", { class: "ed-message" },
@@ -450,21 +499,16 @@ function buildRow(title, items, heroItem, opts = {}) {
   const track = h("div", { class: "row-track" + (opts.forceRow ? " force-row" : "") });
   items.forEach((it) => {
     const dl = downloadUrl(it);
+    const imgEl = h("div", { class: "card-img" });
+    applyCover(imgEl, it);
     const card = h("div", { class: "ed-card" },
-      h("button", { class: "ed-card-btn", onclick: () => openPlayer(it), "aria-label": "Ver " + (it.title || "") },
-        h("div", { class: "card-img", style: { backgroundImage: bgUrl(coverOf(it)) } }),
+      h("button", { class: "ed-card-btn", onclick: () => openPlayer(it, { tvMode: !!opts.tvMode }), "aria-label": "Ver " + (it.title || "") },
+        imgEl,
         h("div", { class: "ed-card-shade" }),
         h("div", { class: "ed-card-info" },
           h("div", { class: "ed-card-title" }, it.title || "Filme"),
           h("div", { class: "ed-card-sub" }, icon("play"), "Ver", it.duration ? h("span", { class: "ed-dur" }, it.duration) : null))),
-      dl ? h("a", { class: "round-btn card-dl", href: dl, target: "_blank", rel: "noopener", download: "", title: "Baixar " + (it.title || ""), "aria-label": "Baixar " + (it.title || "") }, icon("down")) : null);
-    // fallback de capa do YouTube
-    const img = new Image();
-    const v = parseVideo(it.url);
-    if (!safeUrl(it.cover) && v?.provider === "youtube") {
-      img.onload = () => { if (img.naturalWidth < 200) card.querySelector(".card-img").style.backgroundImage = bgUrl(`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`); };
-      img.src = autoCover(v);
-    }
+      dl && !opts.tvMode ? h("a", { class: "round-btn card-dl", href: dl, target: "_blank", rel: "noopener", download: "", title: "Baixar " + (it.title || ""), "aria-label": "Baixar " + (it.title || "") }, icon("down")) : null);
     track.append(card);
   });
   const scroll = (dir) => track.scrollBy({ left: dir * track.clientWidth * 0.85, behavior: "smooth" });
@@ -480,9 +524,11 @@ function buildRow(title, items, heroItem, opts = {}) {
 let ytApiPromise = null;
 function loadYouTubeApi() {
   if (window.YT?.Player) return Promise.resolve(window.YT);
-  if (!ytApiPromise) ytApiPromise = new Promise((res) => {
+  if (!ytApiPromise) ytApiPromise = new Promise((res, rej) => {
     window.onYouTubeIframeAPIReady = () => res(window.YT);
-    document.head.append(h("script", { src: "https://www.youtube.com/iframe_api" }));
+    const s = h("script", { src: "https://www.youtube.com/iframe_api" });
+    s.onerror = () => { ytApiPromise = null; s.remove(); rej(new Error("youtube-api-failed")); };
+    document.head.append(s);
   });
   return ytApiPromise;
 }
@@ -499,6 +545,8 @@ function startHeroBackground(src, media, poster, soundBtn, start) {
     if (start) vid.currentTime = start;
     media.append(vid);
     soundBtn.onclick = () => { vid.muted = !vid.muted; soundBtn.replaceChildren(icon(vid.muted ? "muted" : "sound")); };
+    heroPause = () => { try { vid.pause(); } catch {} };
+    heroResume = () => { if (alive) vid.play().catch(() => {}); };
     heroCleanup = () => { alive = false; vid.pause(); vid.removeAttribute("src"); vid.load(); };
     return;
   }
@@ -507,6 +555,7 @@ function startHeroBackground(src, media, poster, soundBtn, start) {
     const holder = h("div", { class: "hero-frame" }, h("div", { id: "hero-yt" }));
     media.append(holder);
     let player;
+    let inView = true;
     loadYouTubeApi().then((YT) => {
       if (!alive) return;
       player = new YT.Player("hero-yt", {
@@ -527,10 +576,12 @@ function startHeroBackground(src, media, poster, soundBtn, start) {
         if (player.isMuted()) { player.unMute(); player.setVolume(70); soundBtn.replaceChildren(icon("sound")); }
         else { player.mute(); soundBtn.replaceChildren(icon("muted")); }
       };
-    });
+    }).catch(() => {});
     // pausa ao sair da tela
-    const io = new IntersectionObserver(([en]) => { try { en.isIntersecting ? player?.playVideo() : player?.pauseVideo(); } catch {} });
+    const io = new IntersectionObserver(([en]) => { inView = en.isIntersecting; try { inView && !document.querySelector(".overlay") ? player?.playVideo() : player?.pauseVideo(); } catch {} });
     io.observe(media);
+    heroPause = () => { try { player?.pauseVideo(); } catch {} };
+    heroResume = () => { if (alive && inView) try { player?.playVideo(); } catch {} };
     heroCleanup = () => { alive = false; io.disconnect(); try { player?.destroy(); } catch {} };
     return;
   }
@@ -547,18 +598,24 @@ function startHeroBackground(src, media, poster, soundBtn, start) {
   // Google Drive não permite fundo automático: mantém a capa com movimento suave.
 }
 
-/* ----- player e informações ----- */
+/* ----- player e overlays ----- */
 function closeOverlay(ov, onClose, fromHistory = false) {
-  if (!ov.isConnected) return;
-  if (!fromHistory && history.state?.sbOverlay) { ov._closing = onClose; history.back(); return; }
-  ov.remove(); document.body.style.overflow = "";
-  document.removeEventListener("keydown", ov._esc);
+  if (!ov || !ov.isConnected || ov._closed) return;
+  if (!fromHistory && history.state?.sbOverlay) {
+    if (ov._backing) return;
+    ov._backing = true;
+    ov._closing = onClose;
+    history.back();
+    return;
+  }
+  ov._closed = true;
+  ov._backing = false;
+  ov.remove();
+  if (!document.querySelector(".overlay")) document.body.style.overflow = "";
   onClose?.();
 }
 function overlay(content, onClose) {
   const ov = h("div", { class: "overlay", role: "dialog", "aria-modal": "true" }, content);
-  ov._esc = (e) => { if (e.key === "Escape") closeOverlay(ov, onClose); };
-  document.addEventListener("keydown", ov._esc);
   ov.addEventListener("click", (e) => { if (e.target === ov) closeOverlay(ov, onClose); });
   document.body.style.overflow = "hidden";
   document.body.append(ov);
@@ -567,13 +624,11 @@ function overlay(content, onClose) {
   return ov;
 }
 
-let pausedHero = null;
-function openPlayer(item) {
+function openPlayer(item, { tvMode = false } = {}) {
   const v = parseVideo(item.url);
   if (!v) return toast("Link de vídeo inválido.", true);
   // pausa o fundo enquanto assiste
-  const heroVid = document.querySelector("video.hero-frame");
-  heroVid?.pause();
+  heroPause?.();
   let ytPlayer = null;
   let media;
   if (v.provider === "file") {
@@ -587,34 +642,34 @@ function openPlayer(item) {
         videoId: v.id,
         width: "100%", height: "100%",
         playerVars: { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, origin: location.origin },
-        events: { onReady: (e) => { try { e.target.setPlaybackQuality('highres'); e.target.playVideo(); } catch {} } },
+        events: { onReady: (e) => { try { e.target.setPlaybackQuality("highres"); e.target.playVideo(); } catch {} } },
       });
+    }).catch(() => {
+      if (slot.isConnected) {
+        media.replaceChildren(h("iframe", { src: playerEmbed(v), allow: "autoplay; fullscreen; picture-in-picture; encrypted-media", allowfullscreen: true, title: item.title || "Filme" }));
+      }
     });
   } else {
     media = h("iframe", { src: playerEmbed(v), allow: "autoplay; fullscreen; picture-in-picture; encrypted-media", allowfullscreen: true, title: item.title || "Filme" });
   }
+  const dl = downloadUrl(item);
   let ov;
+  const after = () => { try { ytPlayer?.destroy(); } catch {} heroResume?.(); };
+  const closeBtn = h("button", { class: "icon-btn", "aria-label": "Fechar", onclick: () => closeOverlay(ov, after) }, icon("close"));
+  const actions = tvMode
+    ? h("div", { class: "pl-actions" }, closeBtn)
+    : h("div", { class: "pl-actions" },
+        castButton(v, () => media),
+        dl ? h("a", { class: "round-btn", href: dl, target: "_blank", rel: "noopener", download: "", title: "Baixar em alta qualidade", "aria-label": "Baixar em alta qualidade" }, icon("down")) : null,
+        h("button", { class: "round-btn", title: "Compartilhar", "aria-label": "Compartilhar", onclick: () => shareGallery(item) }, icon("share")),
+        h("span", { class: "pl-spacer" }),
+        closeBtn);
   const content = h("div", { class: "player" },
     h("div", { class: "player-bar" },
       h("h3", {}, item.title || "Filme"),
-      h("button", { class: "icon-btn", "aria-label": "Fechar", onclick: () => closeOverlay(ov, after) }, icon("close"))),
+      actions),
     h("div", { class: "player-stage" }, h("div", { class: "player-box" }, media)));
-  const after = () => { try { ytPlayer?.destroy(); } catch {} heroVid?.play().catch(() => {}); };
   ov = overlay(content, after);
-}
-
-function openInfo(data, videos) {
-  let ov;
-  const d = h("div", { class: "dialog" },
-    h("button", { class: "icon-btn close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
-    h("div", { class: "hero-kicker" }, "Sobre o filme"),
-    h("h3", {}, data.coupleName || ""),
-    h("div", { class: "info-list" },
-      data.date ? h("div", {}, "Data: ", h("b", {}, formatDate(data.date))) : null,
-      data.venue ? h("div", {}, "Local: ", h("b", {}, data.venue)) : null,
-      videos.length ? h("div", {}, "Na galeria: ", h("b", {}, videos.map((v) => v.title).join(", "))) : null),
-    data.message ? h("p", {}, data.message) : null);
-  ov = overlay(d);
 }
 
 /* ===================== TV: transmitir e controle remoto ===================== */
@@ -658,7 +713,7 @@ function moveFocus(dir) {
   if (!items.length) return;
   const cur = document.activeElement;
   if (!cur || cur === document.body || !items.includes(cur)) {
-    const first = items.find((el) => el.matches(".ed-btn, .ed-card-btn")) || items[0];
+    const first = items.find((el) => el.matches(".ver-btn, .ed-btn, .ed-card-btn")) || items[0];
     first.focus(); first.scrollIntoView({ block: "center", behavior: "smooth" }); return;
   }
   const a = cur.getBoundingClientRect();
@@ -683,9 +738,10 @@ document.addEventListener("keydown", (e) => {
   const typing = tag === "input" || tag === "textarea";
   const map = { ArrowRight: "right", ArrowLeft: "left", ArrowDown: "down", ArrowUp: "up" };
   if (map[e.key] && !typing) { e.preventDefault(); document.body.classList.add("tv-nav"); moveFocus(map[e.key]); return; }
-  if ((BACK_KEYS.has(e.key) || BACK_CODES.has(e.keyCode)) && !typing) {
-    const ov = document.querySelector(".overlay");
-    if (ov) { e.preventDefault(); ov.querySelector("[aria-label='Fechar']")?.click(); }
+  if (e.key === "Escape" || ((BACK_KEYS.has(e.key) || BACK_CODES.has(e.keyCode)) && !typing)) {
+    const ovs = document.querySelectorAll(".overlay");
+    const ov = ovs[ovs.length - 1];
+    if (ov) { e.preventDefault(); closeOverlay(ov, ov._onClose); }
   }
 });
 document.addEventListener("mousedown", () => document.body.classList.remove("tv-nav"));
@@ -728,13 +784,13 @@ async function renderAll({ asAdmin = false, tvMode = false } = {}) {
     }
   }
   const featuredG = galleries.find((g) => (g.videos || []).some((v) => parseVideo(v.url)));
-  const heroItem = featuredG ? ((featuredG.videos || []).find((v) => v.id === featuredG.heroId) || featuredG.videos[0]) : null;
+  const featuredVids = featuredG ? (featuredG.videos || []).filter((v) => parseVideo(v.url)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
+  const heroItem = featuredG ? (featuredVids.find((v) => v.id === featuredG.heroId) || featuredVids[0]) : null;
 
   // hero
   const media = h("div", { class: "hero-media" });
   const poster = h("div", { class: "hero-poster" });
-  const cover = featuredG ? (safeUrl(featuredG.heroCover) || (heroItem ? coverOf(heroItem) : "")) : "";
-  if (cover) poster.style.backgroundImage = bgUrl(cover); else poster.style.background = "radial-gradient(ellipse at 50% 40%, #3a2f24, #000 70%)";
+  applyCover(poster, heroItem, featuredG?.heroCover, "radial-gradient(ellipse at 50% 40%, #3a2f24, #000 70%)");
   media.append(poster);
   const soundBtn = h("button", { class: "round-btn hidden", title: "Som do filme de fundo", "aria-label": "Ativar som" }, icon("muted"));
   const hero = h("section", { class: "ed-hero" }, media,
@@ -742,14 +798,14 @@ async function renderAll({ asAdmin = false, tvMode = false } = {}) {
     h("div", { class: "ed-center" },
       h("h1", { class: "ed-title" }, "Nossos filmes"),
       h("div", { class: "ed-date" }, `${galleries.length} ${galleries.length === 1 ? "casal" : "casais"}  ·  ${all.length} ${all.length === 1 ? "filme" : "filmes"}`),
-      heroItem ? h("button", { class: "ver-btn", onclick: () => openPlayer({ ...heroItem, title: `${featuredG.coupleName} · ${heroItem.title}` }) }, icon("play"), "Ver") : null),
+      heroItem ? h("button", { class: "ver-btn", onclick: () => openPlayer({ ...heroItem, title: `${featuredG.coupleName} · ${heroItem.title}` }, { tvMode }) }, icon("play"), "Ver") : null),
     h("div", { class: "hero-bar" },
       tvMode ? h("button", { class: "pill-btn", onclick: disconnectTV }, icon("tv"), "Desconectar")
         : h("button", { class: "pill-btn", onclick: () => tvButton("ALL", all.map((v) => ({ ...v, title: `${v.couple} · ${v.title}` }))) }, icon("tv"), "TV"),
       h("div", { class: "hero-bar-right" }, soundBtn,
         asAdmin ? h("a", { class: "pill-btn", href: "#/", style: { height: "48px" } }, "Painel") : null)));
   const bg = featuredG ? (parseVideo(featuredG.heroBackground || "") || (heroItem ? parseVideo(heroItem.url) : null)) : null;
-  if (bg) startHeroBackground(bg, media, poster, soundBtn, 0);
+  if (bg) startHeroBackground(bg, media, poster, soundBtn, featuredG?.heroStart || 0);
 
   // controles: por categoria / por casal + busca
   let mode = "cat";
@@ -768,20 +824,20 @@ async function renderAll({ asAdmin = false, tvMode = false } = {}) {
     const groups = new Map();
     if (mode === "cat") {
       const order = [...CATEGORIES.map((c) => c[0]), "Outros filmes"];
-      for (const name of order) groups.set(name, []);
-      for (const v of items) groups.get(v.category).push(asCard(v));
+      for (const name of order) groups.set(name, { label: name, list: [] });
+      for (const v of items) groups.get(v.category).list.push(asCard(v));
     } else {
       for (const g of galleries) {
         const list = items.filter((v) => v.gid === g.uid);
-        if (list.length) groups.set(g.coupleName + (g.date ? "  ·  " + formatDate(g.date) : ""), list);
+        if (list.length) groups.set(g.uid, { label: (g.coupleName || "Casal") + (g.date ? "  ·  " + formatDate(g.date) : ""), list });
       }
     }
     const out = [];
-    for (const [name, list] of groups) {
+    for (const { label, list } of groups.values()) {
       if (!list.length) continue;
       out.push(h("section", { class: "ed-films all-section" },
-        h("div", { class: "ed-films-head" }, h("span", {}, name), h("span", { class: "ed-count" }, String(list.length).padStart(2, "0"))),
-        buildRow("", list, null, { forceRow: true })));
+        h("div", { class: "ed-films-head" }, h("span", {}, label), h("span", { class: "ed-count" }, String(list.length).padStart(2, "0"))),
+        buildRow("", list, null, { forceRow: true, tvMode })));
     }
     sections.replaceChildren(...(out.length ? out : [h("div", { class: "empty-row", style: { marginTop: "30px" } }, q ? "Nenhum casal encontrado." : "Nenhum filme publicado ainda.")]));
   }
@@ -798,20 +854,35 @@ async function renderAll({ asAdmin = false, tvMode = false } = {}) {
 
 /* ===================== modo TV (site rodando na TV) ===================== */
 let tvUnsub = null;
+let currentPairCode = "";
+try { currentPairCode = sessionStorage.getItem("sb-tv-pair") || ""; } catch {}
+async function cleanupPairCode(next = "") {
+  const prev = currentPairCode;
+  currentPairCode = next;
+  try { next ? sessionStorage.setItem("sb-tv-pair", next) : sessionStorage.removeItem("sb-tv-pair"); } catch {}
+  if (prev && prev !== next) {
+    try { await fb.deleteDoc(fb.doc(fb.db, "tvPairs", prev)); } catch {}
+  }
+}
 function stopTV() { if (tvUnsub) { tvUnsub(); tvUnsub = null; } }
 const TV_URL = () => location.origin + location.pathname + "#tv";
 const PAIR_URL = (code) => location.origin + location.pathname + "#/parear/" + code;
 
 async function startTV() {
+  document.title = `${BRAND} · TV`;
   mount(h("div", { class: "boot" }, h("div", { class: "boot-logo" }, "SB ", h("span", {}, "FILMES")), h("div", { class: "spinner" })));
   try { await fb.signInAnonymously(fb.auth); }
   catch (e) {
-    mount(h("div", { class: "center-msg" }, h("div", {}, h("h2", {}, "Modo TV indisponível"), h("p", {}, "Não foi possível iniciar o modo TV. Tente novamente em instantes."))));
+    mount(h("div", { class: "center-msg" }, h("div", {},
+      h("h2", {}, "Modo TV indisponível"),
+      h("p", {}, "Não foi possível iniciar o modo TV. Tente novamente em instantes."),
+      h("a", { class: "btn btn-line", href: "#/", style: { textDecoration: "none" } }, "Voltar para o login"))));
   }
 }
 
 function renderTV() {
   stopTV();
+  document.title = `${BRAND} · TV`;
   mount(h("div", { class: "boot" }, h("div", { class: "boot-logo" }, "SB ", h("span", {}, "FILMES")), h("div", { class: "spinner" })));
   let shown = "";
   tvUnsub = fb.onSnapshot(fb.doc(fb.db, "tvLinks", currentUser.uid), (snap) => {
@@ -822,6 +893,7 @@ function renderTV() {
     shown = key;
     stopHero();
     if (!valid) return renderTVPairing();
+    cleanupPairCode();
     document.body.classList.add("tv-nav");
     if (d.gallery === "ALL") renderAll({ tvMode: true });
     else renderGallery(d.gallery, false, true);
@@ -835,28 +907,41 @@ async function loadQR() {
 }
 
 async function renderTVPairing(note) {
+  document.title = `${BRAND} · TV`;
   let code = "";
+  const expires = fb.Timestamp.fromMillis(Date.now() + 15 * 60 * 1000);
   for (let i = 0; i < 6 && !code; i++) {
     const c = String(Math.floor(100000 + Math.random() * 900000));
     try {
-      await fb.setDoc(fb.doc(fb.db, "tvPairs", c), { tvUid: currentUser.uid, createdAt: fb.serverTimestamp() });
+      await fb.setDoc(fb.doc(fb.db, "tvPairs", c), { tvUid: currentUser.uid, expires, createdAt: fb.serverTimestamp() });
       code = c;
     } catch {}
   }
+  await cleanupPairCode(code);
   if (code) announceCode(code);
   const qrBox = h("div", { class: "tv-qr" });
+  const exitBtn = h("button", { class: "link-btn", type: "button", onclick: async () => {
+    exitBtn.disabled = true;
+    await cleanupPairCode();
+    history.replaceState(null, "", location.pathname + location.search + "#/");
+    try { await fb.signOut(fb.auth); } catch {}
+  } }, "Voltar para o login");
   mount(h("div", { class: "tv-pair" },
     h("div", { class: "tv-pair-card" },
       h("div", { class: "boot-logo" }, "SB ", h("span", {}, "FILMES")),
       note ? h("p", { class: "tv-note" }, note) : null,
       h("h2", {}, "Conecte esta TV à sua galeria"),
-      h("div", { class: "tv-pair-grid" },
+      code ? h("div", { class: "tv-pair-grid" },
         qrBox,
         h("div", { class: "tv-steps" },
           h("p", {}, "1. Aponte a câmera do celular para o QR code"),
           h("p", {}, "2. Entre com seu e-mail e senha no celular"),
           h("p", {}, "Ou, no site, toque em TV e digite o código:"),
-          h("div", { class: "tv-code" }, code ? code.replace(/(\d{3})(\d{3})/, "$1 $2") : "— — —"))))));
+          h("div", { class: "tv-code" }, code.replace(/(\d{3})(\d{3})/, "$1 $2"))))
+        : h("div", { style: { display: "grid", gap: "14px", justifyItems: "center" } },
+            h("p", { class: "tv-note" }, "Não foi possível gerar o código de conexão. Verifique a internet e tente novamente."),
+            h("button", { class: "btn btn-gold", type: "button", onclick: () => renderTVPairing(note) }, "Tentar novamente")),
+      exitBtn)));
   if (code) {
     try {
       const qrcode = await loadQR();
@@ -1024,8 +1109,12 @@ async function linkTV(code, gallery) {
   if (clean.length !== 6) throw new Error("Código inválido. Ele tem 6 números.");
   const pair = await fb.getDoc(fb.doc(fb.db, "tvPairs", clean));
   if (!pair.exists()) throw new Error("Código não encontrado. Confira o número que aparece na TV.");
+  const pData = pair.data();
+  if (pData.expires?.toMillis && pData.expires.toMillis() < Date.now()) {
+    throw new Error("Código expirado. Recarregue a tela da TV para gerar um novo.");
+  }
   const expires = fb.Timestamp.fromDate(new Date(Date.now() + 30 * 24 * 3600 * 1000));
-  await fb.setDoc(fb.doc(fb.db, "tvLinks", pair.data().tvUid), { gallery, expires, linkedAt: fb.serverTimestamp() });
+  await fb.setDoc(fb.doc(fb.db, "tvLinks", pData.tvUid), { gallery, expires, linkedAt: fb.serverTimestamp() });
 }
 
 function openTVModal(gallery, noStream = false, items = []) {
@@ -1054,7 +1143,7 @@ function openTVModal(gallery, noStream = false, items = []) {
           h("p", {}, "Por enquanto, abra a Central de Controle do iPhone, toque em “Espelhar Tela” e escolha a sua TV. Depois toque em VER."))
       : h("div", { class: "tv-option" }, h("b", {}, "Nenhuma TV encontrada"),
           h("p", {}, "Use o Google Chrome com o celular na mesma rede Wi‑Fi da TV (Chromecast, Google TV ou TV com Chromecast) e toque em TV de novo.")),
-    (items || []).some(ytId) ? h("button", { class: "ver-btn", style: { margin: "4px auto 0" }, onclick: () => { closeOverlay(ov); setTimeout(() => youtubeCastDialog(items), 250); } }, icon("tv"), "Transmitir pelo YouTube") : null,
+    (items || []).some(ytId) ? h("button", { class: "ver-btn", style: { margin: "4px auto 0" }, onclick: () => closeOverlay(ov, () => youtubeCastDialog(items)) }, icon("tv"), "Transmitir pelo YouTube") : null,
     smart);
   ov = overlay(d);
 }
@@ -1107,9 +1196,10 @@ async function renderAdmin() {
     grid.replaceChildren(...items.map((c) => {
       const vids = (c.videos || []);
       const heroItem = vids.find((v) => v.id === c.heroId) || vids[0];
-      const cover = safeUrl(c.heroCover) || (heroItem ? coverOf(heroItem) : "");
+      const imgEl = h("div", { class: "card-img" });
+      applyCover(imgEl, heroItem, c.heroCover);
       return h("button", { class: "client-card", onclick: () => go("cliente/" + c.uid) },
-        h("div", { class: "card-img", style: { backgroundImage: bgUrl(cover) } }),
+        imgEl,
         h("div", { class: "cc-body" },
           h("div", { class: "cc-name" }, c.coupleName || "(sem nome)"),
           h("div", { class: "cc-sub" }, [formatDate(c.date), vids.length + (vids.length === 1 ? " vídeo" : " vídeos")].filter(Boolean).join(" · ")),
@@ -1122,11 +1212,6 @@ async function renderAdmin() {
 
 /* ===================== admin: editor ===================== */
 const uidGen = () => Math.random().toString(36).slice(2, 10);
-const randomPassword = () => {
-  const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const arr = crypto.getRandomValues(new Uint32Array(10));
-  return Array.from(arr, (n) => chars[n % chars.length]).join("");
-};
 
 async function renderEditor(uid) {
   const isNew = !uid;
@@ -1157,7 +1242,7 @@ async function renderEditor(uid) {
       isNew ? field("E-mail de acesso do cliente", inp("email", { type: "email", placeholder: "cliente@email.com" }))
             : field("E-mail de acesso", h("input", { value: data.email || "", disabled: true }), "Para trocar a senha, use o botão “Enviar nova senha”.")),
     isNew ? h("p", { class: "note" }, "Ao criar, você recebe um link de convite para enviar ao casal. Eles mesmos criam a senha.") : null,
-    field("Mensagem para o casal (opcional)", inp("message", { tag: "textarea", placeholder: "Uma dedicatória que aparece em “Mais informações”." })));
+    field("Mensagem para o casal (opcional)", inp("message", { tag: "textarea", placeholder: "Uma dedicatória que aparece na página da galeria, abaixo dos filmes." })));
 
   // ----- vídeos
   const list = h("div", { style: { display: "grid", gap: "14px" } });
@@ -1187,12 +1272,12 @@ async function renderEditor(uid) {
             field("Título", bind("title", { placeholder: "Filme Completo · Cerimônia na Íntegra · Pré-Wedding" })),
             field("Duração (opcional)", bind("duration", { placeholder: "45 min" }))),
           field("Link do vídeo", bind("url", { placeholder: "https://youtu.be/…  ou  https://drive.google.com/file/d/…" })),
-          field("Link para baixar (Google Drive)", bind("download", { placeholder: "https://drive.google.com/file/d/…  (arquivo original em alta)" }), "Também é usado para tocar na TV pelo iPhone (AirPlay). Compartilhe o arquivo como “Qualquer pessoa com o link” e exporte em MP4 (H.264 ou H.265)."),
+          field("Link para baixar (Google Drive)", bind("download", { placeholder: "https://drive.google.com/file/d/…  (arquivo original em alta)" }), "Compartilhe o arquivo como “Qualquer pessoa com o link” (MP4). Para assistir na TV pelo YouTube, o botão TV abre no app do YouTube (AirPlay/Chromecast); AirPlay direto fora do YouTube exige link direto .mp4."),
           field("Capa (opcional)", bind("cover", { placeholder: "Link de imagem. Em branco = capa automática do vídeo" })),
           h("div", { class: "video-actions" },
             h("label", { class: "hero-toggle" }, radio, v.id === heroId ? "Destaque da tela inicial" : "Usar como destaque"),
             h("button", { class: "icon-btn", title: "Subir", disabled: i === 0, onclick: () => { [videos[i - 1], videos[i]] = [videos[i], videos[i - 1]]; drawVideos(); } }, icon("up")),
-            h("button", { class: "icon-btn", title: "Descer", disabled: i === videos.length - 1, onclick: () => { [videos[i + 1], videos[i]] = [videos[i], videos[i + 1]]; drawVideos(); } }, icon("down")),
+            h("button", { class: "icon-btn", title: "Descer", disabled: i === videos.length - 1, onclick: () => { [videos[i + 1], videos[i]] = [videos[i], videos[i + 1]]; drawVideos(); } }, icon("chevronDown")),
             h("button", { class: "btn btn-danger btn-sm", onclick: () => { if (!confirm(`Remover “${v.title || "este vídeo"}”?`)) return; videos.splice(i, 1); if (heroId === v.id) heroId = videos[0]?.id || ""; drawVideos(); } }, "Remover"))));
     }));
   };
@@ -1233,6 +1318,10 @@ async function renderEditor(uid) {
       updatedAt: fb.serverTimestamp(),
     };
     if (!payload.coupleName) return toast("Preencha o nome do casal.", true);
+    if (payload.heroBackground && !parseVideo(payload.heroBackground)) return toast("O link do vídeo de fundo da tela inicial não foi reconhecido.", true);
+    if (payload.heroCover && !safeUrl(payload.heroCover)) return toast("O link da imagem de capa do fundo precisa começar com https://", true);
+    const badCover = payload.videos.find((v) => v.cover && !safeUrl(v.cover));
+    if (badCover) return toast(`A capa de “${badCover.title || "um vídeo"}” precisa começar com https://`, true);
     const badDl = payload.videos.find((v) => v.download && !safeUrl(v.download));
     if (badDl) return toast(`O link para baixar de “${badDl.title || "um vídeo"}” precisa começar com https://`, true);
     const bad = payload.videos.find((v) => v.url && !parseVideo(v.url));
@@ -1246,9 +1335,11 @@ async function renderEditor(uid) {
         const email = f.email.value.trim().toLowerCase();
         const pw = passInput.value;
         if (!email) throw { code: "invalid-email" };
-        const newUid = await createClientAccount(email, pw);
-        await fb.setDoc(fb.doc(fb.db, "galleries", newUid), { ...payload, email, createdAt: fb.serverTimestamp() });
-        const code = await createInvite(newUid, email, pw, payload.coupleName);
+        const { uid: newUid, code } = await createClientWithRollback(email, pw, async (createdUid) => {
+          await fb.setDoc(fb.doc(fb.db, "galleries", createdUid), { ...payload, email, createdAt: fb.serverTimestamp() });
+          const inviteCode = await createInvite(createdUid, email, pw, payload.coupleName);
+          return { uid: createdUid, code: inviteCode };
+        });
         credBox.className = "panel";
         credBox.replaceChildren(
           h("h2", {}, "Cliente criado ✓"),
@@ -1284,7 +1375,14 @@ async function renderEditor(uid) {
       } }, "Enviar nova senha"),
     h("button", { class: "btn btn-danger", onclick: async () => {
         if (!confirm(`Apagar a galeria de “${data.coupleName}”? O casal perde o acesso aos filmes. Isso não pode ser desfeito.`)) return;
-        try { await fb.deleteDoc(fb.doc(fb.db, "galleries", uid)); toast("Galeria apagada."); go(""); } catch (e) { toast(authError(e), true); }
+        try {
+          if (data.inviteCode) {
+            try { await fb.deleteDoc(fb.doc(fb.db, "invites", data.inviteCode)); } catch {}
+          }
+          await fb.deleteDoc(fb.doc(fb.db, "galleries", uid));
+          toast("Galeria apagada.");
+          go("");
+        } catch (e) { toast(authError(e), true); }
       } }, "Apagar galeria"),
   ];
   const saveBar = h("div", { class: "save-bar" }, h("div", { class: "left" }, ...leftActions), h("a", { class: "btn btn-line", href: "#/", style: { textDecoration: "none" } }, "Voltar"), saveBtn);

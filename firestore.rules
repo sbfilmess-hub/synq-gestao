@@ -22,7 +22,7 @@ service cloud.firestore {
 
     // Códigos de pareamento mostrados na TV.
     match /tvPairs/{code} {
-      allow get: if signedIn();
+      allow get: if signedIn() && (resource == null || !('expires' in resource.data) || resource.data.expires > request.time);
       allow create: if signedIn() && request.resource.data.tvUid == request.auth.uid;
       allow delete: if signedIn() && resource.data.tvUid == request.auth.uid;
     }
@@ -36,7 +36,7 @@ service cloud.firestore {
     }
 
     match /invites/{code} {
-      allow get: if true;
+      allow get: if resource == null || !('expires' in resource.data) || resource.data.expires > request.time;
       allow create: if isAdmin();
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
     }
