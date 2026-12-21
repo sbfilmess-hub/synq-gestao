@@ -111,13 +111,12 @@ function downloadUrl(item) {
 function isAutoDownloadUrl(url) {
   return /^https:\/\/drive\.usercontent\.google\.com\/download\?/i.test(url || "");
 }
-/* Endereço de vídeo direto (para player HTML5, fundo e AirPlay): arquivo .mp4 ou Google Drive via API */
+/* Endereço de vídeo direto (player HTML5, fundo e AirPlay): arquivo .mp4 ou Google Drive (HTTP 206 + CORS) */
 function streamUrl(item) {
-  const key = googleDriveConfig?.apiKey || "";
   for (const raw of [item.url, item.download]) {
     const d = parseVideo((raw || "").trim());
     if (d?.provider === "file") return d.id;
-    if (d?.provider === "drive" && key) return `https://www.googleapis.com/drive/v3/files/${d.id}?alt=media&key=${encodeURIComponent(key)}`;
+    if (d?.provider === "drive") return `https://drive.usercontent.google.com/download?id=${d.id}&export=download&confirm=t`;
   }
   return "";
 }
@@ -657,7 +656,6 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
 
   // ----- hero cinema
   const hasAnyDownload = videos.some((v) => downloadUrl(v));
-  const useAirplayTop = CAN_AIRPLAY && videos.some((v) => streamUrl(v));
   const soundBtn = h("button", { class: "cx-redondo hidden", title: "Som do filme de fundo", "aria-label": "Ativar som" }, icon("muted"));
   const heroSection = h("header", { class: "cx-hero" });
   const bgWrap = h("div", { class: "cx-hero-bg" });
@@ -670,7 +668,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
     h("div", { class: "cx-acoes" },
       tvMode
         ? h("button", { class: "cx-pilula cx-tv-btn", onclick: disconnectTV }, icon("tv"), "Desconectar")
-        : h("button", { class: "cx-pilula cx-tv-btn", title: useAirplayTop ? "Enviar para TV via AirPlay" : "Assistir na TV", "aria-label": useAirplayTop ? "Enviar para TV via AirPlay" : "Assistir na TV", onclick: () => tvButton(uid, [heroItem, ...videos.filter((x) => x !== heroItem)].filter(Boolean), effectiveToken) }, icon(useAirplayTop ? "airplay" : "tv"), useAirplayTop ? "AirPlay" : "TV"),
+        : h("button", { class: "cx-pilula cx-tv-btn", title: "Enviar para TV via AirPlay", "aria-label": "Enviar para TV via AirPlay", onclick: () => airplayButton([heroItem, ...videos.filter((x) => x !== heroItem)].filter(Boolean)) }, icon("airplay"), "AirPlay"),
       soundBtn,
       hasAnyDownload && !tvMode ? h("button", { class: "cx-redondo", title: "Baixar", "aria-label": "Baixar", onclick: () => openDownloadModal(videos) }, icon("down")) : null,
       !tvMode ? h("button", { class: "cx-redondo", title: "Compartilhar", "aria-label": "Compartilhar", onclick: () => shareGallery(heroItem, effectiveToken) }, icon("share")) : null));
@@ -908,15 +906,15 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
   };
 
   if (src.provider === "file" || src.provider === "drive") {
-    const key = googleDriveConfig?.apiKey || "";
     const mediaUrl = src.provider === "drive"
-      ? (key ? `https://www.googleapis.com/drive/v3/files/${src.id}?alt=media&key=${encodeURIComponent(key)}` : "")
+      ? `https://drive.usercontent.google.com/download?id=${src.id}&export=download&confirm=t`
       : src.id;
     if (!mediaUrl) return;
     const vid = h("video", {
       class: opts.cinema ? "cx-hero-v" : "hero-frame",
       muted: true, autoplay: true, loop: true, playsinline: true,
       preload: "auto", disablePictureInPicture: true, disableRemotePlayback: true,
+      crossorigin: src.provider === "drive" ? "anonymous" : null,
       tabindex: "-1", "aria-hidden": "true", src: mediaUrl,
     });
     vid.muted = true;
@@ -1299,6 +1297,7 @@ function openPlayer(item, opts = {}) {
       playsinline: true,
       preload: "auto",
       controlsList: "nodownload",
+      crossorigin: v.provider === "drive" ? "anonymous" : null,
       "x-webkit-airplay": "allow",
       airplay: "allow",
     });
@@ -1505,15 +1504,15 @@ function openPlayer(item, opts = {}) {
   const tvOrAirplayBtn = h("button", {
     class: "cx-pilula",
     type: "button",
-    title: CAN_AIRPLAY ? "Enviar para TV via AirPlay" : "Assistir na TV",
-    "aria-label": CAN_AIRPLAY ? "Enviar para TV via AirPlay" : "Assistir na TV",
+    title: "Enviar para TV via AirPlay",
+    "aria-label": "Enviar para TV via AirPlay",
     onclick: () => {
       if (CAN_AIRPLAY && videoEl && typeof videoEl.webkitShowPlaybackTargetPicker === "function") {
         try { return videoEl.webkitShowPlaybackTargetPicker(); } catch {}
       }
-      tvButton(galleryId || "", [item, ...playlist.filter((x) => x !== item)], shareToken);
+      airplayButton([item, ...playlist.filter((x) => x !== item)].filter(Boolean));
     },
-  }, icon(CAN_AIRPLAY ? "airplay" : "tv"), CAN_AIRPLAY ? "AirPlay" : "TV");
+  }, icon("airplay"), "AirPlay");
   const actions = tvMode
     ? h("div", { class: "cx-pl-bts" }, playlistBtn, fsBtn, closeBtn)
     : h("div", { class: "cx-pl-bts" },
@@ -1883,15 +1882,30 @@ function youtubeCastDialog(items) {
 /* ----- iPhone / iPad / Mac: AirPlay com um toque ----- */
 let apVideo = null;
 let apAll = [];
-function airplay(gallery, items, shareToken = "") {
+function openAirPlayModal() {
+  let ov;
+  const hint = IS_IOS
+    ? "No iPhone ou iPad, abra este link no Safari e toque em AirPlay para enviar direto à Apple TV ou Smart TV — ou use Espelhar Tela na Central de Controle."
+    : (/Macintosh/.test(UA)
+        ? "No Mac, abra este link no Safari e clique em AirPlay para enviar direto à TV — ou use Espelhamento de Tela na Central de Controle (canto superior direito)."
+        : "O AirPlay está disponível em iPhone, iPad e Mac pelo navegador Safari.");
+  const d = h("div", { class: "fp-caixa" },
+    h("button", { class: "close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
+    h("h3", {}, "AirPlay"),
+    h("div", { class: "fp-card" },
+      h("b", {}, "Enviar para a TV via AirPlay"),
+      h("p", {}, hint)),
+    h("button", { class: "fp-close-txt", type: "button", onclick: () => closeOverlay(ov) }, "Fechar"));
+  ov = overlay(d);
+}
+
+function airplayButton(items) {
   const list = (items || []).filter((it) => streamUrl(it));
-  if (!list.length) {
-    if ((items || []).some(ytId)) return youtubeCastDialog(items);
-    return openTVModal(gallery, true, items, shareToken);
-  }
+  if (!CAN_AIRPLAY || !list.length) return openAirPlayModal();
   apAll = items || [];
   if (!apVideo) {
     apVideo = document.createElement("video");
+    apVideo.crossOrigin = "anonymous";
     apVideo.setAttribute("x-webkit-airplay", "allow");
     apVideo.setAttribute("airplay", "allow");
     apVideo.setAttribute("playsinline", "");
@@ -1911,7 +1925,11 @@ function airplay(gallery, items, shareToken = "") {
   if (apVideo.src !== targetSrc) apVideo.src = targetSrc;
   if (apVideo.webkitCurrentPlaybackTargetIsWireless) return showAirRemote(list);
   try { apVideo.webkitShowPlaybackTargetPicker(); }
-  catch { openTVModal(gallery, false, items, shareToken); }
+  catch { openAirPlayModal(); }
+}
+
+function airplay(gallery, items, shareToken = "") {
+  return airplayButton(items);
 }
 
 function showAirRemote(list) {
