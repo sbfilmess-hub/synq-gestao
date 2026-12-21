@@ -395,16 +395,32 @@ function openPlayer(item) {
   // pausa o fundo enquanto assiste
   const heroVid = document.querySelector("video.hero-frame");
   heroVid?.pause();
-  const media = v.provider === "file"
-    ? h("video", { src: v.id, controls: true, autoplay: true, playsinline: true, controlsList: "nodownload" })
-    : h("iframe", { src: playerEmbed(v), allow: "autoplay; fullscreen; picture-in-picture; encrypted-media", allowfullscreen: true, title: item.title || "Filme" });
+  let ytPlayer = null;
+  let media;
+  if (v.provider === "file") {
+    media = h("video", { src: v.id, controls: true, autoplay: true, playsinline: true, controlsList: "nodownload" });
+  } else if (v.provider === "youtube") {
+    const slot = h("div", { id: "yt-player-" + Date.now() });
+    media = h("div", { style: { width: "100%", height: "100%" } }, slot);
+    loadYouTubeApi().then((YT) => {
+      if (!slot.isConnected) return;
+      ytPlayer = new YT.Player(slot.id, {
+        videoId: v.id,
+        width: "100%", height: "100%",
+        playerVars: { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, origin: location.origin },
+        events: { onReady: (e) => { try { e.target.playVideo(); } catch {} } },
+      });
+    });
+  } else {
+    media = h("iframe", { src: playerEmbed(v), allow: "autoplay; fullscreen; picture-in-picture; encrypted-media", allowfullscreen: true, title: item.title || "Filme" });
+  }
   let ov;
   const content = h("div", { class: "player" },
     h("div", { class: "player-bar" },
       h("h3", {}, item.title || "Filme"),
       h("button", { class: "icon-btn", "aria-label": "Fechar", onclick: () => closeOverlay(ov, after) }, icon("close"))),
     h("div", { class: "player-stage" }, h("div", { class: "player-box" }, media)));
-  const after = () => { heroVid?.play().catch(() => {}); };
+  const after = () => { try { ytPlayer?.destroy(); } catch {} heroVid?.play().catch(() => {}); };
   ov = overlay(content, after);
 }
 
