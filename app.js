@@ -2563,16 +2563,43 @@ function createDriveStatusBar({ coupleName = "", compact = false, onOrganizeAll 
   const render = () => {
     if (!bar.isConnected) return false;
     const connected = isDriveConnected();
-    const quotaTxt = driveSession.quota?.limit
-      ? `${fmtBytes(driveSession.quota.usage)} usados de ${fmtBytes(driveSession.quota.limit)}`
-      : "Pasta raiz: " + (googleDriveConfig?.rootFolderName || "Galeria SB Filmes");
-
     const connecting = !connected && !!driveConnectPromise;
-    const statusEl = h("div", { class: "drv-status" },
-      h("span", { class: "drv-dot" + (connected ? " on" : "") }),
-      h("div", {},
-        h("b", {}, connected ? `Google Drive conectado${driveSession.email ? " · " + driveSession.email : ""}` : (connecting ? "Conectando ao Google Drive…" : "Google Drive (5 TB)")),
-        h("small", {}, connected ? quotaTxt : (connecting ? "Conexão automática, sem precisar clicar." : (driveBridgeError ? `Não conectou automaticamente (${driveBridgeError}).` : `Conectando ${googleDriveConfig?.defaultAccountHint || "sua conta"}…`)))));
+    const usage = Number(driveSession.quota?.usage || 0);
+    const limit = Number(driveSession.quota?.limit || 0);
+    const pct = limit > 0 ? Math.min(100, (usage / limit) * 100) : 0;
+    const barW = usage > 0 ? Math.max(2, pct) : 0;
+    const freeTxt = limit > 0 ? `${fmtBytes(Math.max(0, limit - usage))} livres` : "";
+    const fillCls = "drv-quota-fill" + (pct >= 92 ? " high" : (pct >= 80 ? " warn" : ""));
+
+    let statusEl;
+    if (connected) {
+      statusEl = h("div", { class: "drv-status drv-quota" },
+        h("div", { class: "drv-quota-head" },
+          h("span", { class: "drv-quota-title" },
+            h("span", { class: "drv-dot on" }),
+            h("b", {}, "Armazenamento")),
+          h("span", { class: "drv-quota-val", title: freeTxt },
+            limit > 0 ? `${fmtBytes(usage)} de ${fmtBytes(limit)}` : "Conectado")),
+        h("div", { class: "drv-quota-track" },
+          h("div", { class: fillCls, style: { width: `${barW}%` } })),
+        h("small", {}, limit > 0 ? `${freeTxt} (${pct.toFixed(1).replace(".", ",")}% em uso)` : "Carregando espaço…"));
+    } else if (connecting) {
+      statusEl = h("div", { class: "drv-status drv-quota" },
+        h("div", { class: "drv-quota-head" },
+          h("span", { class: "drv-quota-title" },
+            h("span", { class: "drv-dot" }),
+            h("b", {}, "Armazenamento")),
+          h("span", { class: "drv-quota-val" }, "Conectando…")),
+        h("div", { class: "drv-quota-track" },
+          h("div", { class: "drv-quota-fill", style: { width: "0%" } })),
+        h("small", {}, "Sincronizando espaço disponível…"));
+    } else {
+      statusEl = h("div", { class: "drv-status" },
+        h("span", { class: "drv-dot" }),
+        h("div", {},
+          h("b", {}, "Armazenamento"),
+          h("small", {}, driveBridgeError ? "Não foi possível carregar automaticamente." : "Aguardando conexão com o Google Drive.")));
+    }
 
     const actions = h("div", { class: "drv-actions" });
     if (connecting) {
