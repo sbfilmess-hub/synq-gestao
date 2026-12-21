@@ -255,7 +255,7 @@ function mount(...nodes) {
 /* ===================== app na tela inicial (iPhone e Android) ===================== */
 let deferredInstall = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js?v=39").catch(() => {});
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const SHARE_IOS = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
 async function installApp() {
@@ -1307,6 +1307,7 @@ function openPlayer(item, opts = {}) {
       preload: v.provider === "drive" ? "metadata" : "auto",
       controlsList: "nodownload",
       crossorigin: v.provider === "drive" ? "anonymous" : null,
+      referrerpolicy: "no-referrer",
       "x-webkit-airplay": "allow",
       airplay: "allow",
     });
