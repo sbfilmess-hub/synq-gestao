@@ -118,10 +118,19 @@ function streamUrl(item) {
   for (const raw of [item.url, item.download]) {
     const d = parseVideo((raw || "").trim());
     if (d?.provider === "file") return d.id;
-    if (d?.provider === "drive") return `https://drive.usercontent.google.com/download?id=${d.id}&export=download&confirm=t`;
+    if (d?.provider === "drive") return driveStreamUrl(d.id);
   }
   return "";
 }
+/* Link de vídeo do Drive que a própria TV (Apple TV / Chromecast) consegue abrir sozinha:
+   API do Drive com chave pública — aceita pedaços (Range), CORS e não depende do site. */
+function driveStreamUrl(id) {
+  const key = googleDriveConfig?.apiKey;
+  return key
+    ? `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${key}`
+    : `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
+}
+const driveAltUrl = (id) => `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
 const coverOf = (item) => normalizeCoverUrl(item?.cover) || autoCover(parseVideo(item?.url));
 function applyCover(el, item, customCover = "", fallbackBg = "") {
   const explicit = normalizeCoverUrl(customCover || item?.cover);
@@ -1302,7 +1311,6 @@ function openPlayer(item, opts = {}) {
       playsinline: true,
       preload: v.provider === "drive" ? "metadata" : "auto",
       controlsList: "nodownload",
-      crossorigin: v.provider === "drive" ? "anonymous" : null,
       referrerpolicy: "no-referrer",
       "x-webkit-airplay": "allow",
       airplay: "allow",
@@ -1332,18 +1340,32 @@ function openPlayer(item, opts = {}) {
     videoEl.addEventListener("ended", () => { hideBuf(); persistPos(true); showUpNext(); });
     const wrap = h("div", { style: { position: "relative", width: "100%", height: "100%" } }, videoEl, bufEl);
     if (v.provider === "drive") {
-      videoEl.addEventListener("error", () => {
-        if (!wrap.isConnected) return;
+      // Nunca troca para o leitor do Drive: tenta o outro endereço e, se não der, mostra aviso no próprio player.
+      let triedAlt = false;
+      const onErr = () => {
+        if (!wrap.isConnected || !videoEl) return;
         hideBuf();
-        videoEl = null;
-        wrap.replaceChildren(h("iframe", {
-          src: playerEmbed(v),
-          referrerpolicy: "strict-origin-when-cross-origin",
-          allow: "autoplay; fullscreen; picture-in-picture; encrypted-media",
-          allowfullscreen: true,
-          title: item.title || "Filme",
-        }));
-      }, { once: true });
+        if (!triedAlt) {
+          triedAlt = true;
+          const t = videoEl.currentTime || 0;
+          videoEl.src = driveAltUrl(v.id);
+          videoEl.addEventListener("loadedmetadata", () => { if (t) videoEl.currentTime = t; }, { once: true });
+          videoEl.play().catch(() => {});
+          return;
+        }
+        const dlu = downloadUrl(item);
+        const msgBox = h("div", { class: "cx-pl-erro" },
+          h("b", {}, "Não foi possível carregar o filme agora"),
+          h("p", {}, "O Google Drive limitou as reproduções deste arquivo por hoje. Tente de novo em algumas horas ou baixe o filme em alta qualidade."),
+          h("div", { class: "cx-pl-erro-bts" },
+            h("button", { class: "cx-pilula", type: "button", onclick: () => {
+              msgBox.remove(); triedAlt = false;
+              videoEl.src = driveStreamUrl(v.id); videoEl.load(); videoEl.play().catch(() => {});
+            } }, "Tentar de novo"),
+            dlu ? h("a", { class: "cx-pilula", href: dlu, rel: "noopener", download: "" }, icon("down"), "Baixar filme") : null));
+        wrap.append(msgBox);
+      };
+      videoEl.addEventListener("error", onErr);
     }
     media = wrap;
   } else if (v.provider === "youtube") {
@@ -1927,7 +1949,6 @@ function airplayButton(items) {
   apAll = items || [];
   if (!apVideo) {
     apVideo = document.createElement("video");
-    apVideo.crossOrigin = "anonymous";
     apVideo.setAttribute("x-webkit-airplay", "allow");
     apVideo.setAttribute("airplay", "allow");
     apVideo.setAttribute("playsinline", "");

@@ -1005,3 +1005,8 @@ body, .ed-films, .ed-footer { background: #000; }
   .cx-player .cx-pl-bts .cx-redondo { width: 36px; }
   .cx-player .cx-pl-bts .cx-pl-ap { width: 46px; }
 }
+.cx-pl-erro { position: absolute; inset: 0; display: grid; place-content: center; gap: 12px; padding: 24px; text-align: center; background: rgba(0,0,0,.86); z-index: 4; font-family: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+.cx-pl-erro b { font-size: 17px; font-weight: 600; }
+.cx-pl-erro p { margin: 0 auto; max-width: 340px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.72); }
+.cx-pl-erro-bts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+.cx-pl-erro .cx-pilula { height: 40px; padding: 0 18px; background: #2c2c2e; border: 0; }
