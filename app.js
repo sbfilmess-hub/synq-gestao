@@ -17,6 +17,7 @@ const ICONS = {
   right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>',
   up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 15l7-7 7 7"/></svg>',
   down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 9l7 7 7-7"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>',
   muted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>',
   sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
 };
@@ -82,6 +83,15 @@ function autoCover(v) {
   if (v.provider === "youtube") return `https://i.ytimg.com/vi/${v.id}/maxresdefault.jpg`;
   if (v.provider === "drive") return `https://drive.google.com/thumbnail?id=${v.id}&sz=w1920`;
   if (v.provider === "vimeo") return `https://vumbnail.com/${v.id}.jpg`;
+  return "";
+}
+function downloadUrl(item) {
+  const raw = (item.download || "").trim();
+  const d = parseVideo(raw) || (raw ? null : parseVideo(item.url));
+  if (d?.provider === "drive") return `https://drive.google.com/uc?export=download&id=${d.id}`;
+  if (d?.provider === "file") return d.id;
+  if (raw && safeUrl(raw) && !d) return safeUrl(raw);
+  if (raw && d && d.provider !== "youtube" && d.provider !== "vimeo") return safeUrl(raw);
   return "";
 }
 const coverOf = (item) => safeUrl(item.cover) || autoCover(parseVideo(item.url));
@@ -276,17 +286,22 @@ async function renderGallery(uid, asAdmin) {
 function buildRow(title, items, heroItem) {
   const track = h("div", { class: "row-track" });
   items.forEach((it) => {
-    const card = h("button", { class: "ed-card", onclick: () => openPlayer(it), "aria-label": "Assistir " + (it.title || "") },
-      h("div", { class: "card-img", style: { backgroundImage: bgUrl(coverOf(it)) } }),
-      h("div", { class: "ed-card-play" }, icon("play")),
+    const dl = downloadUrl(it);
+    const card = h("div", { class: "ed-card" },
+      h("button", { class: "ed-card-btn", onclick: () => openPlayer(it), "aria-label": "Assistir " + (it.title || "") },
+        h("div", { class: "card-img", style: { backgroundImage: bgUrl(coverOf(it)) } }),
+        h("div", { class: "ed-card-play" }, icon("play"))),
       h("div", { class: "ed-card-info" },
         h("div", { class: "ed-card-title" }, it.title || "Filme"),
-        h("div", { class: "ed-card-sub" }, icon("play"), "Assistir", it.duration ? h("span", { class: "ed-dur" }, it.duration) : null)));
+        h("div", { class: "ed-card-sub" },
+          h("button", { class: "ed-mini", onclick: () => openPlayer(it) }, icon("play"), "Assistir"),
+          it.duration ? h("span", { class: "ed-dur" }, it.duration) : null,
+          dl ? h("a", { class: "ed-mini ed-dl", href: dl, target: "_blank", rel: "noopener", download: "" }, icon("down"), "Baixar") : null)));
     // fallback de capa do YouTube
     const img = new Image();
     const v = parseVideo(it.url);
     if (!safeUrl(it.cover) && v?.provider === "youtube") {
-      img.onload = () => { if (img.naturalWidth < 200) card.firstChild.style.backgroundImage = bgUrl(`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`); };
+      img.onload = () => { if (img.naturalWidth < 200) card.querySelector(".card-img").style.backgroundImage = bgUrl(`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`); };
       img.src = autoCover(v);
     }
     track.append(card);
@@ -407,7 +422,7 @@ function openPlayer(item) {
         videoId: v.id,
         width: "100%", height: "100%",
         playerVars: { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, origin: location.origin },
-        events: { onReady: (e) => { try { e.target.playVideo(); } catch {} } },
+        events: { onReady: (e) => { try { e.target.setPlaybackQuality('highres'); e.target.playVideo(); } catch {} } },
       });
     });
   } else {
@@ -417,6 +432,7 @@ function openPlayer(item) {
   const content = h("div", { class: "player" },
     h("div", { class: "player-bar" },
       h("h3", {}, item.title || "Filme"),
+      downloadUrl(item) ? h("a", { class: "ed-btn ed-btn-sm", href: downloadUrl(item), target: "_blank", rel: "noopener", download: "", style: { marginLeft: "auto", textDecoration: "none" } }, "Baixar em alta qualidade") : null,
       h("button", { class: "icon-btn", "aria-label": "Fechar", onclick: () => closeOverlay(ov, after) }, icon("close"))),
     h("div", { class: "player-stage" }, h("div", { class: "player-box" }, media)));
   const after = () => { try { ytPlayer?.destroy(); } catch {} heroVid?.play().catch(() => {}); };
@@ -548,6 +564,7 @@ async function renderEditor(uid) {
             field("Título", bind("title", { placeholder: "Filme Completo · Cerimônia na Íntegra · Pré-Wedding" })),
             field("Duração (opcional)", bind("duration", { placeholder: "45 min" }))),
           field("Link do vídeo", bind("url", { placeholder: "https://youtu.be/…  ou  https://drive.google.com/file/d/…" })),
+          field("Link para baixar (Google Drive)", bind("download", { placeholder: "https://drive.google.com/file/d/…  (arquivo original em alta)" })),
           field("Capa (opcional)", bind("cover", { placeholder: "Link de imagem. Em branco = capa automática do vídeo" })),
           h("div", { class: "video-actions" },
             h("label", { class: "hero-toggle" }, radio, v.id === heroId ? "Destaque da tela inicial" : "Usar como destaque"),
@@ -558,14 +575,14 @@ async function renderEditor(uid) {
   };
   drawVideos();
 
-  const addVideo = (title = "") => { const nv = { id: uidGen(), title, url: "", cover: "", duration: "" }; videos.push(nv); if (!heroId) heroId = nv.id; drawVideos(); };
+  const addVideo = (title = "") => { const nv = { id: uidGen(), title, url: "", cover: "", duration: "", download: "" }; videos.push(nv); if (!heroId) heroId = nv.id; drawVideos(); };
 
   const videoPanel = h("section", { class: "panel" },
     h("h2", {}, "Filmes",
       h("span", { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
         ["Filme Completo", "Cerimônia na Íntegra", "Pré-Wedding"].map((t) => h("button", { class: "btn btn-line btn-sm", onclick: () => addVideo(t) }, "+ " + t)),
         h("button", { class: "btn btn-gold btn-sm", onclick: () => addVideo("") }, "+ Outro"))),
-    h("p", { class: "note" }, "Cole o link do YouTube (de preferência “Não listado”) ou do Google Drive (compartilhado como “Qualquer pessoa com o link”). O vídeo marcado como destaque toca no fundo da tela inicial do cliente."),
+    h("p", { class: "note" }, "Para assistir: link do YouTube (“Não listado”, envie em 4K para a melhor qualidade). Para baixar: link do arquivo original no Google Drive, compartilhado como “Qualquer pessoa com o link”. O vídeo marcado como destaque toca no fundo da tela inicial."),
     list);
 
   const bgInput = h("input", { value: data.heroBackground || "", placeholder: "Em branco = usa o vídeo de destaque" });
@@ -589,10 +606,12 @@ async function renderEditor(uid) {
       heroBackground: bgInput.value.trim(),
       heroCover: coverInput.value.trim(),
       heroId,
-      videos: videos.map((v, i) => ({ id: v.id, title: (v.title || "").trim(), url: (v.url || "").trim(), cover: (v.cover || "").trim(), duration: (v.duration || "").trim(), order: i })),
+      videos: videos.map((v, i) => ({ id: v.id, title: (v.title || "").trim(), url: (v.url || "").trim(), cover: (v.cover || "").trim(), duration: (v.duration || "").trim(), download: (v.download || "").trim(), order: i })),
       updatedAt: fb.serverTimestamp(),
     };
     if (!payload.coupleName) return toast("Preencha o nome do casal.", true);
+    const badDl = payload.videos.find((v) => v.download && !safeUrl(v.download));
+    if (badDl) return toast(`O link para baixar de “${badDl.title || "um vídeo"}” precisa começar com https://`, true);
     const bad = payload.videos.find((v) => v.url && !parseVideo(v.url));
     if (bad) return toast(`O link de “${bad.title || "um vídeo"}” não foi reconhecido.`, true);
     const noTitle = payload.videos.find((v) => !v.title);
