@@ -2199,34 +2199,122 @@ async function ensureClientVideoFolder(coupleName, videoCategory) {
   };
 }
 
-function readLocalVideoDuration(file) {
+function formatDurationText(sec) {
+  const d = Math.round(sec || 0);
+  if (!d || !isFinite(d)) return "";
+  const h = Math.floor(d / 3600);
+  const m = Math.floor((d % 3600) / 60);
+  const s = d % 60;
+  if (h > 0) return `${h}h ${m}min`;
+  if (m >= 5) return `${m} min`;
+  if (m > 0) return `${m} min ${String(s).padStart(2, "0")}s`;
+  return `${s}s`;
+}
+
+function readLocalVideoMeta(file) {
   return new Promise((resolve) => {
+    let settled = false;
+    let url = "";
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "metadata";
+
+    const finish = (meta) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { v.pause(); v.removeAttribute("src"); v.load(); } catch {}
+      if (url) { try { URL.revokeObjectURL(url); } catch {} }
+      resolve(meta);
+    };
+
+    const timer = setTimeout(() => finish({ duration: "", posterBlob: null, posterPreviewUrl: "" }), 6000);
+    let durationTxt = "";
+
+    const captureFrame = () => {
+      try {
+        const vw = v.videoWidth || 0;
+        const vh = v.videoHeight || 0;
+        if (!vw || !vh) return finish({ duration: durationTxt, posterBlob: null, posterPreviewUrl: "" });
+        const tw = 1280;
+        const th = 720;
+        const canvas = document.createElement("canvas");
+        canvas.width = tw;
+        canvas.height = th;
+        const ctx = canvas.getContext("2d");
+        const scale = Math.max(tw / vw, th / vh);
+        const sw = vw * scale;
+        const sh = vh * scale;
+        ctx.drawImage(v, (tw - sw) / 2, (th - sh) / 2, sw, sh);
+        canvas.toBlob((blob) => {
+          const preview = blob ? URL.createObjectURL(blob) : "";
+          finish({ duration: durationTxt, posterBlob: blob || null, posterPreviewUrl: preview });
+        }, "image/jpeg", 0.82);
+      } catch {
+        finish({ duration: durationTxt, posterBlob: null, posterPreviewUrl: "" });
+      }
+    };
+
+    v.onloadedmetadata = () => {
+      durationTxt = formatDurationText(v.duration);
+      try {
+        const d = v.duration || 0;
+        if (d > 0 && isFinite(d)) {
+          v.currentTime = Math.min(3, Math.max(0.5, d * 0.12));
+        } else {
+          captureFrame();
+        }
+      } catch {
+        captureFrame();
+      }
+    };
+    v.onseeked = captureFrame;
+    v.onerror = () => finish({ duration: durationTxt, posterBlob: null, posterPreviewUrl: "" });
+
     try {
-      const url = URL.createObjectURL(file);
-      const v = document.createElement("video");
-      v.preload = "metadata";
-      const finish = (txt) => {
-        try { v.removeAttribute("src"); v.load(); } catch {}
-        try { URL.revokeObjectURL(url); } catch {}
-        resolve(txt);
-      };
-      const t = setTimeout(() => finish(""), 4000);
-      v.onloadedmetadata = () => {
-        clearTimeout(t);
-        const d = Math.round(v.duration || 0);
-        if (!d || !isFinite(d)) return finish("");
-        const h = Math.floor(d / 3600);
-        const m = Math.floor((d % 3600) / 60);
-        const s = d % 60;
-        if (h > 0) finish(`${h}h ${m}min`);
-        else if (m >= 5) finish(`${m} min`);
-        else if (m > 0) finish(`${m} min ${String(s).padStart(2, "0")}s`);
-        else finish(`${s}s`);
-      };
-      v.onerror = () => { clearTimeout(t); finish(""); };
+      url = URL.createObjectURL(file);
       v.src = url;
-    } catch { resolve(""); }
+    } catch {
+      finish({ duration: "", posterBlob: null, posterPreviewUrl: "" });
+    }
   });
+}
+
+async function uploadSmallImageToDrive({ blob, fileName = "capa.jpg", folderId }) {
+  if (!blob || !folderId) return null;
+  const token = await ensureDriveToken();
+  const safeName = sanitizeDriveName(fileName, "capa.jpg");
+  const mimeType = blob.type || "image/jpeg";
+  const metadata = { name: safeName, parents: [folderId] };
+  const form = new FormData();
+  form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json; charset=UTF-8" }));
+  form.append("file", blob, safeName);
+
+  const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token },
+    body: form,
+  });
+  if (!res.ok) {
+    let msg = `Falha ao enviar capa (${res.status}).`;
+    try { const j = await res.json(); if (j?.error?.message) msg = j.error.message; } catch {}
+    throw new Error(msg);
+  }
+  const data = await res.json();
+  if (!data?.id) return null;
+  try {
+    await driveApiFetch(`https://www.googleapis.com/drive/v3/files/${data.id}/permissions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "reader", type: "anyone" }),
+    });
+  } catch {}
+  return {
+    fileId: data.id,
+    imageUrl: `https://drive.google.com/thumbnail?id=${data.id}&sz=w2560`,
+    folderLink: `https://drive.google.com/drive/folders/${folderId}`,
+  };
 }
 
 function sendChunkXhr(url, chunk, start, end, total, mimeType, token, signal, onChunkProgress) {
@@ -2283,7 +2371,7 @@ async function queryUploadedOffset(sessionUri, total, token) {
   return null;
 }
 
-async function uploadFileToDrive({ file, coupleName, videoCategory, onProgress, signal }) {
+async function uploadFileToDrive({ file, coupleName, videoCategory, posterBlob = null, onProgress, signal }) {
   activeUploads += 1;
   let sessionUri = "";
   try {
@@ -2382,6 +2470,15 @@ async function uploadFileToDrive({ file, coupleName, videoCategory, onProgress, 
       });
     } catch {}
 
+    let coverUrl = "";
+    if (posterBlob) {
+      try {
+        onProgress?.({ pct: 99, loaded: total, total, speedBps: 0, etaSec: 0, pathLabel, stage: "Salvando capa automática…" });
+        const imgRes = await uploadSmallImageToDrive({ blob: posterBlob, fileName: "capa.jpg", folderId: videoFolder.id });
+        coverUrl = imgRes?.imageUrl || "";
+      } catch {}
+    }
+
     fetchDriveAbout().then(notifyDrive).catch(() => {});
     onProgress?.({ pct: 100, loaded: total, total, speedBps: 0, etaSec: 0, pathLabel, stage: "Concluído ✓" });
 
@@ -2389,6 +2486,8 @@ async function uploadFileToDrive({ file, coupleName, videoCategory, onProgress, 
       fileId: resultData.id,
       fileName: resultData.name || fileName,
       viewUrl: `https://drive.google.com/file/d/${resultData.id}/view?usp=sharing`,
+      coverUrl,
+      folderId: videoFolder.id,
       folderLink: videoFolder.webViewLink || `https://drive.google.com/drive/folders/${videoFolder.id}`,
       pathLabel,
     };
@@ -2643,6 +2742,8 @@ async function renderEditor(uid) {
   document.title = `${data.coupleName || "Novo cliente"} · ${BRAND}`;
   const videos = (data.videos || []).map((v) => ({ ...v })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   let heroId = data.heroId || videos[0]?.id || "";
+  let heroBackground = data.heroBackground || "";
+  let heroCover = data.heroCover || "";
 
   const f = {};
   const inp = (key, attrs = {}) => (f[key] = h(attrs.tag || "input", { ...attrs, tag: null, value: attrs.tag ? null : (data[key] || "") }), attrs.tag && (f[key].value = data[key] || ""), f[key]);
@@ -2706,8 +2807,8 @@ async function renderEditor(uid) {
       email: f.email.value.trim().toLowerCase(),
       galleryPassword: f.galleryPassword.value.trim(),
       message: f.message.value.trim(),
-      heroBackground: bgInput.value.trim(),
-      heroCover: coverInput.value.trim(),
+      heroBackground: heroBackground.trim(),
+      heroCover: heroCover.trim(),
       heroId,
       videos: videos.map((v, i) => ({
         id: v.id,
@@ -2762,12 +2863,13 @@ async function renderEditor(uid) {
       const tag = h("span", { class: "src-tag" });
       const testBtn = h("button", { class: "thumb-play hidden", type: "button", onclick: () => openPlayer(v, { tvMode: false }) }, icon("play"), "Testar");
       thumb.append(tag, testBtn);
+      let localPreviewUrl = "";
       const updThumb = () => {
         const p = parseVideo(v.url);
-        thumb.style.backgroundImage = bgUrl(safeUrl(v.cover) || autoCover(p));
-        const cls = p ? { youtube: "yt", drive: "drive", vimeo: "vimeo", file: "file" }[p.provider] : (v.url ? "err" : "");
+        thumb.style.backgroundImage = bgUrl(safeUrl(v.cover) || autoCover(p)) || (localPreviewUrl ? `url("${localPreviewUrl}")` : "");
+        const cls = p ? { youtube: "yt", drive: "drive", vimeo: "vimeo", file: "file" }[p.provider] : "";
         tag.className = "src-tag" + (cls ? " " + cls : "");
-        tag.textContent = p ? { youtube: "YouTube", drive: "Drive", vimeo: "Vimeo", file: "Arquivo" }[p.provider] : (v.url ? "Link inválido" : "Sem link");
+        tag.textContent = p ? { youtube: "YouTube", drive: "Drive", vimeo: "Vimeo", file: "Arquivo" }[p.provider] : "Aguardando";
         testBtn.classList.toggle("hidden", !p);
       };
       updThumb();
@@ -2775,13 +2877,30 @@ async function renderEditor(uid) {
       const bind = (key, attrs) => {
         const el = h("input", { ...attrs, value: v[key] || "" });
         inputs[key] = el;
-        el.addEventListener("input", () => { v[key] = el.value; markDirty(); if (key === "url" || key === "cover") { updThumb(); updateSummary(); } });
+        el.addEventListener("input", () => { v[key] = el.value; markDirty(); });
         return el;
       };
 
       const fileInput = h("input", { type: "file", accept: "video/*", class: "hidden" });
       const progBox = h("div", { class: "hidden" });
-      const upBtn = h("button", { class: "btn btn-gold btn-sm", type: "button", onclick: () => fileInput.click() }, icon("upload"), "Subir filme para o Drive (5 TB)");
+      const statusHint = h("span", { class: "drv-upload-hint" });
+      const upBtn = h("button", { class: "btn btn-gold btn-sm", type: "button", onclick: () => fileInput.click() }, icon("upload"), "Subir filme");
+
+      const updStatus = () => {
+        const p = parseVideo(v.url);
+        if (p) {
+          upBtn.replaceChildren(icon("upload"), "Substituir filme");
+          statusHint.className = "drv-ready";
+          statusHint.textContent = p.provider === "drive"
+            ? "✓ Vídeo pronto no Drive · Assistir e baixar ativos"
+            : `✓ Vídeo vinculado (${{ youtube: "YouTube", vimeo: "Vimeo", file: "Arquivo" }[p.provider] || "Pronto"})`;
+        } else {
+          upBtn.replaceChildren(icon("upload"), "Subir filme");
+          statusHint.className = "drv-upload-hint";
+          statusHint.textContent = "Envie o arquivo ou arraste aqui — o site salva na pasta e gera a capa automaticamente.";
+        }
+      };
+      updStatus();
 
       const startUpload = async (file) => {
         if (!file) return;
@@ -2794,27 +2913,32 @@ async function renderEditor(uid) {
         }
         const ctrl = new AbortController();
         upBtn.disabled = true;
-        renderUploadProgress(progBox, { pct: 0, loaded: 0, total: file.size, speedBps: 0, etaSec: 0, pathLabel: `Galeria SB Filmes / ${couple} / ${category}`, stage: "Preparando pasta no Drive…" }, () => ctrl.abort());
+        renderUploadProgress(progBox, { pct: 0, loaded: 0, total: file.size, speedBps: 0, etaSec: 0, pathLabel: `Galeria SB Filmes / ${couple} / ${category}`, stage: "Preparando pasta e capa…" }, () => ctrl.abort());
 
-        const durPromise = !v.duration ? readLocalVideoDuration(file) : Promise.resolve("");
+        const meta = await readLocalVideoMeta(file);
+        if (meta.posterPreviewUrl) {
+          if (localPreviewUrl) { try { URL.revokeObjectURL(localPreviewUrl); } catch {} }
+          localPreviewUrl = meta.posterPreviewUrl;
+          thumb.style.backgroundImage = `url("${localPreviewUrl}")`;
+        }
         try {
           const res = await uploadFileToDrive({
             file,
             coupleName: couple,
             videoCategory: category,
+            posterBlob: meta.posterBlob,
             signal: ctrl.signal,
             onProgress: (p) => renderUploadProgress(progBox, p, p.pct < 100 ? () => ctrl.abort() : null),
           });
           v.url = res.viewUrl;
           v.download = res.viewUrl;
-          if (inputs.url) inputs.url.value = res.viewUrl;
-          if (inputs.download) inputs.download.value = res.viewUrl;
-          const dur = await durPromise;
-          if (dur && !v.duration) {
-            v.duration = dur;
-            if (inputs.duration) inputs.duration.value = dur;
+          if (res.coverUrl) v.cover = res.coverUrl;
+          if (meta.duration && !v.duration) {
+            v.duration = meta.duration;
+            if (inputs.duration) inputs.duration.value = meta.duration;
           }
           updThumb();
+          updStatus();
           markDirty();
           updateSummary();
           if (!isNew) {
@@ -2851,15 +2975,12 @@ async function renderEditor(uid) {
         h("div", { class: "video-fields" },
           h("div", { class: "grid-2" },
             field("Tipo / Título do vídeo (nome da pasta)", bind("title", { list: "sb-video-types", placeholder: "Filme Completo · Teaser · Cerimônia" })),
-            field("Duração (opcional)", bind("duration", { placeholder: "45 min" }))),
+            field("Duração (automática)", bind("duration", { placeholder: "Preenchida ao subir" }))),
           h("div", { class: "drv-upload-row" },
             upBtn,
             fileInput,
-            h("span", { class: "drv-upload-hint" }, "Ou arraste o arquivo de vídeo aqui — vai para Galeria SB Filmes / Casal / Tipo e preenche assistir + baixar.")),
+            statusHint),
           progBox,
-          field("Link do vídeo (assistir)", bind("url", { placeholder: "https://drive.google.com/file/d/…  ou  https://youtu.be/…" })),
-          field("Link para baixar (Google Drive)", bind("download", { placeholder: "https://drive.google.com/file/d/…  (arquivo original em alta)" }), "Preenchido automaticamente no upload. O site converte para download direto, sem abrir a tela do Drive."),
-          field("Capa (opcional)", bind("cover", { placeholder: "Link de imagem. Em branco = capa automática do vídeo" })),
           h("div", { class: "video-actions" },
             h("label", { class: "hero-toggle" }, radio, v.id === heroId ? "Destaque da tela inicial" : "Usar como destaque"),
             h("button", { class: "icon-btn", title: "Subir", disabled: i === 0, onclick: () => { [videos[i - 1], videos[i]] = [videos[i], videos[i - 1]]; markDirty(); drawVideos(); } }, icon("up")),
@@ -2896,17 +3017,34 @@ async function renderEditor(uid) {
         h("button", { class: "btn btn-gold btn-sm", onclick: () => addVideo("") }, "+ Outro"))),
     editorDriveBar,
     typeDatalist,
-    h("p", { class: "note" }, "Envie os filmes direto para o seu Google Drive de 5 TB pelo botão em cada vídeo — o painel cria automaticamente Galeria SB Filmes / Casal / Tipo e preenche tanto assistir quanto baixar direto. Se preferir, também pode colar links do YouTube ou do Drive manualmente."),
+    h("p", { class: "note" }, "Escolha o tipo do vídeo e clique em Subir filme (ou arraste o arquivo). O painel organiza tudo em Galeria SB Filmes / Casal / Tipo, gera a capa e libera assistir + download automático."),
     list);
 
-  const bgInput = h("input", { value: data.heroBackground || "", placeholder: "Em branco = usa o vídeo de destaque" });
-  const coverInput = h("input", { value: data.heroCover || "", placeholder: "Em branco = capa do vídeo de destaque" });
-  bgInput.addEventListener("input", markDirty);
-  coverInput.addEventListener("input", markDirty);
-
+  // ----- tela inicial (sem campos de link manual)
   const bgFileInput = h("input", { type: "file", accept: "video/*", class: "hidden" });
   const bgProgBox = h("div", { class: "hidden" });
-  const bgUploadBtn = h("button", { class: "btn btn-line btn-sm", type: "button", onclick: () => bgFileInput.click() }, icon("upload"), "Subir vídeo de fundo (Drive)");
+  const bgStatus = h("span", { class: "drv-upload-hint" });
+  const bgUploadBtn = h("button", { class: "btn btn-line btn-sm", type: "button", onclick: () => bgFileInput.click() }, icon("upload"), "Subir vídeo de fundo");
+  const bgRemoveBtn = h("button", {
+    class: "btn btn-danger btn-sm",
+    type: "button",
+    onclick: async () => {
+      heroBackground = "";
+      bgProgBox.className = "hidden";
+      markDirty();
+      updBgCard();
+      if (!isNew) { try { await persistAfterUpload(); toast("Vídeo de fundo removido."); } catch (e) { toast(authError(e), true); } }
+    },
+  }, "Remover");
+  const updBgCard = () => {
+    const has = !!parseVideo(heroBackground);
+    bgStatus.className = has ? "drv-ready" : "drv-upload-hint";
+    bgStatus.textContent = has ? "✓ Vídeo de fundo enviado" : "Usando o filme de destaque";
+    bgUploadBtn.replaceChildren(icon("upload"), has ? "Trocar vídeo" : "Subir vídeo de fundo");
+    bgRemoveBtn.classList.toggle("hidden", !has);
+  };
+  updBgCard();
+
   bgFileInput.addEventListener("change", async () => {
     const file = bgFileInput.files?.[0];
     if (!file) return;
@@ -2923,7 +3061,8 @@ async function renderEditor(uid) {
         signal: ctrl.signal,
         onProgress: (p) => renderUploadProgress(bgProgBox, p, p.pct < 100 ? () => ctrl.abort() : null),
       });
-      bgInput.value = res.viewUrl;
+      heroBackground = res.viewUrl;
+      updBgCard();
       markDirty();
       if (!isNew) {
         await persistAfterUpload();
@@ -2944,16 +3083,82 @@ async function renderEditor(uid) {
     }
   });
 
+  const covFileInput = h("input", { type: "file", accept: "image/*", class: "hidden" });
+  const covThumb = h("div", { class: "drv-hero-thumb hidden" });
+  const covStatus = h("span", { class: "drv-upload-hint" });
+  const covUploadBtn = h("button", { class: "btn btn-line btn-sm", type: "button", onclick: () => covFileInput.click() }, icon("upload"), "Subir foto de capa");
+  const covRemoveBtn = h("button", {
+    class: "btn btn-danger btn-sm",
+    type: "button",
+    onclick: async () => {
+      heroCover = "";
+      markDirty();
+      updCovCard();
+      if (!isNew) { try { await persistAfterUpload(); toast("Foto de capa removida."); } catch (e) { toast(authError(e), true); } }
+    },
+  }, "Remover");
+  const updCovCard = (previewUrl = "") => {
+    const has = !!safeUrl(heroCover) || !!previewUrl;
+    covStatus.className = has ? "drv-ready" : "drv-upload-hint";
+    covStatus.textContent = has ? "✓ Foto de capa enviada" : "Capa automática do filme";
+    covUploadBtn.replaceChildren(icon("upload"), has ? "Trocar foto" : "Subir foto de capa");
+    covRemoveBtn.classList.toggle("hidden", !has);
+    covThumb.classList.toggle("hidden", !has);
+    if (has) covThumb.style.backgroundImage = previewUrl ? `url("${previewUrl}")` : bgUrl(heroCover);
+  };
+  updCovCard();
+
+  covFileInput.addEventListener("change", async () => {
+    const file = covFileInput.files?.[0];
+    if (!file) return;
+    const couple = f.coupleName.value.trim();
+    if (!couple) { covFileInput.value = ""; return toast("Preencha o nome do casal antes de enviar.", true); }
+    covUploadBtn.disabled = true;
+    const prevTxt = covUploadBtn.textContent;
+    covUploadBtn.textContent = "Enviando…";
+    const preview = URL.createObjectURL(file);
+    updCovCard(preview);
+    try {
+      const { videoFolder, pathLabel } = await ensureClientVideoFolder(couple, "Capa");
+      const extMatch = (file.name || "").match(/(\.[A-Za-z0-9]{2,5})$/);
+      const ext = extMatch ? extMatch[1].toLowerCase() : ".jpg";
+      const res = await uploadSmallImageToDrive({ blob: file, fileName: `capa${ext}`, folderId: videoFolder.id });
+      if (!res?.imageUrl) throw new Error("Não foi possível salvar a foto de capa.");
+      heroCover = res.imageUrl;
+      updCovCard();
+      markDirty();
+      if (!isNew) {
+        await persistAfterUpload();
+        toast(`Foto de capa salva em ${pathLabel}!`);
+      } else {
+        toast(`Foto de capa enviada para ${pathLabel}!`);
+      }
+    } catch (e) {
+      updCovCard();
+      toast(e.message || "Falha ao enviar foto de capa.", true);
+    } finally {
+      try { URL.revokeObjectURL(preview); } catch {}
+      covUploadBtn.disabled = false;
+      covUploadBtn.replaceChildren(icon("upload"), safeUrl(heroCover) ? "Trocar foto" : (prevTxt || "Subir foto de capa"));
+      covFileInput.value = "";
+    }
+  });
+
   const heroPanel = h("section", { class: "panel" },
     h("h2", {}, "Tela inicial (opcional)"),
     h("div", { class: "grid-2" },
-      h("div", { class: "field" },
-        h("label", {}, "Vídeo de fundo diferente"),
-        bgInput,
-        h("div", { class: "drv-upload-row plain" }, bgUploadBtn, bgFileInput, h("span", { class: "drv-upload-hint" }, "Envia para Vídeo de Fundo")),
-        bgProgBox,
-        h("div", { class: "hint" }, "Ex.: um trailer curto no Drive/YouTube ou um link .mp4 direto para loop limpo.")),
-      field("Imagem de capa do fundo", coverInput, "Aparece enquanto o vídeo carrega e no celular com economia de dados.")));
+      h("div", { class: "drv-hero-card" },
+        h("div", { class: "drv-hero-head" },
+          h("b", {}, "Vídeo de fundo diferente"),
+          bgStatus),
+        h("div", { class: "drv-actions" }, bgUploadBtn, bgRemoveBtn, bgFileInput),
+        bgProgBox),
+      h("div", { class: "drv-hero-card" },
+        h("div", { class: "drv-hero-head" },
+          h("b", {}, "Foto de capa da tela inicial"),
+          covStatus),
+        covThumb,
+        h("div", { class: "drv-actions" }, covUploadBtn, covRemoveBtn, covFileInput))));
 
   // ----- salvar
   const saveBtn = h("button", { class: "btn btn-gold" }, isNew ? "Criar cliente" : "Salvar alterações");
@@ -2967,8 +3172,8 @@ async function renderEditor(uid) {
       email: f.email.value.trim().toLowerCase(),
       galleryPassword: f.galleryPassword.value.trim(),
       message: f.message.value.trim(),
-      heroBackground: bgInput.value.trim(),
-      heroCover: coverInput.value.trim(),
+      heroBackground: heroBackground.trim(),
+      heroCover: heroCover.trim(),
       heroId,
       videos: videos.map((v, i) => ({ id: v.id, title: (v.title || "").trim(), url: (v.url || "").trim(), cover: (v.cover || "").trim(), duration: (v.duration || "").trim(), download: (v.download || "").trim(), order: i })),
       updatedAt: fb.serverTimestamp(),
@@ -3023,8 +3228,8 @@ async function renderEditor(uid) {
     venue: f.venue.value.trim(),
     message: f.message.value.trim(),
     galleryPassword: f.galleryPassword.value.trim(),
-    heroBackground: bgInput.value.trim(),
-    heroCover: coverInput.value.trim(),
+    heroBackground: heroBackground.trim(),
+    heroCover: heroCover.trim(),
     heroId,
     videos,
   });
