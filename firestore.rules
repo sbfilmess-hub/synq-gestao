@@ -30,10 +30,10 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Galeria de cada cliente: acessível por link secreto ativo, próprio cliente autenticado, admin ou TV pareada.
+    // Galeria de cada cliente (privada): só dono autenticado, admin ou TV pareada.
+    // Clientes com link direto leem exclusivamente o documento público em /shares/{token}.
     match /galleries/{uid} {
-      allow get: if (resource != null && 'shareToken' in resource.data && shareExists(resource.data.shareToken))
-        || (signedIn() && (request.auth.uid == uid || isAdmin() || (tvOk() && (tvDoc().gallery == uid || tvDoc().gallery == 'ALL'))));
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin() || (tvOk() && (tvDoc().gallery == uid || tvDoc().gallery == 'ALL')));
       allow list: if isAdmin() || (tvOk() && tvDoc().gallery == 'ALL');
       allow create, update, delete: if isAdmin();
     }
