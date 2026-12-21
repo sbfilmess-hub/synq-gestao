@@ -241,12 +241,8 @@ async function renderGallery(uid, asAdmin) {
   const heroItem = videos.find((v) => v.id === data.heroId) || videos[0];
 
   // ----- topo minimalista
-  const bar = h("header", { class: "ed-top" },
-    h("div", { class: "ed-brand" }, "SB FILMES"),
-    h("div", { class: "ed-top-right" },
-      asAdmin ? h("a", { class: "ed-link", href: "#/cliente/" + uid }, "Editar") : null,
-      asAdmin ? h("span", { class: "ed-note" }, "Visão do cliente") : null,
-      h("button", { class: "ed-link", onclick: () => fb.signOut(fb.auth) }, "Sair")));
+  const bar = asAdmin ? h("div", { class: "ed-admin" },
+      h("span", {}, "Visão do cliente"), h("a", { href: "#/cliente/" + uid }, "Editar"), h("a", { href: "#/" }, "Clientes")) : null;
 
   // ----- tela cheia com o filme de fundo
   const media = h("div", { class: "hero-media" });
@@ -256,18 +252,24 @@ async function renderGallery(uid, asAdmin) {
   else poster.style.background = "radial-gradient(ellipse at 50% 40%, #3a2f24, #0a0908 70%)";
   media.append(poster);
 
-  const soundBtn = h("button", { class: "ed-sound hidden", title: "Som do filme de fundo", "aria-label": "Ativar som" }, icon("muted"));
+  const soundBtn = h("button", { class: "round-btn hidden", title: "Som do filme de fundo", "aria-label": "Ativar som" }, icon("muted"));
+  const heroV = heroItem ? parseVideo(heroItem.url) : null;
+  const heroDl = heroItem ? downloadUrl(heroItem) : "";
+  const heroBar = h("div", { class: "hero-bar" },
+    heroV ? castButton(heroV, () => document.querySelector("video.hero-frame")) : h("span"),
+    h("div", { class: "hero-bar-right" },
+      soundBtn,
+      heroDl ? h("a", { class: "round-btn", href: heroDl, target: "_blank", rel: "noopener", download: "", title: "Baixar em alta qualidade", "aria-label": "Baixar em alta qualidade" }, icon("down")) : null,
+      h("button", { class: "round-btn", title: "Compartilhar", "aria-label": "Compartilhar", onclick: () => shareGallery(heroItem) }, icon("share"))));
   const filmsAnchor = h("div", { id: "filmes" });
 
   const hero = h("section", { class: "ed-hero" }, media,
+    h("div", { class: "ed-studio" }, "SB Filmes"),
     h("div", { class: "ed-center" },
       h("h1", { class: "ed-title" }, couple),
       data.date || data.venue ? h("div", { class: "ed-date" }, [formatDate(data.date), data.venue].filter(Boolean).join("  ·  ")) : null,
-      h("div", { class: "ed-actions" },
-        heroItem ? h("button", { class: "ed-btn", onclick: () => openPlayer(heroItem) }, "Assistir ao filme") : null,
-        videos.length > 1 ? h("button", { class: "ed-btn", onclick: () => filmsAnchor.scrollIntoView({ behavior: "smooth" }) }, "Todos os filmes") : null)),
-    h("div", { class: "ed-sign" }, "SB FILMES"),
-    soundBtn);
+      heroItem ? h("button", { class: "ver-btn", onclick: () => openPlayer(heroItem) }, icon("play"), "Ver") : null),
+    heroBar);
 
   const bgSource = parseVideo(data.heroBackground || "") || (heroItem ? parseVideo(heroItem.url) : null);
   if (bgSource) startHeroBackground(bgSource, media, poster, soundBtn, data.heroStart || 0);
@@ -284,7 +286,8 @@ async function renderGallery(uid, asAdmin) {
 
   const footer = h("footer", { class: "ed-footer" },
     h("div", { class: "ed-brand" }, "SB FILMES"),
-    h("div", {}, couple + (data.date ? " · " + formatDate(data.date) : "")));
+    h("div", {}, couple + (data.date ? " · " + formatDate(data.date) : "")),
+    h("button", { class: "ed-link", onclick: () => fb.signOut(fb.auth) }, "Sair"));
 
   mount(bar, hero, films, msg, footer);
 }
@@ -294,15 +297,13 @@ function buildRow(title, items, heroItem) {
   items.forEach((it) => {
     const dl = downloadUrl(it);
     const card = h("div", { class: "ed-card" },
-      h("button", { class: "ed-card-btn", onclick: () => openPlayer(it), "aria-label": "Assistir " + (it.title || "") },
+      h("button", { class: "ed-card-btn", onclick: () => openPlayer(it), "aria-label": "Ver " + (it.title || "") },
         h("div", { class: "card-img", style: { backgroundImage: bgUrl(coverOf(it)) } }),
-        h("div", { class: "ed-card-play" }, icon("play"))),
-      h("div", { class: "ed-card-info" },
-        h("div", { class: "ed-card-title" }, it.title || "Filme"),
-        h("div", { class: "ed-card-sub" },
-          h("button", { class: "ed-mini", onclick: () => openPlayer(it) }, icon("play"), "Assistir"),
-          it.duration ? h("span", { class: "ed-dur" }, it.duration) : null,
-          dl ? h("a", { class: "ed-mini ed-dl", href: dl, target: "_blank", rel: "noopener", download: "" }, icon("down"), "Baixar") : null)));
+        h("div", { class: "ed-card-shade" }),
+        h("div", { class: "ed-card-info" },
+          h("div", { class: "ed-card-title" }, it.title || "Filme"),
+          h("div", { class: "ed-card-sub" }, icon("play"), "Ver", it.duration ? h("span", { class: "ed-dur" }, it.duration) : null))),
+      dl ? h("a", { class: "round-btn card-dl", href: dl, target: "_blank", rel: "noopener", download: "", title: "Baixar " + (it.title || ""), "aria-label": "Baixar " + (it.title || "") }, icon("down")) : null);
     // fallback de capa do YouTube
     const img = new Image();
     const v = parseVideo(it.url);
@@ -442,11 +443,6 @@ function openPlayer(item) {
   const content = h("div", { class: "player" },
     h("div", { class: "player-bar" },
       h("h3", {}, item.title || "Filme"),
-      h("div", { class: "pl-actions" },
-        castButton(v, () => media),
-        h("span", { class: "pl-spacer" }),
-        downloadUrl(item) ? h("a", { class: "round-btn", href: downloadUrl(item), target: "_blank", rel: "noopener", download: "", title: "Baixar em alta qualidade", "aria-label": "Baixar em alta qualidade" }, icon("down")) : null,
-        h("button", { class: "round-btn", title: "Compartilhar", "aria-label": "Compartilhar", onclick: () => shareGallery(item) }, icon("share"))),
       h("button", { class: "icon-btn", "aria-label": "Fechar", onclick: () => closeOverlay(ov, after) }, icon("close"))),
     h("div", { class: "player-stage" }, h("div", { class: "player-box" }, media)));
   const after = () => { try { ytPlayer?.destroy(); } catch {} heroVid?.play().catch(() => {}); };

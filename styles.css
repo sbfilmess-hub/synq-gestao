@@ -313,3 +313,40 @@ body.tv-nav .ed-card-btn:focus .ed-card-play { opacity: 1; }
   .pill-btn, .round-btn, .player-bar .icon-btn { height: 44px; }
   .round-btn, .player-bar .icon-btn { width: 44px; }
 }
+
+/* ======= layout de referência (topo com botões, VER dourado) ======= */
+.ed-admin { position: fixed; z-index: 40; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 16px; align-items: center; padding: 8px 16px; border-radius: 999px; background: rgba(20,18,16,.85); backdrop-filter: blur(10px); font-family: var(--ed-sans); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+.ed-admin a { color: #fff; text-decoration: none; }
+.hero-bar { position: absolute; z-index: 5; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 22px var(--pad); padding-top: max(22px, env(safe-area-inset-top)); }
+.hero-bar-right { display: flex; gap: 12px; align-items: center; }
+.ed-studio { position: absolute; z-index: 4; top: calc(max(22px, env(safe-area-inset-top)) + 72px); left: 0; right: 0; text-align: center; font-family: var(--ed-sans); font-weight: 500; font-size: 18px; letter-spacing: .06em; color: rgba(255,255,255,.9); text-shadow: 0 1px 10px rgba(0,0,0,.5); }
+.ed-title { font-family: "Playfair Display", var(--serif); font-weight: 400; letter-spacing: .02em; font-size: clamp(40px, 7vw, 96px); }
+.ver-btn { margin-top: 22px; display: inline-flex; align-items: center; gap: 14px; height: 60px; padding: 0 44px; border-radius: 999px; background: #b8a283; color: #fff; font-family: var(--ed-sans); font-weight: 500; font-size: 18px; letter-spacing: .14em; text-transform: uppercase; transition: background .2s, transform .15s; }
+.ver-btn svg { width: 16px; height: 16px; }
+.ver-btn:hover { background: #c7b292; }
+.ver-btn:active { transform: scale(.97); }
+.ed-center { margin-top: 0 !important; }
+.ed-hero::after { background: radial-gradient(ellipse at center, rgba(0,0,0,.25) 0%, rgba(0,0,0,.5) 80%), linear-gradient(0deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0) 30%), linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,0) 20%); }
+body, .ed-films, .ed-footer { background: #000; }
+
+/* filmes: cards grandes com texto por cima */
+.ed-films { margin-top: 0 !important; padding: 34px 0 20px !important; }
+.ed-card { width: clamp(280px, 34vw, 560px); position: relative; }
+.ed-card .card-img { aspect-ratio: 16/9; border-radius: 18px; filter: brightness(.9); }
+.ed-card-shade { position: absolute; inset: 0; border-radius: 18px; background: linear-gradient(0deg, rgba(0,0,0,.75) 0%, rgba(0,0,0,0) 55%); pointer-events: none; }
+.ed-card-btn { border-radius: 18px; overflow: hidden; }
+.ed-card-info { position: absolute; left: 22px; right: 22px; bottom: 18px; padding: 0; }
+.ed-card-title { font-family: var(--ed-sans); font-weight: 600; font-size: 18px; letter-spacing: .02em; }
+.ed-card-sub { font-size: 12px; color: rgba(255,255,255,.8); margin-top: 4px; }
+.card-dl { position: absolute; top: 14px; right: 14px; width: 42px; height: 42px; }
+.card-dl svg { width: 18px; height: 18px; }
+.ed-footer { align-items: center; }
+@media (max-width: 700px) {
+  .ed-card { width: calc(100vw - 2 * var(--pad)); }
+  .row-track { flex-direction: column; overflow: visible; scroll-snap-type: none; gap: 18px; }
+  .row-arrow { display: none !important; }
+  .ver-btn { height: 54px; padding: 0 38px; font-size: 16px; }
+  .ed-studio { font-size: 16px; top: calc(max(18px, env(safe-area-inset-top)) + 66px); }
+  .hero-bar { padding-top: max(18px, env(safe-area-inset-top)); }
+}
+@media (min-width: 1800px) { .ver-btn { height: 72px; font-size: 22px; padding: 0 56px; } .pill-btn, .round-btn { height: 60px; } .round-btn { width: 60px; } }
