@@ -742,7 +742,6 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
       onclick: () => openPlayer(it, { tvMode, playlist: videos, index: idx, shareToken: effectiveToken, galleryId: uid })
     },
       imgEl,
-      h("div", { class: "cx-card-center-play" }, h("span", {}, icon("play"))),
       h("div", { class: "cx-card-txt" },
         h("b", {}, it.title || "Filme"),
         h("small", {}, icon("play"), subLabel)),
