@@ -161,6 +161,10 @@ function route() {
   return renderGallery(currentUser.uid, false);
 }
 window.addEventListener("hashchange", route);
+window.addEventListener("popstate", () => {
+  const ov = document.querySelector(".overlay");
+  if (ov) closeOverlay(ov, ov._closing || ov._onClose, true);
+});
 const go = (path) => { if (location.hash === "#/" + path) route(); else location.hash = "/" + path; };
 
 function mount(...nodes) {
@@ -388,7 +392,9 @@ function startHeroBackground(src, media, poster, soundBtn, start) {
 }
 
 /* ----- player e informações ----- */
-function closeOverlay(ov, onClose) {
+function closeOverlay(ov, onClose, fromHistory = false) {
+  if (!ov.isConnected) return;
+  if (!fromHistory && history.state?.sbOverlay) { ov._closing = onClose; history.back(); return; }
   ov.remove(); document.body.style.overflow = "";
   document.removeEventListener("keydown", ov._esc);
   onClose?.();
@@ -400,6 +406,8 @@ function overlay(content, onClose) {
   ov.addEventListener("click", (e) => { if (e.target === ov) closeOverlay(ov, onClose); });
   document.body.style.overflow = "hidden";
   document.body.append(ov);
+  ov._onClose = onClose;
+  history.pushState({ sbOverlay: true }, "");
   return ov;
 }
 
@@ -485,7 +493,10 @@ function moveFocus(dir) {
   const items = focusables();
   if (!items.length) return;
   const cur = document.activeElement;
-  if (!cur || cur === document.body || !items.includes(cur)) { items[0].focus(); return; }
+  if (!cur || cur === document.body || !items.includes(cur)) {
+    const first = items.find((el) => el.matches(".ed-btn, .ed-card-btn")) || items[0];
+    first.focus(); first.scrollIntoView({ block: "center", behavior: "smooth" }); return;
+  }
   const a = cur.getBoundingClientRect();
   const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
   let best = null, bestScore = Infinity;
