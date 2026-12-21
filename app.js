@@ -16,9 +16,10 @@ const ICONS = {
   left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>',
   right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>',
   up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 15l7-7 7 7"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19v-3a6 6 0 0 1 6-6h10"/><path d="M15 5l5 5-5 5"/></svg>',
   tv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M8 21h8M12 17v4"/></svg>',
   down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 9l7 7 7-7"/></svg>',
-  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   muted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>',
   sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
 };
@@ -441,8 +442,11 @@ function openPlayer(item) {
   const content = h("div", { class: "player" },
     h("div", { class: "player-bar" },
       h("h3", {}, item.title || "Filme"),
-      castButton(v, () => media),
-      downloadUrl(item) ? h("a", { class: "ed-btn ed-btn-sm", href: downloadUrl(item), target: "_blank", rel: "noopener", download: "", style: { textDecoration: "none" } }, "Baixar em alta qualidade") : null,
+      h("div", { class: "pl-actions" },
+        castButton(v, () => media),
+        h("span", { class: "pl-spacer" }),
+        downloadUrl(item) ? h("a", { class: "round-btn", href: downloadUrl(item), target: "_blank", rel: "noopener", download: "", title: "Baixar em alta qualidade", "aria-label": "Baixar em alta qualidade" }, icon("down")) : null,
+        h("button", { class: "round-btn", title: "Compartilhar", "aria-label": "Compartilhar", onclick: () => shareGallery(item) }, icon("share"))),
       h("button", { class: "icon-btn", "aria-label": "Fechar", onclick: () => closeOverlay(ov, after) }, icon("close"))),
     h("div", { class: "player-stage" }, h("div", { class: "player-box" }, media)));
   const after = () => { try { ytPlayer?.destroy(); } catch {} heroVid?.play().catch(() => {}); };
@@ -467,19 +471,29 @@ function openInfo(data, videos) {
 function castButton(v, getMedia) {
   if (v.provider === "youtube") {
     // No celular abre o app do YouTube, que tem o botão de transmitir (Chromecast, Smart TV, AirPlay).
-    return h("a", { class: "ed-btn ed-btn-sm ed-cast", href: `https://www.youtube.com/watch?v=${v.id}`, target: "_blank", rel: "noopener" }, icon("tv"), "Assistir na TV");
+    return h("a", { class: "pill-btn", href: `https://www.youtube.com/watch?v=${v.id}`, target: "_blank", rel: "noopener", title: "Assistir na TV", "aria-label": "Assistir na TV" }, icon("tv"), "TV");
   }
   if (v.provider === "file") {
-    return h("button", { class: "ed-btn ed-btn-sm ed-cast", onclick: async () => {
+    return h("button", { class: "pill-btn", title: "Assistir na TV", "aria-label": "Assistir na TV", onclick: async () => {
       const el = getMedia();
       try {
         if (el.webkitShowPlaybackTargetPicker) return el.webkitShowPlaybackTargetPicker();
         if (el.remote?.prompt) return await el.remote.prompt();
       } catch {}
       toast("Use o espelhamento de tela do seu celular ou computador para enviar à TV.");
-    } }, icon("tv"), "Assistir na TV");
+    } }, icon("tv"), "TV");
   }
   return null;
+}
+
+async function shareGallery(item) {
+  const url = location.origin + location.pathname;
+  const data = { title: "SB Filmes", text: `Assista ${item?.title ? "ao " + item.title : "ao nosso filme"} na galeria SB Filmes`, url };
+  try {
+    if (navigator.share) { await navigator.share(data); return; }
+  } catch (e) { if (e?.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(url); toast("Link da galeria copiado!"); }
+  catch { toast(url); }
 }
 
 const BACK_KEYS = new Set(["Escape", "Backspace", "GoBack", "BrowserBack", "XF86Back"]);

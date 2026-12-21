@@ -294,3 +294,22 @@ body.tv-nav .ed-card-btn:focus .ed-card-play { opacity: 1; }
   .ed-card-sub, .ed-mini { font-size: 13px; }
   .ed-brand, .ed-link { font-size: 15px; }
 }
+/* botões do player no estilo pílula / círculo */
+.pl-actions { display: flex; align-items: center; gap: 12px; }
+.pl-spacer { width: 6px; }
+.pill-btn, .round-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 48px; border-radius: 999px; background: rgba(48,48,50,.78); color: #fff; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); text-decoration: none; transition: background .2s, transform .15s; border: 0; }
+.pill-btn { padding: 0 22px 0 18px; font-family: var(--sans); font-weight: 600; font-size: 16px; letter-spacing: .02em; }
+.round-btn { width: 48px; padding: 0; }
+.pill-btn svg { width: 22px; height: 22px; }
+.round-btn svg { width: 20px; height: 20px; }
+.pill-btn:hover, .round-btn:hover { background: rgba(72,72,76,.9); }
+.pill-btn:active, .round-btn:active { transform: scale(.95); }
+.player-bar .icon-btn { width: 48px; height: 48px; border: 0; background: rgba(48,48,50,.78); }
+@media (max-width: 600px) {
+  .player-bar { flex-wrap: wrap; }
+  .player-bar h3 { width: 100%; order: -1; margin-bottom: 4px; }
+  .pl-actions { flex: 1; }
+  .pl-actions .pl-spacer { flex: 1; }
+  .pill-btn, .round-btn, .player-bar .icon-btn { height: 44px; }
+  .round-btn, .player-bar .icon-btn { width: 44px; }
+}
