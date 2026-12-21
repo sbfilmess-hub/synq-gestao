@@ -855,7 +855,7 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce) return;
 
-  const bindWakeListeners = (resumeFn) => {
+  const bindWakeListeners = (resumeFn, intervalMs = 1500) => {
     const onWake = () => {
       if (!alive || intentionallyPaused || document.hidden || document.querySelector(".overlay")) return;
       resumeFn();
@@ -866,7 +866,7 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
     window.addEventListener("pageshow", onWake);
     window.addEventListener("touchstart", onWake, { passive: true });
     window.addEventListener("pointerdown", onWake, { passive: true });
-    const timer = setInterval(onWake, 3000);
+    const timer = setInterval(onWake, intervalMs);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVis);
@@ -889,21 +889,42 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
     vid.playsInline = true;
     vid.loop = true;
 
+    let failCount = 0;
     const ensureFilePlaying = () => {
       if (!alive || intentionallyPaused || document.hidden || document.querySelector(".overlay")) return;
+      if (!vid.paused && vid.readyState >= 2) {
+        failCount = 0;
+        vid.classList.add("on");
+        if (opts.onVideoOn) opts.onVideoOn();
+        else poster.style.opacity = "0";
+        soundBtn.classList.remove("hidden");
+        return;
+      }
       if (vid.paused) {
         vid.muted = true;
         soundBtn.replaceChildren(icon("muted"));
-        vid.play().catch(() => {});
+        vid.play().then(() => { failCount = 0; }).catch(() => {
+          failCount += 1;
+          if (failCount === 2) {
+            try { vid.load(); vid.play().catch(() => {}); } catch {}
+          }
+        });
       }
     };
 
     vid.addEventListener("playing", () => {
       if (!alive) return;
+      failCount = 0;
       vid.classList.add("on");
       if (opts.onVideoOn) opts.onVideoOn();
       else poster.style.opacity = "0";
       soundBtn.classList.remove("hidden");
+    });
+    vid.addEventListener("timeupdate", () => {
+      if (!alive || intentionallyPaused) return;
+      if (vid.duration > 4 && vid.currentTime >= vid.duration - 0.35) {
+        vid.currentTime = start || 0;
+      }
     });
     vid.addEventListener("ended", () => {
       if (!alive) return;
@@ -921,27 +942,29 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
     if (start) vid.currentTime = start;
     media.append(vid);
     soundBtn.onclick = () => { vid.muted = !vid.muted; soundBtn.replaceChildren(icon(vid.muted ? "muted" : "sound")); };
-    const unbindWake = bindWakeListeners(ensureFilePlaying);
+    const unbindWake = bindWakeListeners(ensureFilePlaying, 1500);
     heroPause = () => { intentionallyPaused = true; try { vid.pause(); } catch {} };
-    heroResume = () => { intentionallyPaused = false; ensureFilePlaying(); };
+    heroResume = () => { intentionallyPaused = false; failCount = 0; ensureFilePlaying(); };
     heroCleanup = () => { alive = false; unbindWake(); vid.pause(); vid.removeAttribute("src"); vid.load(); };
     return;
   }
 
   if (src.provider === "youtube") {
-    const holder = h("div", { class: opts.cinema ? "cx-hero-ytwrap" : "hero-frame" }, h("div", { id: "hero-yt" }));
+    const holder = h("div", { class: opts.cinema ? "cx-hero-ytwrap" : "hero-frame" });
     media.append(holder);
-    let player;
-    let inView = true;
+    let player = null;
     let firstPlay = true;
     let showTimer = null;
     let retryTimer = null;
     let ytRef = null;
+    let stuckCount = 0;
+    let remounts = 0;
+    let errored = false;
 
     const showVideo = (delay = 0) => {
       clearTimeout(showTimer);
       showTimer = setTimeout(() => {
-        if (!alive || intentionallyPaused || !inView || document.querySelector(".overlay")) return;
+        if (!alive || intentionallyPaused || document.querySelector(".overlay")) return;
         holder.classList.add("on");
         if (opts.onVideoOn) opts.onVideoOn();
         else poster.style.opacity = "0";
@@ -954,11 +977,94 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
       if (opts.onVideoOff) opts.onVideoOff();
       else poster.style.opacity = "1";
     };
+
+    const mountYtPlayer = (YT) => {
+      if (!alive || errored) return;
+      try { player?.destroy(); } catch {}
+      const slot = h("div", { id: "hero-yt-" + Date.now() });
+      holder.replaceChildren(slot);
+      stuckCount = 0;
+      player = new YT.Player(slot.id, {
+        videoId: src.id,
+        playerVars: {
+          autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: src.id,
+          playsinline: 1, origin: location.origin, modestbranding: 1,
+          rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, start: start || 0,
+        },
+        events: {
+          onReady: (e) => {
+            try {
+              const ifr = e.target.getIframe?.();
+              if (ifr) {
+                ifr.setAttribute("tabindex", "-1");
+                ifr.setAttribute("aria-hidden", "true");
+                ifr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+              }
+              e.target.mute();
+              e.target.setPlaybackQuality("highres");
+              e.target.playVideo();
+            } catch {}
+          },
+          onStateChange: (e) => {
+            if (!alive) return;
+            if (e.data === YT.PlayerState.PLAYING) {
+              stuckCount = 0;
+              remounts = 0;
+              showVideo(firstPlay ? 900 : 250);
+              firstPlay = false;
+            } else if (e.data === YT.PlayerState.ENDED) {
+              hideVideo();
+              stuckCount = 0;
+              try { e.target.mute(); e.target.seekTo(start || 0, true); e.target.playVideo(); } catch {}
+            } else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED || e.data === YT.PlayerState.UNSTARTED) {
+              hideVideo();
+              if (!intentionallyPaused && !document.hidden && !document.querySelector(".overlay")) {
+                clearTimeout(retryTimer);
+                retryTimer = setTimeout(ensureYtPlaying, 300);
+              }
+            }
+          },
+          onError: () => {
+            errored = true;
+            hideVideo();
+          },
+        },
+      });
+      soundBtn.onclick = () => {
+        if (!player) return;
+        try {
+          if (player.isMuted()) { player.unMute(); player.setVolume(70); soundBtn.replaceChildren(icon("sound")); }
+          else { player.mute(); soundBtn.replaceChildren(icon("muted")); }
+        } catch {}
+      };
+    };
+
     const ensureYtPlaying = () => {
-      if (!alive || !player || intentionallyPaused || document.hidden || !inView || document.querySelector(".overlay")) return;
+      if (!alive || errored || !ytRef || !player || intentionallyPaused || document.hidden || document.querySelector(".overlay")) return;
       try {
         const st = player.getPlayerState?.();
-        if (ytRef && (st === ytRef.PlayerState.PLAYING || st === ytRef.PlayerState.BUFFERING)) return;
+        if (st === ytRef.PlayerState.PLAYING) {
+          stuckCount = 0;
+          if (!holder.classList.contains("on")) {
+            holder.classList.add("on");
+            if (opts.onVideoOn) opts.onVideoOn();
+            else poster.style.opacity = "0";
+            soundBtn.classList.remove("hidden");
+          }
+          const dur = player.getDuration?.() || 0;
+          const cur = player.getCurrentTime?.() || 0;
+          if (dur > 4 && cur >= dur - 1.5) {
+            player.seekTo?.(start || 0, true);
+          }
+          return;
+        }
+        if (st === ytRef.PlayerState.BUFFERING) return;
+        stuckCount += 1;
+        if (stuckCount >= 2 && remounts < 4) {
+          remounts += 1;
+          mountYtPlayer(ytRef);
+          return;
+        }
         player.mute?.();
         soundBtn.replaceChildren(icon("muted"));
         player.playVideo?.();
@@ -968,59 +1074,22 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
     loadYouTubeApi().then((YT) => {
       if (!alive) return;
       ytRef = YT;
-      player = new YT.Player("hero-yt", {
-        videoId: src.id,
-        playerVars: { autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: src.id, playsinline: 1, origin: location.origin, modestbranding: 1, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, start: start || 0 },
-        events: {
-          onReady: (e) => {
-            try {
-              const ifr = e.target.getIframe?.();
-              if (ifr) { ifr.setAttribute("tabindex", "-1"); ifr.setAttribute("aria-hidden", "true"); }
-              e.target.mute();
-              e.target.setPlaybackQuality("highres");
-              e.target.playVideo();
-            } catch {}
-          },
-          onStateChange: (e) => {
-            if (!alive) return;
-            if (e.data === YT.PlayerState.PLAYING) {
-              showVideo(firstPlay ? 1200 : 350);
-              firstPlay = false;
-            } else if (e.data === YT.PlayerState.ENDED) {
-              hideVideo();
-              try { e.target.mute(); e.target.seekTo(start || 0, true); e.target.playVideo(); } catch {}
-            } else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED || e.data === YT.PlayerState.UNSTARTED) {
-              hideVideo();
-              if (!intentionallyPaused && !document.hidden && inView && !document.querySelector(".overlay")) {
-                clearTimeout(retryTimer);
-                retryTimer = setTimeout(ensureYtPlaying, 300);
-              }
-            }
-          },
-        },
-      });
-      soundBtn.onclick = () => {
-        if (!player) return;
-        if (player.isMuted()) { player.unMute(); player.setVolume(70); soundBtn.replaceChildren(icon("sound")); }
-        else { player.mute(); soundBtn.replaceChildren(icon("muted")); }
-      };
+      mountYtPlayer(YT);
     }).catch(() => {});
 
-    const io = new IntersectionObserver(([en]) => {
-      inView = en.isIntersecting;
-      if (inView && !intentionallyPaused && !document.querySelector(".overlay")) ensureYtPlaying();
-      else { hideVideo(); try { player?.pauseVideo(); } catch {} }
-    });
-    io.observe(media);
-    const unbindWake = bindWakeListeners(ensureYtPlaying);
+    const unbindWake = bindWakeListeners(ensureYtPlaying, 1000);
     heroPause = () => { intentionallyPaused = true; hideVideo(); try { player?.pauseVideo(); } catch {} };
-    heroResume = () => { intentionallyPaused = false; ensureYtPlaying(); };
+    heroResume = () => {
+      intentionallyPaused = false;
+      stuckCount = 0;
+      remounts = 0;
+      ensureYtPlaying();
+    };
     heroCleanup = () => {
       alive = false;
       clearTimeout(showTimer);
       clearTimeout(retryTimer);
       unbindWake();
-      io.disconnect();
       try { player?.destroy(); } catch {}
     };
     return;
