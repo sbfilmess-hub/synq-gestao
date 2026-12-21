@@ -281,7 +281,7 @@ function buildRow(title, items, heroItem) {
       h("div", { class: "ed-card-play" }, icon("play")),
       h("div", { class: "ed-card-info" },
         h("div", { class: "ed-card-title" }, it.title || "Filme"),
-        h("div", { class: "ed-card-sub" }, icon("play"), "Assistir", it.duration ? h("span", {}, it.duration) : null)));
+        h("div", { class: "ed-card-sub" }, icon("play"), "Assistir", it.duration ? h("span", { class: "ed-dur" }, it.duration) : null)));
     // fallback de capa do YouTube
     const img = new Image();
     const v = parseVideo(it.url);
