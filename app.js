@@ -1193,22 +1193,35 @@ function openPlayer(item, opts = {}) {
         playerVars: { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, origin: location.origin, ...(startSec ? { start: startSec } : {}) },
         events: {
           onReady: (e) => {
-            try { e.target.setPlaybackQuality("highres"); e.target.playVideo(); } catch {}
+            try {
+              e.target.getIframe?.()?.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+              e.target.setPlaybackQuality("highres");
+              e.target.playVideo();
+            } catch {}
             if (startSec) toast("Continuando de " + fmtTime(startSec));
           },
           onStateChange: (e) => {
             if (e.data === YT.PlayerState.PAUSED) persistPos(false);
             if (e.data === YT.PlayerState.ENDED) { persistPos(true); showUpNext(); }
           },
+          onError: () => {
+            if (!media.isConnected) return;
+            media.replaceChildren(
+              h("div", { class: "center-msg", style: { minHeight: "100%", height: "100%", background: "#000" } },
+                h("div", {},
+                  h("h2", { style: { fontSize: "24px" } }, "Não foi possível incorporar este vídeo"),
+                  h("p", {}, "Toque abaixo para assistir diretamente no YouTube."),
+                  h("a", { class: "cx-play", href: `https://www.youtube.com/watch?v=${v.id}`, target: "_blank", rel: "noopener", style: { textDecoration: "none", marginTop: "8px" } }, icon("play"), "Abrir no YouTube"))));
+          },
         },
       });
     }).catch(() => {
       if (slot.isConnected) {
-        media.replaceChildren(h("iframe", { src: playerEmbed(v), allow: "autoplay; fullscreen; picture-in-picture; encrypted-media", allowfullscreen: true, title: item.title || "Filme" }));
+        media.replaceChildren(h("iframe", { src: playerEmbed(v), referrerpolicy: "strict-origin-when-cross-origin", allow: "autoplay; fullscreen; picture-in-picture; encrypted-media", allowfullscreen: true, title: item.title || "Filme" }));
       }
     });
   } else {
-    media = h("iframe", { src: playerEmbed(v), allow: "autoplay; fullscreen; picture-in-picture; encrypted-media", allowfullscreen: true, title: item.title || "Filme" });
+    media = h("iframe", { src: playerEmbed(v), referrerpolicy: "strict-origin-when-cross-origin", allow: "autoplay; fullscreen; picture-in-picture; encrypted-media", allowfullscreen: true, title: item.title || "Filme" });
   }
 
   saveTimer = setInterval(() => persistPos(false), 4000);
