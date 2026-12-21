@@ -2888,16 +2888,17 @@ async function renderEditor(uid) {
 
       const updStatus = () => {
         const p = parseVideo(v.url);
+        const durTxt = v.duration ? ` · ${v.duration}` : "";
         if (p) {
           upBtn.replaceChildren(icon("upload"), "Substituir filme");
           statusHint.className = "drv-ready";
           statusHint.textContent = p.provider === "drive"
-            ? "✓ Vídeo pronto no Drive · Assistir e baixar ativos"
-            : `✓ Vídeo vinculado (${{ youtube: "YouTube", vimeo: "Vimeo", file: "Arquivo" }[p.provider] || "Pronto"})`;
+            ? `✓ Vídeo pronto no Drive${durTxt} · Assistir e baixar ativos`
+            : `✓ Vídeo vinculado (${{ youtube: "YouTube", vimeo: "Vimeo", file: "Arquivo" }[p.provider] || "Pronto"})${durTxt}`;
         } else {
           upBtn.replaceChildren(icon("upload"), "Subir filme");
           statusHint.className = "drv-upload-hint";
-          statusHint.textContent = "Envie o arquivo ou arraste aqui — o site salva na pasta e gera a capa automaticamente.";
+          statusHint.textContent = "Envie o arquivo ou arraste aqui — o site salva na pasta, calcula a duração e gera a capa automaticamente.";
         }
       };
       updStatus();
@@ -2933,10 +2934,7 @@ async function renderEditor(uid) {
           v.url = res.viewUrl;
           v.download = res.viewUrl;
           if (res.coverUrl) v.cover = res.coverUrl;
-          if (meta.duration && !v.duration) {
-            v.duration = meta.duration;
-            if (inputs.duration) inputs.duration.value = meta.duration;
-          }
+          if (meta.duration) v.duration = meta.duration;
           updThumb();
           updStatus();
           markDirty();
@@ -2973,9 +2971,7 @@ async function renderEditor(uid) {
       const card = h("div", { class: "video-item" + (v.id === heroId ? " is-hero" : "") },
         thumb,
         h("div", { class: "video-fields" },
-          h("div", { class: "grid-2" },
-            field("Tipo / Título do vídeo (nome da pasta)", bind("title", { list: "sb-video-types", placeholder: "Filme Completo · Teaser · Cerimônia" })),
-            field("Duração (automática)", bind("duration", { placeholder: "Preenchida ao subir" }))),
+          field("Tipo / Título do vídeo (nome da pasta)", bind("title", { list: "sb-video-types", placeholder: "Filme Completo · Teaser · Cerimônia" })),
           h("div", { class: "drv-upload-row" },
             upBtn,
             fileInput,
