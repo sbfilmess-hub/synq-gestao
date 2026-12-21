@@ -163,6 +163,7 @@ function route() {
   stopTV();
   const hash = location.hash.replace(/^#\/?/, "");
   const [page, id] = hash.split("/");
+  if (page === "convite" && id) return renderInvite(id);
   if (!currentUser) {
     if (page === "tv" || IS_RECEIVER) return startTV();
     return renderLogin();
@@ -191,6 +192,136 @@ function mount(...nodes) {
 }
 
 /* ===================== login ===================== */
+/* ===================== app na tela inicial (iPhone e Android) ===================== */
+let deferredInstall = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const SHARE_IOS = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+async function installApp() {
+  if (deferredInstall) {
+    deferredInstall.prompt();
+    try { const r = await deferredInstall.userChoice; if (r.outcome === "accepted") toast("App adicionado à tela inicial!"); } catch {}
+    deferredInstall = null;
+    return;
+  }
+  let ov;
+  const steps = IS_IOS
+    ? [h("li", {}, "Toque no botão Compartilhar ", h("span", { html: SHARE_IOS }), " (na barra do Safari, embaixo ou em cima)."),
+       h("li", {}, "Role a lista e toque em ", h("b", {}, "Adicionar à Tela de Início"), "."),
+       h("li", {}, "Toque em ", h("b", {}, "Adicionar"), ". Pronto: o ícone SB Filmes fica junto dos seus apps.")]
+    : [h("li", {}, "Toque no menu ", h("b", {}, "⋮"), " do navegador (canto de cima)."),
+       h("li", {}, "Toque em ", h("b", {}, "Adicionar à tela inicial"), " ou ", h("b", {}, "Instalar app"), "."),
+       h("li", {}, "Confirme. O ícone SB Filmes fica junto dos seus apps.")];
+  const note = IS_IOS && !/Safari/.test(UA) || /CriOS|FxiOS|Instagram|FBAN|WhatsApp/.test(UA)
+    ? h("p", { class: "note" }, "Se não aparecer a opção, abra este link no Safari.") : null;
+  const d = h("div", { class: "dialog tv-dialog install" },
+    h("button", { class: "icon-btn close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
+    h("img", { src: "icons/icon-192.png", alt: "", class: "install-icon" }),
+    h("h3", {}, "SB Filmes no seu celular"),
+    h("p", { class: "note", style: { margin: 0 } }, "Deixe seus filmes a um toque, como um app:"),
+    h("ol", { class: "install-steps" }, steps), note);
+  ov = overlay(d);
+}
+function maybeInstallBanner() {
+  if (isStandalone() || (!IS_IOS && !IS_ANDROID)) return;
+  try { if (localStorage.getItem("sb-install-dismissed")) return; } catch {}
+  const close = () => { banner.remove(); try { localStorage.setItem("sb-install-dismissed", "1"); } catch {} };
+  const banner = h("div", { class: "install-banner" },
+    h("img", { src: "icons/icon-192.png", alt: "" }),
+    h("div", {}, h("b", {}, "Adicionar à tela inicial"), h("span", {}, "Seus filmes a um toque, como um app")),
+    h("button", { class: "pill-btn", onclick: () => { close(); installApp(); } }, "Adicionar"),
+    h("button", { class: "icon-btn", "aria-label": "Agora não", onclick: close }, icon("close")));
+  setTimeout(() => document.body.appendChild(banner), 2500);
+}
+
+/* ===================== convite: o cliente cria a própria senha ===================== */
+let inviteBusy = false;
+const INVITE_URL = (code) => location.origin + location.pathname + "#/convite/" + code;
+function randomCode(n = 24) {
+  const a = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  const b = crypto.getRandomValues(new Uint8Array(n));
+  return Array.from(b, (x) => a[x % a.length]).join("");
+}
+async function createInvite(uid, email, tmp, couple) {
+  const code = randomCode();
+  await fb.setDoc(fb.doc(fb.db, "invites", code), {
+    uid, email, tmp, couple: couple || "",
+    expires: fb.Timestamp.fromMillis(Date.now() + 30 * 864e5),
+    createdAt: fb.serverTimestamp(),
+  });
+  await fb.updateDoc(fb.doc(fb.db, "galleries", uid), { inviteCode: code });
+  return code;
+}
+function inviteMessage(link, couple) {
+  return `Olá${couple ? ", " + couple : ""}! Sua galeria SB Filmes está pronta 🎬\n\nToque no link para criar sua senha e assistir aos seus filmes:\n${link}`;
+}
+function inviteBox(link, email, couple) {
+  const text = inviteMessage(link, couple);
+  return [
+    h("div", { class: "cred-box" }, h("div", {}, "Link de convite: ", h("b", { style: { wordBreak: "break-all" } }, link)), h("div", {}, "E-mail: ", h("b", {}, email))),
+    h("p", { class: "note" }, "O casal abre o link e cria a própria senha — você não fica sabendo qual é. O link vale por 30 dias e só pode ser usado uma vez."),
+    h("div", { class: "video-actions" },
+      h("a", { class: "btn btn-gold btn-sm", target: "_blank", rel: "noopener", href: "https://wa.me/?text=" + encodeURIComponent(text), style: { textDecoration: "none" } }, "Enviar pelo WhatsApp"),
+      h("a", { class: "btn btn-line btn-sm", href: `mailto:${email}?subject=${encodeURIComponent("Sua galeria SB Filmes está pronta")}&body=${encodeURIComponent(text)}`, style: { textDecoration: "none" } }, "Enviar por e-mail"),
+      h("button", { class: "btn btn-line btn-sm", onclick: async () => { try { await navigator.clipboard.writeText(text); toast("Mensagem copiada!"); } catch { toast("Não foi possível copiar.", true); } } }, "Copiar mensagem")),
+  ];
+}
+
+async function renderInvite(code) {
+  document.title = `${BRAND} · Criar senha`;
+  stopHero();
+  const box = h("div", { class: "login-card" }, h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")), h("div", { class: "spinner" }));
+  mount(h("div", { class: "login" }, h("div", { class: "login-bg" }), box));
+  let inv = null;
+  try { const snap = await fb.getDoc(fb.doc(fb.db, "invites", code)); inv = snap.exists() ? snap.data() : null; } catch {}
+  const valid = inv && (!inv.expires || inv.expires.toMillis() > Date.now());
+  if (!valid) {
+    box.replaceChildren(h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")),
+      h("div", { class: "tagline" }, "Este convite já foi usado ou expirou."),
+      h("p", { class: "note", style: { textAlign: "center" } }, "Se você já criou sua senha, é só entrar. Esqueceu? Use “Esqueci minha senha”."),
+      h("a", { class: "btn btn-gold", href: "#/", style: { textDecoration: "none", textAlign: "center" } }, "Entrar"));
+    return;
+  }
+  const err = h("div", { class: "error-msg" });
+  const p1 = h("input", { type: "password", autocomplete: "new-password", required: true, minlength: "6", placeholder: "Mínimo 6 caracteres" });
+  const p2 = h("input", { type: "password", autocomplete: "new-password", required: true, minlength: "6", placeholder: "Repita a senha" });
+  const user = h("input", { type: "email", autocomplete: "username", value: inv.email, readonly: true });
+  const btn = h("button", { class: "btn btn-gold", type: "submit" }, "Criar senha e assistir");
+  const form = h("form", { class: "login-card", onsubmit: async (e) => {
+      e.preventDefault(); err.textContent = "";
+      if (p1.value.length < 6) return (err.textContent = "A senha precisa ter pelo menos 6 caracteres.");
+      if (p1.value !== p2.value) return (err.textContent = "As senhas não são iguais.");
+      if (currentUser && !currentUser.isAnonymous && currentUser.uid !== inv.uid &&
+          !confirm(`Você está conectado como ${currentUser.email}. Continuar vai sair dessa conta. Continuar?`)) return;
+      btn.disabled = true; btn.textContent = "Criando…";
+      inviteBusy = true;
+      try {
+        const cred = await fb.signInWithEmailAndPassword(fb.auth, inv.email, inv.tmp);
+        await fb.updatePassword(cred.user, p1.value);
+        try { await fb.deleteDoc(fb.doc(fb.db, "invites", code)); } catch {}
+        inviteBusy = false;
+        currentUser = cred.user;
+        try { isAdmin = (await fb.getDoc(fb.doc(fb.db, "admins", cred.user.uid))).exists(); } catch { isAdmin = false; }
+        toast("Senha criada! Bem-vindos à sua galeria.");
+        history.replaceState(null, "", location.pathname + location.search + "#/");
+        route();
+      } catch (ex) {
+        inviteBusy = false;
+        err.textContent = ex?.code?.includes("invalid-credential") ? "Este convite não é mais válido. Peça um novo à SB Filmes." : authError(ex);
+        btn.disabled = false; btn.textContent = "Criar senha e assistir";
+      }
+    } },
+    h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")),
+    h("div", { class: "tagline" }, inv.couple ? `Olá, ${inv.couple}!` : "Bem-vindos!"),
+    h("p", { class: "note", style: { textAlign: "center", margin: "0 0 6px" } }, "Crie sua senha para assistir aos seus filmes."),
+    h("div", { class: "field" }, h("label", {}, "Seu e-mail de acesso"), user),
+    h("div", { class: "field" }, h("label", {}, "Nova senha"), p1),
+    h("div", { class: "field" }, h("label", {}, "Confirmar senha"), p2),
+    err, btn);
+  mount(h("div", { class: "login" }, h("div", { class: "login-bg" }), form));
+}
+
 function renderLogin() {
   document.title = `${BRAND} · Entrar`;
   const err = h("div", { class: "error-msg" });
@@ -210,7 +341,7 @@ function renderLogin() {
     h("button", { type: "button", class: "link-btn", onclick: async () => {
         const v = email.value.trim();
         if (!v) { err.textContent = "Digite seu e-mail acima para receber o link de nova senha."; return; }
-        try { await fb.sendPasswordResetEmail(fb.auth, v); toast("Se o e-mail estiver cadastrado, você receberá um link."); }
+        try { await fb.sendPasswordResetEmail(fb.auth, v, { url: location.origin + location.pathname }); toast("Se o e-mail estiver cadastrado, você receberá um link."); }
         catch (ex) { err.textContent = authError(ex); }
       } }, "Esqueci minha senha"),
     h("a", { class: "link-btn", href: "#tv", style: { marginTop: "-6px" } }, "Abrir na TV")
@@ -307,9 +438,11 @@ async function renderGallery(uid, asAdmin, tvMode = false) {
   const footer = h("footer", { class: "ed-footer" },
     h("div", { class: "ed-brand" }, "SB FILMES"),
     h("div", {}, couple + (data.date ? " · " + formatDate(data.date) : "")),
+    tvMode || isStandalone() ? null : h("button", { class: "ed-link", onclick: installApp }, "Adicionar à tela inicial"),
     tvMode ? null : h("button", { class: "ed-link", onclick: () => fb.signOut(fb.auth) }, "Sair"));
 
   mount(bar, hero, films, msg, footer);
+  if (!tvMode && !asAdmin) maybeInstallBanner();
   if (tvMode) setTimeout(() => document.querySelector(".ver-btn")?.focus(), 400);
 }
 
@@ -766,9 +899,9 @@ const CAN_AIRPLAY = !!window.WebKitPlaybackTargetAvailabilityEvent;
 
 function tvButton(gallery, items) {
   if (CAN_AIRPLAY && (IS_IOS || !("PresentationRequest" in window))) return airplay(gallery, items);
-  if (!("PresentationRequest" in window)) return openTVModal(gallery);
+  if (!("PresentationRequest" in window)) return openTVModal(gallery, false, items);
   let req;
-  try { req = new PresentationRequest([TV_URL()]); } catch { return openTVModal(gallery); }
+  try { req = new PresentationRequest([TV_URL()]); } catch { return openTVModal(gallery, false, items); }
   req.start().then((conn) => {
     toast("Conectando à TV…");
     let linked = false;
@@ -780,14 +913,37 @@ function tvButton(gallery, items) {
         catch { linked = false; toast("Não foi possível conectar a TV. Tente de novo.", true); }
       }
     };
-  }).catch(() => openTVModal(gallery));
+  }).catch(() => openTVModal(gallery, false, items));
+}
+
+/* ----- YouTube: transmitir pelo app do YouTube (AirPlay ou Chromecast) ----- */
+const ytId = (it) => { const d = parseVideo((it?.url || "").trim()); return d?.provider === "youtube" ? d.id : ""; };
+const ytLink = (it) => "https://www.youtube.com/watch?v=" + ytId(it);
+function youtubeCastDialog(items) {
+  const yts = (items || []).filter(ytId);
+  let ov;
+  const d = h("div", { class: "dialog tv-dialog remote" },
+    h("button", { class: "icon-btn close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
+    h("div", { class: "remote-head" }, icon("tv"), h("span", {}, "Assistir na TV pelo YouTube")),
+    h("p", { class: "note", style: { margin: 0 } }, "Escolha o filme. Ele abre no app do YouTube: toque no ícone de TV no canto do vídeo e escolha a sua TV (AirPlay ou Chromecast)."),
+    h("div", { class: "remote-list" }, yts.map((it) =>
+      h("a", { class: "remote-item", href: ytLink(it), target: "_blank", rel: "noopener", style: { textDecoration: "none", color: "inherit" } },
+        h("div", { class: "remote-thumb", style: { backgroundImage: bgUrl(coverOf(it)) } }),
+        h("div", { class: "remote-txt" }, h("b", {}, it.title || "Filme"), h("span", {}, "Abrir no YouTube")),
+        h("span", { class: "remote-play" }, icon("play"))))));
+  ov = overlay(d);
 }
 
 /* ----- iPhone / iPad / Mac: AirPlay com um toque ----- */
 let apVideo = null;
+let apAll = [];
 function airplay(gallery, items) {
   const list = (items || []).filter((it) => streamUrl(it));
-  if (!list.length) return openTVModal(gallery, true);
+  if (!list.length) {
+    if ((items || []).some(ytId)) return youtubeCastDialog(items);
+    return openTVModal(gallery, true);
+  }
+  apAll = items || [];
   if (!apVideo) {
     apVideo = document.createElement("video");
     apVideo.setAttribute("x-webkit-airplay", "allow");
@@ -819,7 +975,11 @@ function showAirRemote(list) {
     h("button", { class: "icon-btn close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
     h("div", { class: "remote-head" }, icon("tv"), h("span", {}, "Passando na TV")),
     h("h3", {}, "O que assistir?"),
-    h("div", { class: "remote-list" }, list.map((it) =>
+    h("div", { class: "remote-list" }, apAll.filter((it) => !streamUrl(it) && ytId(it)).map((it) =>
+      h("a", { class: "remote-item", href: ytLink(it), target: "_blank", rel: "noopener", style: { textDecoration: "none", color: "inherit" } },
+        h("div", { class: "remote-thumb", style: { backgroundImage: bgUrl(coverOf(it)) } }),
+        h("div", { class: "remote-txt" }, h("b", {}, it.title || "Filme"), h("span", {}, "Pelo YouTube")),
+        h("span", { class: "remote-play" }, icon("play")))).concat(list.map((it) =>
       h("button", { class: "remote-item", onclick: () => {
           const u = streamUrl(it);
           if (v.src !== u) { v.src = u; }
@@ -827,7 +987,7 @@ function showAirRemote(list) {
         } },
         h("div", { class: "remote-thumb", style: { backgroundImage: bgUrl(coverOf(it)) } }),
         h("div", { class: "remote-txt" }, h("b", {}, it.title || "Filme"), it.duration ? h("span", {}, it.duration) : null),
-        h("span", { class: "remote-play" }, icon("play"))))),
+        h("span", { class: "remote-play" }, icon("play")))))),
     h("div", { class: "remote-actions" },
       h("button", { class: "pill-btn", onclick: () => { v.currentTime = Math.max(0, v.currentTime - 15); } }, "−15s"),
       playBtn,
@@ -868,7 +1028,7 @@ async function linkTV(code, gallery) {
   await fb.setDoc(fb.doc(fb.db, "tvLinks", pair.data().tvUid), { gallery, expires, linkedAt: fb.serverTimestamp() });
 }
 
-function openTVModal(gallery, noStream = false) {
+function openTVModal(gallery, noStream = false, items = []) {
   let ov;
   const ua = navigator.userAgent;
   const isApple = /iPhone|iPad|Macintosh/.test(ua);
@@ -894,6 +1054,7 @@ function openTVModal(gallery, noStream = false) {
           h("p", {}, "Por enquanto, abra a Central de Controle do iPhone, toque em “Espelhar Tela” e escolha a sua TV. Depois toque em VER."))
       : h("div", { class: "tv-option" }, h("b", {}, "Nenhuma TV encontrada"),
           h("p", {}, "Use o Google Chrome com o celular na mesma rede Wi‑Fi da TV (Chromecast, Google TV ou TV com Chromecast) e toque em TV de novo.")),
+    (items || []).some(ytId) ? h("button", { class: "ver-btn", style: { margin: "4px auto 0" }, onclick: () => { closeOverlay(ov); setTimeout(() => youtubeCastDialog(items), 250); } }, icon("tv"), "Transmitir pelo YouTube") : null,
     smart);
   ov = overlay(d);
 }
@@ -985,7 +1146,7 @@ async function renderEditor(uid) {
   const inp = (key, attrs = {}) => (f[key] = h(attrs.tag || "input", { ...attrs, tag: null, value: attrs.tag ? null : (data[key] || "") }), attrs.tag && (f[key].value = data[key] || ""), f[key]);
   const field = (label, el, hint) => h("div", { class: "field" }, h("label", {}, label), el, hint ? h("div", { class: "hint" }, hint) : null);
 
-  const passInput = h("input", { type: "text", value: randomPassword(), autocomplete: "off" });
+  const passInput = { value: randomCode(20) };
 
   const infoPanel = h("section", { class: "panel" },
     h("h2", {}, isNew ? "Novo cliente" : "Dados do casal"),
@@ -995,7 +1156,7 @@ async function renderEditor(uid) {
       field("Local", inp("venue", { placeholder: "Fazenda Santa Clara, Campo Grande" })),
       isNew ? field("E-mail de acesso do cliente", inp("email", { type: "email", placeholder: "cliente@email.com" }))
             : field("E-mail de acesso", h("input", { value: data.email || "", disabled: true }), "Para trocar a senha, use o botão “Enviar nova senha”.")),
-    isNew ? field("Senha inicial", passInput, "Gerada automaticamente. Você pode trocar. Mínimo 6 caracteres.") : null,
+    isNew ? h("p", { class: "note" }, "Ao criar, você recebe um link de convite para enviar ao casal. Eles mesmos criam a senha.") : null,
     field("Mensagem para o casal (opcional)", inp("message", { tag: "textarea", placeholder: "Uma dedicatória que aparece em “Mais informações”." })));
 
   // ----- vídeos
@@ -1087,16 +1248,12 @@ async function renderEditor(uid) {
         if (!email) throw { code: "invalid-email" };
         const newUid = await createClientAccount(email, pw);
         await fb.setDoc(fb.doc(fb.db, "galleries", newUid), { ...payload, email, createdAt: fb.serverTimestamp() });
-        const link = location.origin + location.pathname;
-        const text = `Olá! Sua galeria SB Filmes está pronta 🎬\n\nAcesse: ${link}\nE-mail: ${email}\nSenha: ${pw}`;
+        const code = await createInvite(newUid, email, pw, payload.coupleName);
         credBox.className = "panel";
         credBox.replaceChildren(
           h("h2", {}, "Cliente criado ✓"),
-          h("div", { class: "cred-box" }, h("div", {}, "Link: ", h("b", {}, link)), h("div", {}, "E-mail: ", h("b", {}, email)), h("div", {}, "Senha: ", h("b", {}, pw))),
-          h("p", { class: "note" }, "Envie esses dados ao casal. Esta senha não será mostrada de novo."),
-          h("div", { class: "video-actions" },
-            h("button", { class: "btn btn-gold btn-sm", onclick: async () => { try { await navigator.clipboard.writeText(text); toast("Mensagem copiada!"); } catch { toast("Não foi possível copiar.", true); } } }, "Copiar mensagem"),
-            h("a", { class: "btn btn-line btn-sm", target: "_blank", rel: "noopener", href: "https://wa.me/?text=" + encodeURIComponent(text), style: { textDecoration: "none" } }, "Enviar pelo WhatsApp"),
+          ...inviteBox(INVITE_URL(code), email, payload.coupleName),
+          h("div", { class: "video-actions", style: { marginTop: "10px" } },
             h("button", { class: "btn btn-line btn-sm", onclick: () => go("cliente/" + newUid) }, "Continuar editando")));
         infoPanel.remove(); videoPanel.remove(); heroPanel.remove(); saveBar.remove();
         window.scrollTo(0, 0);
@@ -1111,11 +1268,19 @@ async function renderEditor(uid) {
     }
   };
 
+  if (!isNew && data.inviteCode) {
+    fb.getDoc(fb.doc(fb.db, "invites", data.inviteCode)).then((snap) => {
+      if (!snap.exists()) return;
+      credBox.className = "panel";
+      credBox.replaceChildren(h("h2", {}, "Convite pendente"), h("p", { class: "note" }, "O casal ainda não criou a senha. Reenvie o link:"),
+        ...inviteBox(INVITE_URL(data.inviteCode), data.email, data.coupleName));
+    }).catch(() => {});
+  }
   const leftActions = isNew ? [] : [
     h("a", { class: "btn btn-line", href: "#/galeria/" + uid, style: { textDecoration: "none" } }, "Ver como cliente"),
     h("button", { class: "btn btn-line", onclick: async () => {
         if (!data.email) return;
-        try { await fb.sendPasswordResetEmail(fb.auth, data.email); toast("Link de nova senha enviado para " + data.email); } catch (e) { toast(authError(e), true); }
+        try { await fb.sendPasswordResetEmail(fb.auth, data.email, { url: location.origin + location.pathname }); toast("E-mail para trocar a senha enviado para " + data.email); } catch (e) { toast(authError(e), true); }
       } }, "Enviar nova senha"),
     h("button", { class: "btn btn-danger", onclick: async () => {
         if (!confirm(`Apagar a galeria de “${data.coupleName}”? O casal perde o acesso aos filmes. Isso não pode ser desfeito.`)) return;
@@ -1149,6 +1314,7 @@ async function boot() {
   }
   fb.onAuthStateChanged(fb.auth, async (user) => {
     currentUser = user;
+    if (inviteBusy) return;
     isAdmin = false;
     if (user) {
       try { isAdmin = (await fb.getDoc(fb.doc(fb.db, "admins", user.uid))).exists(); } catch { isAdmin = false; }

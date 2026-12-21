@@ -403,3 +403,14 @@ body, .ed-films, .ed-footer { background: #000; }
 .tv-more summary { cursor: pointer; color: rgba(255,255,255,.75); font-family: var(--ed-sans); font-size: 14px; padding: 8px; }
 .tv-more > * + * { margin-top: 10px; }
 .tv-more .tv-input { margin: 10px auto 0; display: block; }
+/* instalar como app */
+.install { text-align: center; }
+.install-icon { width: 76px; height: 76px; border-radius: 18px; margin: 0 auto; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+.install-steps { text-align: left; margin: 4px 0 0; padding-left: 22px; display: grid; gap: 10px; font-family: var(--ed-sans); font-size: 15px; line-height: 1.45; color: rgba(255,255,255,.88); }
+.install-banner { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; display: grid; grid-template-columns: 44px 1fr auto auto; gap: 12px; align-items: center; padding: 10px 10px 10px 12px; border-radius: 18px; background: rgba(28,27,26,.96); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 10px 40px rgba(0,0,0,.55); animation: fadeUp .4s ease; font-family: var(--ed-sans); }
+.install-banner img { width: 44px; height: 44px; border-radius: 11px; }
+.install-banner b { display: block; font-weight: 500; font-size: 14px; }
+.install-banner span { display: block; font-size: 12px; color: rgba(255,255,255,.6); }
+.install-banner .pill-btn { padding: 8px 14px; font-size: 13px; }
+.install-banner .icon-btn { width: 32px; height: 32px; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
