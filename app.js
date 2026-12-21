@@ -96,6 +96,16 @@ function downloadUrl(item) {
   if (raw && d && d.provider !== "youtube" && d.provider !== "vimeo") return safeUrl(raw);
   return "";
 }
+/* Endereço de vídeo direto (para AirPlay): arquivo .mp4 ou Google Drive via API */
+const DRIVE_KEY = "";
+function streamUrl(item) {
+  for (const raw of [item.url, item.download]) {
+    const d = parseVideo((raw || "").trim());
+    if (d?.provider === "file") return d.id;
+    if (d?.provider === "drive" && DRIVE_KEY) return `https://www.googleapis.com/drive/v3/files/${d.id}?alt=media&key=${DRIVE_KEY}`;
+  }
+  return "";
+}
 const coverOf = (item) => safeUrl(item.cover) || autoCover(parseVideo(item.url));
 
 function playerEmbed(v) {
@@ -266,7 +276,7 @@ async function renderGallery(uid, asAdmin, tvMode = false) {
   const heroDl = heroItem ? downloadUrl(heroItem) : "";
   const heroBar = h("div", { class: "hero-bar" },
     tvMode ? h("button", { class: "pill-btn", onclick: disconnectTV }, icon("tv"), "Desconectar")
-      : h("button", { class: "pill-btn", title: "Assistir na TV", "aria-label": "Assistir na TV", onclick: () => tvButton(asAdmin ? uid : currentUser.uid, videos) }, icon("tv"), "TV"),
+      : h("button", { class: "pill-btn", title: "Assistir na TV", "aria-label": "Assistir na TV", onclick: () => tvButton(asAdmin ? uid : currentUser.uid, [heroItem, ...videos.filter((x) => x !== heroItem)].filter(Boolean)) }, icon("tv"), "TV"),
     h("div", { class: "hero-bar-right" },
       soundBtn,
       heroDl && !tvMode ? h("a", { class: "round-btn", href: heroDl, target: "_blank", rel: "noopener", download: "", title: "Baixar em alta qualidade", "aria-label": "Baixar em alta qualidade" }, icon("down")) : null,
@@ -749,7 +759,13 @@ if (IS_RECEIVER) {
   }).catch(() => {});
 }
 
+const UA = navigator.userAgent;
+const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+const IS_ANDROID = /Android/.test(UA);
+const CAN_AIRPLAY = !!window.WebKitPlaybackTargetAvailabilityEvent;
+
 function tvButton(gallery, items) {
+  if (CAN_AIRPLAY && (IS_IOS || !("PresentationRequest" in window))) return airplay(gallery, items);
   if (!("PresentationRequest" in window)) return openTVModal(gallery);
   let req;
   try { req = new PresentationRequest([TV_URL()]); } catch { return openTVModal(gallery); }
@@ -765,6 +781,59 @@ function tvButton(gallery, items) {
       }
     };
   }).catch(() => openTVModal(gallery));
+}
+
+/* ----- iPhone / iPad / Mac: AirPlay com um toque ----- */
+let apVideo = null;
+function airplay(gallery, items) {
+  const list = (items || []).filter((it) => streamUrl(it));
+  if (!list.length) return openTVModal(gallery, true);
+  if (!apVideo) {
+    apVideo = document.createElement("video");
+    apVideo.setAttribute("x-webkit-airplay", "allow");
+    apVideo.setAttribute("playsinline", "");
+    apVideo.preload = "metadata";
+    apVideo.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;left:0";
+    document.body.appendChild(apVideo);
+    apVideo.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", () => {
+      if (apVideo.webkitCurrentPlaybackTargetIsWireless) {
+        stopHero();
+        apVideo.play().catch(() => {});
+        showAirRemote(list);
+      }
+    });
+  }
+  apVideo._list = list;
+  if (!apVideo.src) apVideo.src = streamUrl(list[0]);
+  if (apVideo.webkitCurrentPlaybackTargetIsWireless) return showAirRemote(list);
+  try { apVideo.webkitShowPlaybackTargetPicker(); }
+  catch { openTVModal(gallery); }
+}
+
+function showAirRemote(list) {
+  if (document.querySelector(".remote")) return;
+  let ov;
+  const v = apVideo;
+  const playBtn = h("button", { class: "pill-btn", onclick: () => { v.paused ? v.play() : v.pause(); } }, "Pausar / Continuar");
+  const d = h("div", { class: "dialog tv-dialog remote" },
+    h("button", { class: "icon-btn close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
+    h("div", { class: "remote-head" }, icon("tv"), h("span", {}, "Passando na TV")),
+    h("h3", {}, "O que assistir?"),
+    h("div", { class: "remote-list" }, list.map((it) =>
+      h("button", { class: "remote-item", onclick: () => {
+          const u = streamUrl(it);
+          if (v.src !== u) { v.src = u; }
+          v.play().catch(() => {});
+        } },
+        h("div", { class: "remote-thumb", style: { backgroundImage: bgUrl(coverOf(it)) } }),
+        h("div", { class: "remote-txt" }, h("b", {}, it.title || "Filme"), it.duration ? h("span", {}, it.duration) : null),
+        h("span", { class: "remote-play" }, icon("play"))))),
+    h("div", { class: "remote-actions" },
+      h("button", { class: "pill-btn", onclick: () => { v.currentTime = Math.max(0, v.currentTime - 15); } }, "−15s"),
+      playBtn,
+      h("button", { class: "pill-btn", onclick: () => { v.currentTime += 15; } }, "+15s"),
+      h("button", { class: "pill-btn", onclick: () => { try { v.webkitShowPlaybackTargetPicker(); } catch {} } }, "Trocar / desligar TV")));
+  ov = overlay(d);
 }
 
 function showRemote(conn, items) {
@@ -799,7 +868,7 @@ async function linkTV(code, gallery) {
   await fb.setDoc(fb.doc(fb.db, "tvLinks", pair.data().tvUid), { gallery, expires, linkedAt: fb.serverTimestamp() });
 }
 
-function openTVModal(gallery) {
+function openTVModal(gallery, noStream = false) {
   let ov;
   const ua = navigator.userAgent;
   const isApple = /iPhone|iPad|Macintosh/.test(ua);
@@ -821,8 +890,8 @@ function openTVModal(gallery) {
     h("button", { class: "icon-btn close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
     h("h3", {}, "Assistir na TV"),
     isApple
-      ? h("div", { class: "tv-option" }, h("b", {}, "Apple TV ou TV com AirPlay"),
-          h("p", {}, "Abra a Central de Controle do iPhone, toque em “Espelhar Tela” e escolha a sua TV. Depois toque em VER."))
+      ? h("div", { class: "tv-option" }, h("b", {}, noStream ? "Este filme ainda não está pronto para AirPlay" : "Apple TV ou TV com AirPlay"),
+          h("p", {}, "Por enquanto, abra a Central de Controle do iPhone, toque em “Espelhar Tela” e escolha a sua TV. Depois toque em VER."))
       : h("div", { class: "tv-option" }, h("b", {}, "Nenhuma TV encontrada"),
           h("p", {}, "Use o Google Chrome com o celular na mesma rede Wi‑Fi da TV (Chromecast, Google TV ou TV com Chromecast) e toque em TV de novo.")),
     smart);
@@ -957,7 +1026,7 @@ async function renderEditor(uid) {
             field("Título", bind("title", { placeholder: "Filme Completo · Cerimônia na Íntegra · Pré-Wedding" })),
             field("Duração (opcional)", bind("duration", { placeholder: "45 min" }))),
           field("Link do vídeo", bind("url", { placeholder: "https://youtu.be/…  ou  https://drive.google.com/file/d/…" })),
-          field("Link para baixar (Google Drive)", bind("download", { placeholder: "https://drive.google.com/file/d/…  (arquivo original em alta)" })),
+          field("Link para baixar (Google Drive)", bind("download", { placeholder: "https://drive.google.com/file/d/…  (arquivo original em alta)" }), "Também é usado para tocar na TV pelo iPhone (AirPlay). Compartilhe o arquivo como “Qualquer pessoa com o link” e exporte em MP4 (H.264 ou H.265)."),
           field("Capa (opcional)", bind("cover", { placeholder: "Link de imagem. Em branco = capa automática do vídeo" })),
           h("div", { class: "video-actions" },
             h("label", { class: "hero-toggle" }, radio, v.id === heroId ? "Destaque da tela inicial" : "Usar como destaque"),
