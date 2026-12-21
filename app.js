@@ -22,6 +22,11 @@ const ICONS = {
   down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   muted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>',
   sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+  heartFill: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+  fullscreen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
+  exitFullscreen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
 };
 
 function h(tag, attrs = {}, ...children) {
@@ -183,6 +188,11 @@ function authError(e) {
 }
 
 /* ===================== roteamento ===================== */
+const RESERVED_ROUTES = new Set(["", "admin", "tv", "parear", "convite", "galeria", "cliente", "novo", "todos", "g"]);
+const LAST_GALLERY_KEY = "sb-last-gallery";
+const SHARE_URL = (token) => location.origin + location.pathname + "#" + token;
+let pairingBusy = false;
+
 function closeAllOverlays() {
   document.querySelectorAll(".overlay").forEach((ov) => closeOverlay(ov, ov._onClose, true));
 }
@@ -193,8 +203,11 @@ function route() {
   const hash = location.hash.replace(/^#\/?/, "");
   const [page, id] = hash.split("/");
   if (page === "convite" && id) return renderInvite(id);
+  if (page === "g" && id) return renderDirectGallery(id);
+  if (page && !RESERVED_ROUTES.has(page)) return renderDirectGallery(page);
   if (!currentUser) {
     if (page === "tv" || IS_RECEIVER) return startTV();
+    if (page === "parear" && id) return pairFromLink(id);
     return renderLogin();
   }
   if (currentUser.isAnonymous) return renderTV();
@@ -414,85 +427,299 @@ window.addEventListener("scroll", () => {
   if (bar) bar.classList.toggle("solid", window.scrollY > 40);
 }, { passive: true });
 
-/* ===================== galeria do cliente ===================== */
+/* ===================== link direto secreto & favoritos ===================== */
+function shareMessage(link, couple) {
+  return `Olá${couple ? ", " + couple : ""}! Sua galeria SB Filmes está pronta 🎬\n\nToque no link para assistir aos seus filmes:\n${link}`;
+}
+function directLinkBox(token, email, couple, onRotate) {
+  const link = SHARE_URL(token);
+  const text = shareMessage(link, couple);
+  return [
+    h("div", { class: "cred-box" },
+      h("div", {}, "Link direto da galeria: ", h("b", { style: { wordBreak: "break-all" } }, link)),
+      email ? h("div", {}, "E-mail: ", h("b", {}, email)) : null),
+    h("p", { class: "note" }, "O casal abre direto pelo link, sem cadastro nem login. Guarde este endereço com cuidado — só quem tem o link consegue acessar."),
+    h("div", { class: "video-actions" },
+      h("a", { class: "btn btn-gold btn-sm", target: "_blank", rel: "noopener", href: "https://wa.me/?text=" + encodeURIComponent(text), style: { textDecoration: "none" } }, "Enviar pelo WhatsApp"),
+      email ? h("a", { class: "btn btn-line btn-sm", href: `mailto:${email}?subject=${encodeURIComponent("Sua galeria SB Filmes está pronta")}&body=${encodeURIComponent(text)}`, style: { textDecoration: "none" } }, "Enviar por e-mail") : null,
+      h("button", { class: "btn btn-line btn-sm", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(link); toast("Link copiado"); } catch { toast("Não foi possível copiar.", true); } } }, "Copiar link"),
+      h("button", { class: "btn btn-line btn-sm", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(text); toast("Mensagem copiada"); } catch { toast("Não foi possível copiar.", true); } } }, "Copiar mensagem"),
+      h("a", { class: "btn btn-line btn-sm", href: "#" + token, style: { textDecoration: "none" } }, "Abrir galeria"),
+      onRotate ? h("button", { class: "btn btn-danger btn-sm", type: "button", onclick: onRotate }, "Trocar link") : null),
+  ];
+}
+
+async function createShareToken(galleryId, oldToken = "") {
+  const token = randomCode(32);
+  await fb.setDoc(fb.doc(fb.db, "shares", token), { galleryId, createdAt: fb.serverTimestamp() });
+  await fb.updateDoc(fb.doc(fb.db, "galleries", galleryId), { shareToken: token });
+  if (oldToken && oldToken !== token) {
+    try { await fb.deleteDoc(fb.doc(fb.db, "shares", oldToken)); } catch {}
+  }
+  return token;
+}
+
+async function renderDirectGallery(token) {
+  document.title = `${BRAND} · Galeria`;
+  mount(h("div", { class: "cx-loading" }, h("span", {}, "Abrindo a galeria…")));
+  try {
+    const snap = await fb.getDoc(fb.doc(fb.db, "shares", token));
+    if (!snap.exists() || !snap.data()?.galleryId) {
+      return mount(h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
+        h("div", { class: "boot-logo" }, "SB ", h("span", {}, "FILMES")),
+        h("h2", {}, "Galeria não encontrada"),
+        h("p", {}, "Este link não está mais ativo ou foi substituído por um novo. Fale com a SB Filmes para receber o endereço atualizado."),
+        h("a", { class: "btn btn-line", href: "#/", style: { textDecoration: "none" } }, "Ir para o início"))));
+    }
+    const galleryId = snap.data().galleryId;
+    try { localStorage.setItem(LAST_GALLERY_KEY, JSON.stringify({ token, galleryId })); } catch {}
+    return renderGallery(galleryId, isAdmin, false, token);
+  } catch (e) {
+    return mount(h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
+      h("h2", {}, "Não foi possível abrir a galeria"),
+      h("p", {}, authError(e)),
+      h("button", { class: "btn btn-gold", type: "button", onclick: () => renderDirectGallery(token) }, "Tentar novamente"))));
+  }
+}
+
+async function loadFavorites(galleryId, shareToken) {
+  let ids = [];
+  try { ids = JSON.parse(localStorage.getItem("sb-favs-" + galleryId) || "[]"); } catch {}
+  if (shareToken) {
+    try {
+      const snap = await fb.getDoc(fb.doc(fb.db, "galleryFavorites", shareToken));
+      if (snap.exists() && Array.isArray(snap.data().ids)) {
+        ids = snap.data().ids;
+        try { localStorage.setItem("sb-favs-" + galleryId, JSON.stringify(ids)); } catch {}
+      }
+    } catch {}
+  }
+  return new Set(ids);
+}
+async function saveFavorites(galleryId, shareToken, favSet) {
+  const ids = [...favSet].slice(0, 200);
+  try { localStorage.setItem("sb-favs-" + galleryId, JSON.stringify(ids)); } catch {}
+  if (shareToken) {
+    try {
+      await fb.setDoc(fb.doc(fb.db, "galleryFavorites", shareToken), { ids, updatedAt: fb.serverTimestamp() });
+    } catch {}
+  }
+}
+
+function fmtTime(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const hrs = Math.floor(sec / 3600);
+  const mins = Math.floor((sec % 3600) / 60);
+  const s = String(sec % 60).padStart(2, "0");
+  return hrs > 0 ? `${hrs}:${String(mins).padStart(2, "0")}:${s}` : `${mins}:${s}`;
+}
+
+function openDownloadModal(videos) {
+  const dls = (videos || []).map((v) => ({ v, url: downloadUrl(v) })).filter((x) => x.url);
+  if (!dls.length) return toast("Nenhum arquivo disponível para baixar.");
+  let ov;
+  const rows = dls.map(({ v, url }) =>
+    h("div", { class: "cx-dl-row" },
+      h("div", { class: "cx-dl-info" },
+        h("b", {}, v.title || "Filme"),
+        h("span", {}, [v.duration, "Arquivo original em alta"].filter(Boolean).join(" · "))),
+      h("a", { class: "cx-dl-btn", href: url, target: "_blank", rel: "noopener", download: "" }, "Baixar")));
+  const modal = h("div", { class: "cx-dl-modal" },
+    h("button", { class: "close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
+    h("h3", {}, "Baixar"),
+    h("p", { class: "cx-dl-sub" }, "Escolha o filme para baixar em qualidade máxima."),
+    h("div", { class: "cx-dl-list" }, rows));
+  ov = overlay(modal);
+}
+
+/* ===================== galeria do cliente (estilo cinema Flux) ===================== */
 let heroCleanup = null;
 let heroPause = null;
 let heroResume = null;
 function stopHero() { if (heroCleanup) { heroCleanup(); heroCleanup = null; } heroPause = null; heroResume = null; }
 
-async function renderGallery(uid, asAdmin, tvMode = false) {
-  mount(h("div", { class: "boot" }, h("div", { class: "spinner" })));
+async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "") {
+  mount(h("div", { class: "cx-loading" }, h("span", {}, "Abrindo a galeria…")));
   let data;
   try {
     const snap = await fb.getDoc(fb.doc(fb.db, "galleries", uid));
     if (!snap.exists()) {
       if (tvMode) return renderTVPairing("Esta galeria não está mais disponível.");
-      return mount(topbar(currentUser.email), h("div", { class: "center-msg" }, h("div", {},
+      return mount(currentUser && !currentUser.isAnonymous ? topbar(currentUser.email) : null, h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
         h("h2", {}, "Sua galeria está sendo preparada"),
         h("p", {}, "Assim que seus filmes estiverem prontos, eles aparecerão aqui. Qualquer dúvida, fale com a SB Filmes."))));
     }
     data = snap.data();
   } catch (e) {
-    return mount(topbar(currentUser.email), h("div", { class: "center-msg" }, h("div", {},
+    return mount(currentUser && !currentUser.isAnonymous ? topbar(currentUser.email) : null, h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
       h("h2", {}, "Não foi possível abrir a galeria"), h("p", {}, authError(e)))));
   }
 
   const couple = data.coupleName || "Nosso filme";
-  document.title = `${couple} · ${BRAND}`;
+  document.title = `${couple} — ${BRAND}`;
+  const effectiveToken = shareToken || data.shareToken || "";
+
+  // Senha opcional da galeria (estilo Flux Studio)
+  if (data.galleryPassword && !asAdmin && !tvMode) {
+    let unlocked = false;
+    try { unlocked = sessionStorage.getItem("sb-pass-" + uid) === data.galleryPassword; } catch {}
+    if (!unlocked) {
+      const err = h("div", { class: "error-msg" });
+      const pw = h("input", { type: "password", placeholder: "Digite a senha", autocomplete: "off", required: true });
+      const form = h("form", { class: "login-card", onsubmit: (e) => {
+          e.preventDefault();
+          if (pw.value === data.galleryPassword) {
+            try { sessionStorage.setItem("sb-pass-" + uid, data.galleryPassword); } catch {}
+            renderGallery(uid, asAdmin, tvMode, shareToken);
+          } else {
+            err.textContent = "Senha incorreta. Tente novamente.";
+            pw.select();
+          }
+        } },
+        h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")),
+        h("div", { class: "tagline" }, couple),
+        h("p", { class: "note", style: { textAlign: "center", margin: 0 } }, "Esta galeria está protegida por senha."),
+        h("div", { class: "field" }, h("label", {}, "Senha"), pw),
+        err,
+        h("button", { class: "btn btn-gold", type: "submit" }, "Entrar"));
+      return mount(h("div", { class: "cx-gate" }, form));
+    }
+  }
+
   const videos = (data.videos || []).filter((v) => parseVideo(v.url)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const heroItem = videos.find((v) => v.id === data.heroId) || videos[0];
+  const heroIdx = heroItem ? Math.max(0, videos.indexOf(heroItem)) : 0;
+  const favs = await loadFavorites(uid, effectiveToken);
 
-  // ----- topo minimalista
   const bar = asAdmin ? h("div", { class: "ed-admin" },
-      h("span", {}, "Visão do cliente"), h("a", { href: "#/cliente/" + uid }, "Editar"), h("a", { href: "#/" }, "Clientes")) : null;
+    h("span", {}, "Visão do cliente"),
+    h("a", { href: "#/cliente/" + uid }, "Editar"),
+    h("a", { href: "#/" }, "Clientes")) : null;
 
-  // ----- tela cheia com o filme de fundo
-  const media = h("div", { class: "hero-media" });
-  const poster = h("div", { class: "hero-poster" });
-  applyCover(poster, heroItem, data.heroCover, "radial-gradient(ellipse at 50% 40%, #3a2f24, #0a0908 70%)");
-  media.append(poster);
+  // ----- hero cinema
+  const hasAnyDownload = videos.some((v) => downloadUrl(v));
+  const soundBtn = h("button", { class: "cx-redondo hidden", title: "Som do filme de fundo", "aria-label": "Ativar som" }, icon("muted"));
+  const heroSection = h("header", { class: "cx-hero" });
+  const bgWrap = h("div", { class: "cx-hero-bg" });
+  const poster = h("div", { class: "cx-hero-poster" });
+  applyCover(poster, heroItem, data.heroCover, "radial-gradient(ellipse at 50% 40%, #3a2f24, #000 70%)");
+  bgWrap.append(poster);
 
-  const soundBtn = h("button", { class: "round-btn hidden", title: "Som do filme de fundo", "aria-label": "Ativar som" }, icon("muted"));
-  const heroDl = heroItem ? downloadUrl(heroItem) : "";
-  const heroBar = h("div", { class: "hero-bar" },
-    tvMode ? h("button", { class: "pill-btn", onclick: disconnectTV }, icon("tv"), "Desconectar")
-      : h("button", { class: "pill-btn", title: "Assistir na TV", "aria-label": "Assistir na TV", onclick: () => tvButton(asAdmin ? uid : currentUser.uid, [heroItem, ...videos.filter((x) => x !== heroItem)].filter(Boolean)) }, icon("tv"), "TV"),
-    h("div", { class: "hero-bar-right" },
+  const topo = h("div", { class: "cx-topo" },
+    h("div", { class: "cx-marca" }, h("b", { class: "cx-logo-txt" }, BRAND)),
+    h("div", { class: "cx-acoes" },
+      tvMode
+        ? h("button", { class: "cx-pilula cx-tv-btn", onclick: disconnectTV }, icon("tv"), "Desconectar")
+        : h("button", { class: "cx-pilula cx-tv-btn", title: "Assistir na TV", "aria-label": "Assistir na TV", onclick: () => tvButton(uid, [heroItem, ...videos.filter((x) => x !== heroItem)].filter(Boolean), effectiveToken) }, icon("tv"), "TV"),
       soundBtn,
-      heroDl && !tvMode ? h("a", { class: "round-btn", href: heroDl, target: "_blank", rel: "noopener", download: "", title: "Baixar em alta qualidade", "aria-label": "Baixar em alta qualidade" }, icon("down")) : null,
-      !tvMode ? h("button", { class: "round-btn", title: "Compartilhar", "aria-label": "Compartilhar", onclick: () => shareGallery(heroItem) }, icon("share")) : null));
-  const filmsAnchor = h("div", { id: "filmes" });
+      hasAnyDownload && !tvMode ? h("button", { class: "cx-redondo", title: "Baixar", "aria-label": "Baixar", onclick: () => openDownloadModal(videos) }, icon("down")) : null,
+      !tvMode ? h("button", { class: "cx-redondo", title: "Compartilhar", "aria-label": "Compartilhar", onclick: () => shareGallery(heroItem, effectiveToken) }, icon("share")) : null));
 
-  const hero = h("section", { class: "ed-hero" }, media,
-    h("div", { class: "ed-studio" }, "SB Filmes"),
-    h("div", { class: "ed-center" },
-      h("h1", { class: "ed-title" }, couple),
-      data.date || data.venue ? h("div", { class: "ed-date" }, [formatDate(data.date), data.venue].filter(Boolean).join("  ·  ")) : null,
-      heroItem ? h("button", { class: "ver-btn", onclick: () => openPlayer(heroItem, { tvMode }) }, icon("play"), "Ver") : null),
-    heroBar);
+  const subParts = [formatDate(data.date), data.venue].filter(Boolean);
+  const metaText = videos.length > 1 ? `${videos.length} filmes` : "";
+  const playLabel = videos.length > 1 ? "Assistir tudo" : "Ver";
+  const heroTxt = h("div", { class: "cx-txt" },
+    h("h1", { class: "cx-titulo" }, couple),
+    subParts.length ? h("p", { class: "cx-sub" }, subParts.join(" · ")) : null,
+    metaText ? h("p", { class: "cx-meta" }, metaText) : null,
+    heroItem ? h("button", { class: "cx-play", onclick: () => openPlayer(heroItem, { tvMode, playlist: videos, index: heroIdx, shareToken: effectiveToken, galleryId: uid }) }, icon("play"), playLabel) : null);
 
-  const bgSource = parseVideo(data.heroBackground || "") || (heroItem ? parseVideo(heroItem.url) : null);
-  if (bgSource) startHeroBackground(bgSource, media, poster, soundBtn, data.heroStart || 0);
+  const stage = h("div", { class: "cx-hero-stage" }, bgWrap, h("div", { class: "cx-veu" }), topo, heroTxt);
 
-  // ----- filmes
-  const films = h("section", { class: "ed-films" }, filmsAnchor,
-    h("div", { class: "ed-films-head" }, h("span", {}, "Filmes"), h("span", { class: "ed-count" }, videos.length ? String(videos.length).padStart(2, "0") : "")),
-    videos.length ? buildRow("", videos, heroItem, { tvMode })
-      : h("div", { class: "empty-row" }, "Seus filmes estão sendo finalizados com carinho. Volte em breve."));
+  // ----- fila de cards na base do hero
+  const fila = h("div", { class: "cx-fila" });
+  const canHover = window.matchMedia("(hover: hover)").matches;
+  videos.forEach((it, idx) => {
+    const imgEl = h("div", { class: "cx-card-img" });
+    applyCover(imgEl, it);
+    const vInfo = parseVideo(it.url);
+    const isFav = favs.has(it.id);
+    const favBtn = !tvMode ? h("button", {
+      class: "cx-fav" + (isFav ? " on" : ""),
+      title: isFav ? "Remover dos favoritos" : "Favoritar filme",
+      "aria-label": isFav ? "Remover dos favoritos" : "Favoritar filme",
+      onclick: async (e) => {
+        e.stopPropagation();
+        if (favs.has(it.id)) { favs.delete(it.id); toast("Removido dos favoritos"); }
+        else { favs.add(it.id); toast("Salvo nos favoritos"); }
+        const on = favs.has(it.id);
+        favBtn.classList.toggle("on", on);
+        favBtn.replaceChildren(icon(on ? "heartFill" : "heart"));
+        favBtn.setAttribute("aria-label", on ? "Remover dos favoritos" : "Favoritar filme");
+        favBtn.title = favBtn.getAttribute("aria-label");
+        await saveFavorites(uid, effectiveToken, favs);
+      }
+    }, icon(isFav ? "heartFill" : "heart")) : null;
 
-  const msg = data.message ? h("section", { class: "ed-message" },
-    h("div", { class: "ed-films-head" }, h("span", {}, "Para vocês")),
+    const btn = h("button", {
+      class: "cx-card-btn",
+      "aria-label": "Ver " + (it.title || "Filme"),
+      onclick: () => openPlayer(it, { tvMode, playlist: videos, index: idx, shareToken: effectiveToken, galleryId: uid })
+    },
+      imgEl,
+      h("div", { class: "cx-card-txt" },
+        h("b", {}, it.title || "Filme"),
+        h("small", {}, icon("play"), "Ver", it.duration ? " · " + it.duration : "")));
+
+    const card = h("div", { class: "cx-card" }, btn, favBtn);
+
+    // preview silencioso no hover (desktop, arquivos .mp4 diretos)
+    if (canHover && vInfo?.provider === "file") {
+      let pvTimer = null, pvVid = null;
+      card.addEventListener("pointerenter", () => {
+        pvTimer = setTimeout(() => {
+          pvVid = h("video", { class: "cx-card-pv", src: vInfo.id, muted: true, loop: true, playsinline: true, autoplay: true });
+          pvVid.muted = true;
+          pvVid.addEventListener("playing", () => pvVid?.classList.add("on"));
+          btn.insertBefore(pvVid, btn.querySelector(".cx-card-txt"));
+        }, 450);
+      });
+      card.addEventListener("pointerleave", () => {
+        clearTimeout(pvTimer);
+        if (pvVid) { try { pvVid.pause(); pvVid.removeAttribute("src"); pvVid.load(); } catch {} pvVid.remove(); pvVid = null; }
+      });
+    }
+    fila.append(card);
+  });
+
+  const scrollFila = (dir) => fila.scrollBy({ left: dir * Math.max(280, fila.clientWidth * 0.75), behavior: "smooth" });
+  const filaWrap = videos.length
+    ? h("div", { class: "cx-fila-cx" },
+        h("div", { class: "cx-fila-wrap" },
+          videos.length > 3 ? h("button", { class: "cx-seta left", "aria-label": "Anterior", onclick: () => scrollFila(-1) }, icon("left")) : null,
+          fila,
+          videos.length > 3 ? h("button", { class: "cx-seta right", "aria-label": "Próximo", onclick: () => scrollFila(1) }, icon("right")) : null))
+    : h("div", { class: "cx-fila-cx" }, h("div", { class: "cx-empty" }, "Seus filmes estão sendo finalizados com carinho. Volte em breve."));
+
+  heroSection.append(stage, filaWrap);
+
+  const msg = data.message ? h("section", { class: "cx-msg" },
+    h("div", { class: "cx-msg-lbl" }, "Para vocês"),
     h("p", {}, data.message)) : null;
 
-  const footer = h("footer", { class: "ed-footer" },
-    h("div", { class: "ed-brand" }, "SB FILMES"),
-    h("div", {}, couple + (data.date ? " · " + formatDate(data.date) : "")),
-    tvMode || isStandalone() ? null : h("button", { class: "ed-link", onclick: installApp }, "Adicionar à tela inicial"),
-    tvMode ? null : h("button", { class: "ed-link", onclick: () => fb.signOut(fb.auth) }, "Sair"));
+  const canLogout = currentUser && !currentUser.isAnonymous && !tvMode && !shareToken;
+  const footer = h("footer", { class: "cx-rodape" },
+    h("b", {}, BRAND),
+    h("span", {}, "Entrega privada · " + couple + (data.date ? " · " + formatDate(data.date) : "")),
+    h("div", { class: "cx-rodape-links" },
+      tvMode || isStandalone() ? null : h("button", { class: "cx-rodape-link", onclick: installApp }, "Adicionar à tela inicial"),
+      canLogout ? h("button", { class: "cx-rodape-link", onclick: () => fb.signOut(fb.auth) }, "Sair") : null));
 
-  mount(bar, hero, films, msg, footer);
+  mount(bar, heroSection, msg, footer);
+
+  // fade-in cinematográfico (.pronta) + vídeo de fundo
+  const markReady = () => heroSection.classList.add("pronta");
+  setTimeout(markReady, 220);
+  const bgSource = parseVideo(data.heroBackground || "") || (heroItem ? parseVideo(heroItem.url) : null);
+  if (bgSource) {
+    startHeroBackground(bgSource, bgWrap, poster, soundBtn, data.heroStart || 0, {
+      cinema: true,
+      onVideoOn: () => { markReady(); heroSection.classList.add("video-on"); },
+    });
+  }
+
   if (!tvMode && !asAdmin) maybeInstallBanner();
-  if (tvMode) setTimeout(() => document.querySelector(".ver-btn")?.focus(), 400);
+  if (tvMode) setTimeout(() => document.querySelector(".cx-play")?.focus(), 400);
 }
 
 function buildRow(title, items, heroItem, opts = {}) {
@@ -533,15 +760,20 @@ function loadYouTubeApi() {
   return ytApiPromise;
 }
 
-function startHeroBackground(src, media, poster, soundBtn, start) {
+function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
   let alive = true;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce) return;
 
   if (src.provider === "file") {
-    const vid = h("video", { class: "hero-frame", muted: true, autoplay: true, loop: true, playsinline: true, preload: "auto", src: src.id });
+    const vid = h("video", { class: opts.cinema ? "cx-hero-v" : "hero-frame", muted: true, autoplay: true, loop: true, playsinline: true, preload: "auto", src: src.id });
     vid.muted = true;
-    vid.addEventListener("playing", () => { vid.classList.add("on"); poster.style.opacity = "0"; soundBtn.classList.remove("hidden"); });
+    vid.addEventListener("playing", () => {
+      vid.classList.add("on");
+      if (opts.onVideoOn) opts.onVideoOn();
+      else poster.style.opacity = "0";
+      soundBtn.classList.remove("hidden");
+    });
     if (start) vid.currentTime = start;
     media.append(vid);
     soundBtn.onclick = () => { vid.muted = !vid.muted; soundBtn.replaceChildren(icon(vid.muted ? "muted" : "sound")); };
@@ -552,7 +784,7 @@ function startHeroBackground(src, media, poster, soundBtn, start) {
   }
 
   if (src.provider === "youtube") {
-    const holder = h("div", { class: "hero-frame" }, h("div", { id: "hero-yt" }));
+    const holder = h("div", { class: opts.cinema ? "cx-hero-ytwrap" : "hero-frame" }, h("div", { id: "hero-yt" }));
     media.append(holder);
     let player;
     let inView = true;
@@ -565,8 +797,13 @@ function startHeroBackground(src, media, poster, soundBtn, start) {
           onReady: (e) => { e.target.mute(); try { e.target.setPlaybackQuality("highres"); } catch {} e.target.playVideo(); },
           onStateChange: (e) => {
             if (e.data === YT.PlayerState.PLAYING) {
-              // espera 1,2s para esconder o título que o YouTube mostra no início
-              setTimeout(() => { if (!alive) return; holder.classList.add("on"); poster.style.opacity = "0"; soundBtn.classList.remove("hidden"); }, 1200);
+              setTimeout(() => {
+                if (!alive) return;
+                holder.classList.add("on");
+                if (opts.onVideoOn) opts.onVideoOn();
+                else poster.style.opacity = "0";
+                soundBtn.classList.remove("hidden");
+              }, 1200);
             }
           },
         },
@@ -577,7 +814,6 @@ function startHeroBackground(src, media, poster, soundBtn, start) {
         else { player.mute(); soundBtn.replaceChildren(icon("muted")); }
       };
     }).catch(() => {});
-    // pausa ao sair da tela
     const io = new IntersectionObserver(([en]) => { inView = en.isIntersecting; try { inView && !document.querySelector(".overlay") ? player?.playVideo() : player?.pauseVideo(); } catch {} });
     io.observe(media);
     heroPause = () => { try { player?.pauseVideo(); } catch {} };
@@ -587,15 +823,19 @@ function startHeroBackground(src, media, poster, soundBtn, start) {
   }
 
   if (src.provider === "vimeo") {
-    const fr = h("div", { class: "hero-frame" }, h("iframe", {
+    const fr = h("div", { class: opts.cinema ? "cx-hero-ytwrap" : "hero-frame" }, h("iframe", {
       src: `https://player.vimeo.com/video/${src.id}?background=1&autoplay=1&loop=1&muted=1&quality=1080p${src.hash ? "&h=" + src.hash : ""}`,
       allow: "autoplay; fullscreen", title: "Vídeo de fundo", tabindex: "-1" }));
     media.append(fr);
-    setTimeout(() => { if (alive) { fr.classList.add("on"); poster.style.opacity = "0"; } }, 2500);
+    setTimeout(() => {
+      if (!alive) return;
+      fr.classList.add("on");
+      if (opts.onVideoOn) opts.onVideoOn();
+      else poster.style.opacity = "0";
+    }, 2500);
     heroCleanup = () => { alive = false; };
     return;
   }
-  // Google Drive não permite fundo automático: mantém a capa com movimento suave.
 }
 
 /* ----- player e overlays ----- */
@@ -624,25 +864,139 @@ function overlay(content, onClose) {
   return ov;
 }
 
-function openPlayer(item, { tvMode = false } = {}) {
+const QUALITY_OPTS = [
+  { id: "auto", label: "Automática", pill: "Auto · 4K", desc: "Dá prioridade ao 4K. Muda sozinha se a internet não aguentar." },
+  { id: "highres", label: "4K · Ultra HD", pill: "4K", desc: "Qualidade máxima disponível para telas grandes." },
+  { id: "hd1080", label: "1080p · Full HD", pill: "1080p", desc: "Ótima nitidez e carregamento rápido." },
+  { id: "hd720", label: "720p · mais leve", pill: "720p", desc: "Ideal para redes móveis ou Wi-Fi fraco." },
+];
+
+function openQualityModal(provider, currentQ, onPick) {
+  let ov;
+  const opts = provider === "youtube"
+    ? QUALITY_OPTS.map((q) => h("button", {
+        class: "fp-opt" + (q.id === currentQ ? " on" : ""),
+        type: "button",
+        onclick: () => { onPick(q); closeOverlay(ov); }
+      }, h("b", {}, q.label), h("span", {}, q.desc)))
+    : [h("div", { class: "fp-opt on", style: { cursor: "default" } },
+        h("b", {}, "Qualidade original"),
+        h("span", {}, provider === "file" ? "Reproduzindo o arquivo direto na melhor resolução enviada." : "A qualidade é ajustada automaticamente pelo servidor de vídeo."))];
+  const box = h("div", { class: "fp-caixa" },
+    h("button", { class: "close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
+    h("h3", {}, "Qualidade"),
+    h("div", { class: "fp-opts" }, opts),
+    h("button", { class: "fp-close-txt", type: "button", onclick: () => closeOverlay(ov) }, "Fechar"));
+  ov = overlay(box);
+}
+
+function openPlayer(item, opts = {}) {
+  const { tvMode = false, playlist = [], index = 0, shareToken = "", galleryId = "" } = opts;
   const v = parseVideo(item.url);
   if (!v) return toast("Link de vídeo inválido.", true);
-  // pausa o fundo enquanto assiste
   heroPause?.();
+
+  const posKey = "sb-pos-" + (item.id || v.id);
+  let savedPos = null;
+  try { savedPos = JSON.parse(localStorage.getItem(posKey) || "null"); } catch {}
+
   let ytPlayer = null;
+  let videoEl = null;
+  let currentQ = "auto";
+  let saveTimer = null;
+  let nextTimer = null;
+  let nextCard = null;
   let media;
+
+  const getTime = () => {
+    try {
+      if (videoEl) return { t: videoEl.currentTime || 0, dur: videoEl.duration || 0 };
+      if (ytPlayer?.getCurrentTime) return { t: ytPlayer.getCurrentTime() || 0, dur: ytPlayer.getDuration() || 0 };
+    } catch {}
+    return { t: 0, dur: 0 };
+  };
+  const seekTo = (t) => {
+    try {
+      if (videoEl) videoEl.currentTime = Math.max(0, t);
+      else if (ytPlayer?.seekTo) ytPlayer.seekTo(Math.max(0, t), true);
+    } catch {}
+  };
+  const persistPos = (clear = false) => {
+    if (clear) { try { localStorage.removeItem(posKey); } catch {} return; }
+    const { t, dur } = getTime();
+    if (t > 10 && (!dur || t < dur - 20)) {
+      try { localStorage.setItem(posKey, JSON.stringify({ t: Math.floor(t), dur: Math.floor(dur || 0), at: Date.now() })); } catch {}
+    } else if (dur && t >= dur - 20) {
+      try { localStorage.removeItem(posKey); } catch {}
+    }
+  };
+
+  let ov;
+  const content = h("div", { class: "cx-player" });
+
+  const clearNext = () => {
+    if (nextTimer) { clearInterval(nextTimer); nextTimer = null; }
+    if (nextCard) { nextCard.remove(); nextCard = null; }
+  };
+  const playNext = () => {
+    clearNext();
+    const nextItem = playlist[index + 1];
+    if (!nextItem) return;
+    closeOverlay(ov, () => {
+      after();
+      openPlayer(nextItem, { tvMode, playlist, index: index + 1, shareToken, galleryId });
+    });
+  };
+  const showUpNext = () => {
+    const nextItem = playlist[index + 1];
+    if (!nextItem || nextCard) return;
+    let left = 6;
+    const lbl = h("small", {}, `A seguir em ${left}s`);
+    nextCard = h("div", { id: "cxProx", class: "cx-prox" },
+      lbl,
+      h("b", {}, nextItem.title || "Próximo filme"),
+      h("div", { class: "cx-prox-bts" },
+        h("button", { class: "btn btn-gold btn-sm", type: "button", onclick: playNext }, "Assistir agora"),
+        h("button", { class: "btn btn-line btn-sm", type: "button", onclick: clearNext }, "Cancelar")));
+    content.append(nextCard);
+    nextTimer = setInterval(() => {
+      left -= 1;
+      if (left <= 0) playNext();
+      else lbl.textContent = `A seguir em ${left}s`;
+    }, 1000);
+  };
+
   if (v.provider === "file") {
-    media = h("video", { src: v.id, controls: true, autoplay: true, playsinline: true, controlsList: "nodownload" });
+    videoEl = h("video", { src: v.id, controls: true, autoplay: true, playsinline: true, preload: "auto", controlsList: "nodownload" });
+    videoEl.addEventListener("loadedmetadata", () => {
+      if (savedPos?.t > 10 && (!videoEl.duration || savedPos.t < videoEl.duration - 20)) {
+        videoEl.currentTime = savedPos.t;
+        toast("Continuando de " + fmtTime(savedPos.t));
+      }
+    }, { once: true });
+    videoEl.addEventListener("pause", () => persistPos(false));
+    videoEl.addEventListener("ended", () => { persistPos(true); showUpNext(); });
+    media = videoEl;
   } else if (v.provider === "youtube") {
     const slot = h("div", { id: "yt-player-" + Date.now() });
     media = h("div", { style: { width: "100%", height: "100%" } }, slot);
+    const startSec = savedPos?.t > 10 && (!savedPos.dur || savedPos.t < savedPos.dur - 20) ? Math.floor(savedPos.t) : 0;
     loadYouTubeApi().then((YT) => {
       if (!slot.isConnected) return;
       ytPlayer = new YT.Player(slot.id, {
         videoId: v.id,
         width: "100%", height: "100%",
-        playerVars: { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, origin: location.origin },
-        events: { onReady: (e) => { try { e.target.setPlaybackQuality("highres"); e.target.playVideo(); } catch {} } },
+        playerVars: { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, origin: location.origin, ...(startSec ? { start: startSec } : {}) },
+        events: {
+          onReady: (e) => {
+            try { e.target.setPlaybackQuality("highres"); e.target.playVideo(); } catch {}
+            if (startSec) toast("Continuando de " + fmtTime(startSec));
+          },
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PAUSED) persistPos(false);
+            if (e.data === YT.PlayerState.ENDED) { persistPos(true); showUpNext(); }
+          },
+        },
       });
     }).catch(() => {
       if (slot.isConnected) {
@@ -652,23 +1006,95 @@ function openPlayer(item, { tvMode = false } = {}) {
   } else {
     media = h("iframe", { src: playerEmbed(v), allow: "autoplay; fullscreen; picture-in-picture; encrypted-media", allowfullscreen: true, title: item.title || "Filme" });
   }
+
+  saveTimer = setInterval(() => persistPos(false), 4000);
+
+  const qPillText = h("span", {}, "4K");
+  const qBtn = h("button", {
+    class: "cx-pilula",
+    type: "button",
+    title: "Qualidade",
+    "aria-label": "Qualidade",
+    onclick: () => openQualityModal(v.provider, currentQ, (q) => {
+      currentQ = q.id;
+      qPillText.replaceChildren(
+        q.id === "auto" ? h("span", { class: "fp-auto" }, "Auto · ") : null,
+        q.id === "auto" ? "4K" : q.pill);
+      if (ytPlayer) {
+        try {
+          ytPlayer.setPlaybackQuality(q.id === "auto" ? "highres" : q.id);
+          ytPlayer.setPlaybackQualityRange?.(q.id === "auto" ? "highres" : q.id, q.id === "auto" ? "highres" : q.id);
+        } catch {}
+      }
+      toast("Qualidade: " + q.label);
+    }),
+  }, icon("sliders"), qPillText);
+  if (v.provider === "youtube") qPillText.replaceChildren(h("span", { class: "fp-auto" }, "Auto · "), "4K");
+
+  const toggleFs = () => {
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (content.requestFullscreen) content.requestFullscreen();
+      else if (videoEl?.webkitEnterFullscreen) videoEl.webkitEnterFullscreen();
+    } catch {}
+  };
+  const fsBtn = h("button", { class: "cx-redondo", type: "button", title: "Tela cheia (F)", "aria-label": "Tela cheia", onclick: toggleFs }, icon("fullscreen"));
+  const onFsChange = () => fsBtn.replaceChildren(icon(document.fullscreenElement ? "exitFullscreen" : "fullscreen"));
+  document.addEventListener("fullscreenchange", onFsChange);
+
+  const onKey = (e) => {
+    const ovs = document.querySelectorAll(".overlay");
+    if (ovs[ovs.length - 1] !== ov) return;
+    const tag = (document.activeElement?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea") return;
+    if (e.key === " " || e.key === "k" || e.key === "K") {
+      if (videoEl) { e.preventDefault(); videoEl.paused ? videoEl.play().catch(() => {}) : videoEl.pause(); }
+      else if (ytPlayer?.getPlayerState) {
+        e.preventDefault();
+        try { ytPlayer.getPlayerState() === 1 ? ytPlayer.pauseVideo() : ytPlayer.playVideo(); } catch {}
+      }
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault(); seekTo(getTime().t - 10);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault(); seekTo(getTime().t + 10);
+    } else if (e.key === "f" || e.key === "F") {
+      e.preventDefault(); toggleFs();
+    } else if (e.key === "m" || e.key === "M") {
+      e.preventDefault();
+      if (videoEl) videoEl.muted = !videoEl.muted;
+      else if (ytPlayer?.isMuted) { try { ytPlayer.isMuted() ? ytPlayer.unMute() : ytPlayer.mute(); } catch {} }
+    }
+  };
+  document.addEventListener("keydown", onKey);
+
+  const after = () => {
+    clearInterval(saveTimer);
+    clearNext();
+    persistPos(false);
+    document.removeEventListener("keydown", onKey);
+    document.removeEventListener("fullscreenchange", onFsChange);
+    try { if (document.fullscreenElement) document.exitFullscreen(); } catch {}
+    try { ytPlayer?.destroy(); } catch {}
+    if (videoEl) { try { videoEl.pause(); videoEl.removeAttribute("src"); videoEl.load(); } catch {} }
+    heroResume?.();
+  };
+
   const dl = downloadUrl(item);
-  let ov;
-  const after = () => { try { ytPlayer?.destroy(); } catch {} heroResume?.(); };
-  const closeBtn = h("button", { class: "icon-btn", "aria-label": "Fechar", onclick: () => closeOverlay(ov, after) }, icon("close"));
+  const closeBtn = h("button", { class: "cx-redondo", type: "button", "aria-label": "Fechar", title: "Fechar (Esc)", onclick: () => closeOverlay(ov, after) }, icon("close"));
   const actions = tvMode
-    ? h("div", { class: "pl-actions" }, closeBtn)
-    : h("div", { class: "pl-actions" },
-        castButton(v, () => media),
-        dl ? h("a", { class: "round-btn", href: dl, target: "_blank", rel: "noopener", download: "", title: "Baixar em alta qualidade", "aria-label": "Baixar em alta qualidade" }, icon("down")) : null,
-        h("button", { class: "round-btn", title: "Compartilhar", "aria-label": "Compartilhar", onclick: () => shareGallery(item) }, icon("share")),
-        h("span", { class: "pl-spacer" }),
+    ? h("div", { class: "cx-pl-bts" }, fsBtn, closeBtn)
+    : h("div", { class: "cx-pl-bts" },
+        v.provider === "youtube" ? qBtn : null,
+        h("button", { class: "cx-pilula", type: "button", title: "Assistir na TV", "aria-label": "Assistir na TV", onclick: () => tvButton(galleryId || "", [item, ...playlist.filter((x) => x !== item)], shareToken) }, icon("tv"), "TV"),
+        fsBtn,
+        dl ? h("a", { class: "cx-redondo", href: dl, target: "_blank", rel: "noopener", download: "", title: "Baixar original em alta qualidade", "aria-label": "Baixar original" }, icon("down")) : null,
         closeBtn);
-  const content = h("div", { class: "player" },
-    h("div", { class: "player-bar" },
-      h("h3", {}, item.title || "Filme"),
+
+  content.append(
+    h("div", { class: "cx-pl-topo" },
+      h("h3", { class: "cx-pl-titulo" }, item.title || "Filme"),
       actions),
-    h("div", { class: "player-stage" }, h("div", { class: "player-box" }, media)));
+    h("div", { class: "cx-pl-stage" }, h("div", { class: "cx-pl-box" }, media)));
   ov = overlay(content, after);
 }
 
@@ -691,13 +1117,13 @@ function castButton(v, getMedia) {
   return null;
 }
 
-async function shareGallery(item) {
-  const url = location.origin + location.pathname;
+async function shareGallery(item, shareToken = "") {
+  const url = shareToken ? SHARE_URL(shareToken) : location.origin + location.pathname;
   const data = { title: "SB Filmes", text: `Assista ${item?.title ? "ao " + item.title : "ao nosso filme"} na galeria SB Filmes`, url };
   try {
     if (navigator.share) { await navigator.share(data); return; }
   } catch (e) { if (e?.name === "AbortError") return; }
-  try { await navigator.clipboard.writeText(url); toast("Link da galeria copiado!"); }
+  try { await navigator.clipboard.writeText(url); toast("Link copiado"); }
   catch { toast(url); }
 }
 
@@ -736,12 +1162,13 @@ function moveFocus(dir) {
 document.addEventListener("keydown", (e) => {
   const tag = (document.activeElement?.tagName || "").toLowerCase();
   const typing = tag === "input" || tag === "textarea";
+  const ovs = document.querySelectorAll(".overlay");
+  const topOv = ovs[ovs.length - 1];
+  const inPlayer = topOv && topOv.querySelector(".cx-player");
   const map = { ArrowRight: "right", ArrowLeft: "left", ArrowDown: "down", ArrowUp: "up" };
-  if (map[e.key] && !typing) { e.preventDefault(); document.body.classList.add("tv-nav"); moveFocus(map[e.key]); return; }
+  if (map[e.key] && !typing && !inPlayer) { e.preventDefault(); document.body.classList.add("tv-nav"); moveFocus(map[e.key]); return; }
   if (e.key === "Escape" || ((BACK_KEYS.has(e.key) || BACK_CODES.has(e.keyCode)) && !typing)) {
-    const ovs = document.querySelectorAll(".overlay");
-    const ov = ovs[ovs.length - 1];
-    if (ov) { e.preventDefault(); closeOverlay(ov, ov._onClose); }
+    if (topOv) { e.preventDefault(); closeOverlay(topOv, topOv._onClose); }
   }
 });
 document.addEventListener("mousedown", () => document.body.classList.remove("tv-nav"));
@@ -982,11 +1409,11 @@ const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator
 const IS_ANDROID = /Android/.test(UA);
 const CAN_AIRPLAY = !!window.WebKitPlaybackTargetAvailabilityEvent;
 
-function tvButton(gallery, items) {
-  if (CAN_AIRPLAY && (IS_IOS || !("PresentationRequest" in window))) return airplay(gallery, items);
-  if (!("PresentationRequest" in window)) return openTVModal(gallery, false, items);
+function tvButton(gallery, items, shareToken = "") {
+  if (CAN_AIRPLAY && (IS_IOS || !("PresentationRequest" in window))) return airplay(gallery, items, shareToken);
+  if (!("PresentationRequest" in window)) return openTVModal(gallery, false, items, shareToken);
   let req;
-  try { req = new PresentationRequest([TV_URL()]); } catch { return openTVModal(gallery, false, items); }
+  try { req = new PresentationRequest([TV_URL()]); } catch { return openTVModal(gallery, false, items, shareToken); }
   req.start().then((conn) => {
     toast("Conectando à TV…");
     let linked = false;
@@ -994,11 +1421,11 @@ function tvButton(gallery, items) {
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.type === "code" && !linked) {
         linked = true;
-        try { await linkTV(m.code, gallery); toast("Pronto! Já está passando na TV."); showRemote(conn, items); }
+        try { await linkTV(m.code, gallery, shareToken); toast("Pronto! Já está passando na TV."); showRemote(conn, items); }
         catch { linked = false; toast("Não foi possível conectar a TV. Tente de novo.", true); }
       }
     };
-  }).catch(() => openTVModal(gallery, false, items));
+  }).catch(() => openTVModal(gallery, false, items, shareToken));
 }
 
 /* ----- YouTube: transmitir pelo app do YouTube (AirPlay ou Chromecast) ----- */
@@ -1022,11 +1449,11 @@ function youtubeCastDialog(items) {
 /* ----- iPhone / iPad / Mac: AirPlay com um toque ----- */
 let apVideo = null;
 let apAll = [];
-function airplay(gallery, items) {
+function airplay(gallery, items, shareToken = "") {
   const list = (items || []).filter((it) => streamUrl(it));
   if (!list.length) {
     if ((items || []).some(ytId)) return youtubeCastDialog(items);
-    return openTVModal(gallery, true);
+    return openTVModal(gallery, true, items, shareToken);
   }
   apAll = items || [];
   if (!apVideo) {
@@ -1048,7 +1475,7 @@ function airplay(gallery, items) {
   if (!apVideo.src) apVideo.src = streamUrl(list[0]);
   if (apVideo.webkitCurrentPlaybackTargetIsWireless) return showAirRemote(list);
   try { apVideo.webkitShowPlaybackTargetPicker(); }
-  catch { openTVModal(gallery); }
+  catch { openTVModal(gallery, false, items, shareToken); }
 }
 
 function showAirRemote(list) {
@@ -1104,9 +1531,14 @@ async function disconnectTV() {
   try { await fb.deleteDoc(fb.doc(fb.db, "tvLinks", currentUser.uid)); } catch {}
 }
 
-async function linkTV(code, gallery) {
+async function linkTV(code, gallery, shareToken = "") {
   const clean = String(code || "").replace(/\D/g, "");
   if (clean.length !== 6) throw new Error("Código inválido. Ele tem 6 números.");
+  if (!currentUser) {
+    pairingBusy = true;
+    try { const cred = await fb.signInAnonymously(fb.auth); currentUser = cred.user; }
+    finally { pairingBusy = false; }
+  }
   const pair = await fb.getDoc(fb.doc(fb.db, "tvPairs", clean));
   if (!pair.exists()) throw new Error("Código não encontrado. Confira o número que aparece na TV.");
   const pData = pair.data();
@@ -1114,53 +1546,74 @@ async function linkTV(code, gallery) {
     throw new Error("Código expirado. Recarregue a tela da TV para gerar um novo.");
   }
   const expires = fb.Timestamp.fromDate(new Date(Date.now() + 30 * 24 * 3600 * 1000));
-  await fb.setDoc(fb.doc(fb.db, "tvLinks", pData.tvUid), { gallery, expires, linkedAt: fb.serverTimestamp() });
+  const payload = { gallery, expires, linkedAt: fb.serverTimestamp() };
+  if (shareToken) payload.shareToken = shareToken;
+  await fb.setDoc(fb.doc(fb.db, "tvLinks", pData.tvUid), payload);
 }
 
-function openTVModal(gallery, noStream = false, items = []) {
+function mirrorHint() {
+  if (IS_IOS) return "No iPhone ou iPad: abra a Central de Controle, toque em “Espelhar Tela” e escolha sua TV. Depois toque em VER e coloque em tela cheia.";
+  if (IS_ANDROID) return "No Android: abra as configurações rápidas, toque em “Transmitir” / “Smart View” e escolha sua TV. Depois toque em VER em tela cheia.";
+  if (/Macintosh/.test(UA)) return "No Mac: clique na Central de Controle (canto superior direito), depois em “Espelhamento de Tela” e escolha sua Apple TV ou TV com AirPlay. Depois coloque o filme em tela cheia.";
+  return "No Windows: pressione Win + K para conectar à sua TV sem fio, ou use o menu Transmitir do Google Chrome.";
+}
+
+function openTVModal(gallery, noStream = false, items = [], shareToken = "") {
   let ov;
-  const ua = navigator.userAgent;
-  const isApple = /iPhone|iPad|Macintosh/.test(ua);
   const err = h("div", { class: "error-msg" });
   const input = h("input", { inputmode: "numeric", maxlength: "7", placeholder: "000 000", class: "tv-input", "aria-label": "Código da TV" });
-  const btn = h("button", { class: "ver-btn", style: { marginTop: "4px" }, onclick: async () => {
+  const btn = h("button", { class: "cx-play", style: { marginTop: "6px" }, onclick: async () => {
     err.textContent = ""; btn.disabled = true;
-    try { await linkTV(input.value, gallery); closeOverlay(ov); toast("TV conectada! A galeria já está abrindo nela."); }
+    try { await linkTV(input.value, gallery, shareToken); closeOverlay(ov); toast("TV conectada! A galeria já está abrindo nela."); }
     catch (e) { err.textContent = e.message?.startsWith("Código") ? e.message : authError(e); }
     btn.disabled = false;
   } }, icon("tv"), "Conectar");
-  const smart = h("details", { class: "tv-more" },
-    h("summary", {}, "Smart TV sem Chromecast? Conectar pelo navegador da TV"),
-    h("p", {}, "Na TV, abra o navegador e acesse o endereço abaixo (só na primeira vez; depois fica salvo):"),
+  const smart = h("details", { class: "fp-more" },
+    h("summary", {}, "Smart TV sem AirPlay/Chromecast? Conectar por código"),
+    h("p", { class: "note" }, "Na TV, abra o navegador e acesse:"),
     h("div", { class: "tv-url" }, TV_URL().replace(/^https:\/\//, "")),
-    h("p", {}, "Aponte a câmera do celular para o QR code que aparecer, ou digite o código aqui:"),
+    h("p", { class: "note" }, "Aponte a câmera para o QR code ou digite o código:"),
     input, err, btn);
-  const d = h("div", { class: "dialog tv-dialog" },
-    h("button", { class: "icon-btn close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
+  const d = h("div", { class: "fp-caixa" },
+    h("button", { class: "close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
     h("h3", {}, "Assistir na TV"),
-    isApple
-      ? h("div", { class: "tv-option" }, h("b", {}, noStream ? "Este filme ainda não está pronto para AirPlay" : "Apple TV ou TV com AirPlay"),
-          h("p", {}, "Por enquanto, abra a Central de Controle do iPhone, toque em “Espelhar Tela” e escolha a sua TV. Depois toque em VER."))
-      : h("div", { class: "tv-option" }, h("b", {}, "Nenhuma TV encontrada"),
-          h("p", {}, "Use o Google Chrome com o celular na mesma rede Wi‑Fi da TV (Chromecast, Google TV ou TV com Chromecast) e toque em TV de novo.")),
-    (items || []).some(ytId) ? h("button", { class: "ver-btn", style: { margin: "4px auto 0" }, onclick: () => closeOverlay(ov, () => youtubeCastDialog(items)) }, icon("tv"), "Transmitir pelo YouTube") : null,
-    smart);
+    h("div", { class: "fp-card" },
+      h("b", {}, noStream ? "Espelhar tela na TV" : "Espelhar a tela"),
+      h("p", {}, mirrorHint())),
+    (items || []).some(ytId)
+      ? h("button", { class: "cx-play", style: { marginTop: "4px", width: "100%", justifyContent: "center" }, onclick: () => closeOverlay(ov, () => youtubeCastDialog(items)) }, icon("tv"), "Transmitir pelo YouTube")
+      : null,
+    smart,
+    h("button", { class: "fp-close-txt", type: "button", onclick: () => closeOverlay(ov) }, "Fechar"));
   ov = overlay(d);
 }
 
 async function pairFromLink(code) {
-  mount(h("div", { class: "center-msg" }, h("div", {}, h("div", { class: "spinner" }))));
+  mount(h("div", { class: "cx-loading" }, h("span", {}, "Conectando TV…")));
   try {
-    await linkTV(code, isAdmin ? "ALL" : currentUser.uid);
-    mount(h("div", { class: "center-msg" }, h("div", {},
+    let targetGallery = isAdmin ? "ALL" : (currentUser && !currentUser.isAnonymous ? currentUser.uid : "");
+    let token = "";
+    if (!targetGallery) {
+      let last = null;
+      try { last = JSON.parse(localStorage.getItem(LAST_GALLERY_KEY) || "null"); } catch {}
+      if (last?.token && last?.galleryId) { targetGallery = last.galleryId; token = last.token; }
+      else {
+        return mount(h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
+          h("h2", {}, "Abra sua galeria primeiro"),
+          h("p", {}, "Para conectar esta TV, abra o link da sua galeria no celular e toque no botão TV."),
+          h("a", { class: "btn btn-line", href: "#/", style: { textDecoration: "none" } }, "Ir para o login"))));
+      }
+    }
+    await linkTV(code, targetGallery, token);
+    mount(h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
       h("h2", {}, "TV conectada ✓"),
       h("p", {}, isAdmin ? "A galeria completa já está abrindo na TV." : "Sua galeria já está abrindo na TV. Use as setas e o OK do controle para navegar."),
-      h("a", { class: "ver-btn", href: "#/", style: { textDecoration: "none" } }, "Voltar"))));
+      h("a", { class: "cx-play", href: token ? "#" + token : "#/", style: { textDecoration: "none" } }, "Voltar"))));
   } catch (e) {
-    mount(h("div", { class: "center-msg" }, h("div", {},
+    mount(h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
       h("h2", {}, "Não foi possível conectar"),
       h("p", {}, e.message?.startsWith("Código") ? e.message : authError(e)),
-      h("a", { class: "ver-btn", href: "#/", style: { textDecoration: "none" } }, "Voltar"))));
+      h("a", { class: "btn btn-line", href: "#/", style: { textDecoration: "none" } }, "Voltar"))));
   }
 }
 
@@ -1203,7 +1656,10 @@ async function renderAdmin() {
         h("div", { class: "cc-body" },
           h("div", { class: "cc-name" }, c.coupleName || "(sem nome)"),
           h("div", { class: "cc-sub" }, [formatDate(c.date), vids.length + (vids.length === 1 ? " vídeo" : " vídeos")].filter(Boolean).join(" · ")),
-          h("div", { class: "cc-sub" }, c.email || "")));
+          c.email ? h("div", { class: "cc-sub" }, c.email) : null,
+          h("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap" } },
+            c.shareToken ? h("span", { class: "cx-badge" }, "Link direto") : null,
+            c.galleryPassword ? h("span", { class: "cx-badge lock" }, "Com senha") : null)));
     }));
   };
   search.addEventListener("input", draw);
@@ -1215,7 +1671,7 @@ const uidGen = () => Math.random().toString(36).slice(2, 10);
 
 async function renderEditor(uid) {
   const isNew = !uid;
-  let data = { coupleName: "", date: "", venue: "", message: "", email: "", videos: [], heroId: "", heroBackground: "", heroCover: "" };
+  let data = { coupleName: "", date: "", venue: "", message: "", email: "", videos: [], heroId: "", heroBackground: "", heroCover: "", galleryPassword: "", shareToken: "" };
   if (!isNew) {
     mount(topbar(currentUser.email), h("div", { class: "boot" }, h("div", { class: "spinner" })));
     try {
@@ -1231,17 +1687,15 @@ async function renderEditor(uid) {
   const inp = (key, attrs = {}) => (f[key] = h(attrs.tag || "input", { ...attrs, tag: null, value: attrs.tag ? null : (data[key] || "") }), attrs.tag && (f[key].value = data[key] || ""), f[key]);
   const field = (label, el, hint) => h("div", { class: "field" }, h("label", {}, label), el, hint ? h("div", { class: "hint" }, hint) : null);
 
-  const passInput = { value: randomCode(20) };
-
   const infoPanel = h("section", { class: "panel" },
     h("h2", {}, isNew ? "Novo cliente" : "Dados do casal"),
     h("div", { class: "grid-2" },
       field("Nome do casal", inp("coupleName", { placeholder: "Ana & Pedro" })),
       field("Data do casamento", inp("date", { type: "date" })),
       field("Local", inp("venue", { placeholder: "Fazenda Santa Clara, Campo Grande" })),
-      isNew ? field("E-mail de acesso do cliente", inp("email", { type: "email", placeholder: "cliente@email.com" }))
-            : field("E-mail de acesso", h("input", { value: data.email || "", disabled: true }), "Para trocar a senha, use o botão “Enviar nova senha”.")),
-    isNew ? h("p", { class: "note" }, "Ao criar, você recebe um link de convite para enviar ao casal. Eles mesmos criam a senha.") : null,
+      field("E-mail do casal (opcional)", inp("email", { type: "email", placeholder: "cliente@email.com" }), "Apenas para contato e envio do link por e-mail."),
+      field("Senha da galeria (opcional)", inp("galleryPassword", { type: "text", placeholder: "Em branco = abre direto sem senha", autocomplete: "off" }), "Se preenchida, o casal digita esta senha simples ao abrir o link.")),
+    isNew ? h("p", { class: "note" }, "Ao criar, você recebe um link direto secreto para enviar ao casal — eles abrem na hora, sem precisar criar conta ou login.") : null,
     field("Mensagem para o casal (opcional)", inp("message", { tag: "textarea", placeholder: "Uma dedicatória que aparece na página da galeria, abaixo dos filmes." })));
 
   // ----- vídeos
@@ -1310,6 +1764,8 @@ async function renderEditor(uid) {
       coupleName: f.coupleName.value.trim(),
       date: f.date.value,
       venue: f.venue.value.trim(),
+      email: f.email.value.trim().toLowerCase(),
+      galleryPassword: f.galleryPassword.value.trim(),
       message: f.message.value.trim(),
       heroBackground: bgInput.value.trim(),
       heroCover: coverInput.value.trim(),
@@ -1332,20 +1788,16 @@ async function renderEditor(uid) {
     saveBtn.disabled = true; saveBtn.textContent = "Salvando…";
     try {
       if (isNew) {
-        const email = f.email.value.trim().toLowerCase();
-        const pw = passInput.value;
-        if (!email) throw { code: "invalid-email" };
-        const { uid: newUid, code } = await createClientWithRollback(email, pw, async (createdUid) => {
-          await fb.setDoc(fb.doc(fb.db, "galleries", createdUid), { ...payload, email, createdAt: fb.serverTimestamp() });
-          const inviteCode = await createInvite(createdUid, email, pw, payload.coupleName);
-          return { uid: createdUid, code: inviteCode };
-        });
+        const newId = randomCode(24);
+        const token = randomCode(32);
+        await fb.setDoc(fb.doc(fb.db, "galleries", newId), { ...payload, shareToken: token, createdAt: fb.serverTimestamp() });
+        await fb.setDoc(fb.doc(fb.db, "shares", token), { galleryId: newId, createdAt: fb.serverTimestamp() });
         credBox.className = "panel";
         credBox.replaceChildren(
-          h("h2", {}, "Cliente criado ✓"),
-          ...inviteBox(INVITE_URL(code), email, payload.coupleName),
+          h("h2", {}, "Galeria criada ✓"),
+          ...directLinkBox(token, payload.email, payload.coupleName, null),
           h("div", { class: "video-actions", style: { marginTop: "10px" } },
-            h("button", { class: "btn btn-line btn-sm", onclick: () => go("cliente/" + newUid) }, "Continuar editando")));
+            h("button", { class: "btn btn-line btn-sm", type: "button", onclick: () => go("cliente/" + newId) }, "Continuar editando")));
         infoPanel.remove(); videoPanel.remove(); heroPanel.remove(); saveBar.remove();
         window.scrollTo(0, 0);
       } else {
@@ -1359,23 +1811,44 @@ async function renderEditor(uid) {
     }
   };
 
-  if (!isNew && data.inviteCode) {
-    fb.getDoc(fb.doc(fb.db, "invites", data.inviteCode)).then((snap) => {
-      if (!snap.exists()) return;
-      credBox.className = "panel";
-      credBox.replaceChildren(h("h2", {}, "Convite pendente"), h("p", { class: "note" }, "O casal ainda não criou a senha. Reenvie o link:"),
-        ...inviteBox(INVITE_URL(data.inviteCode), data.email, data.coupleName));
-    }).catch(() => {});
-  }
+  const renderLinkPanel = () => {
+    credBox.className = "panel";
+    if (data.shareToken) {
+      credBox.replaceChildren(
+        h("h2", {}, "Link direto da galeria"),
+        ...directLinkBox(data.shareToken, data.email, data.coupleName, async () => {
+          if (!confirm("Trocar o link? O link antigo deixará de funcionar imediatamente.")) return;
+          try {
+            data.shareToken = await createShareToken(uid, data.shareToken);
+            toast("Novo link gerado!");
+            renderLinkPanel();
+          } catch (e) { toast(authError(e), true); }
+        }));
+    } else {
+      credBox.replaceChildren(
+        h("h2", {}, "Link direto da galeria"),
+        h("p", { class: "note" }, "Gere um link secreto para o casal abrir os filmes direto, sem precisar criar conta nem senha."),
+        h("div", { class: "video-actions" },
+          h("button", { class: "btn btn-gold btn-sm", type: "button", onclick: async () => {
+            try {
+              data.shareToken = await createShareToken(uid, "");
+              toast("Link direto gerado!");
+              renderLinkPanel();
+            } catch (e) { toast(authError(e), true); }
+          } }, "Gerar link direto")));
+    }
+  };
+  if (!isNew) renderLinkPanel();
+
   const leftActions = isNew ? [] : [
     h("a", { class: "btn btn-line", href: "#/galeria/" + uid, style: { textDecoration: "none" } }, "Ver como cliente"),
-    h("button", { class: "btn btn-line", onclick: async () => {
-        if (!data.email) return;
-        try { await fb.sendPasswordResetEmail(fb.auth, data.email, { url: location.origin + location.pathname }); toast("E-mail para trocar a senha enviado para " + data.email); } catch (e) { toast(authError(e), true); }
-      } }, "Enviar nova senha"),
     h("button", { class: "btn btn-danger", onclick: async () => {
         if (!confirm(`Apagar a galeria de “${data.coupleName}”? O casal perde o acesso aos filmes. Isso não pode ser desfeito.`)) return;
         try {
+          if (data.shareToken) {
+            try { await fb.deleteDoc(fb.doc(fb.db, "shares", data.shareToken)); } catch {}
+            try { await fb.deleteDoc(fb.doc(fb.db, "galleryFavorites", data.shareToken)); } catch {}
+          }
           if (data.inviteCode) {
             try { await fb.deleteDoc(fb.doc(fb.db, "invites", data.inviteCode)); } catch {}
           }
@@ -1412,7 +1885,7 @@ async function boot() {
   }
   fb.onAuthStateChanged(fb.auth, async (user) => {
     currentUser = user;
-    if (inviteBusy) return;
+    if (inviteBusy || pairingBusy) return;
     isAdmin = false;
     if (user) {
       try { isAdmin = (await fb.getDoc(fb.doc(fb.db, "admins", user.uid))).exists(); } catch { isAdmin = false; }

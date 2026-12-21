@@ -6,17 +6,35 @@ service cloud.firestore {
     function isAnon() { return request.auth.token.firebase.sign_in_provider == 'anonymous'; }
     function tvDoc() { return get(/databases/$(database)/documents/tvLinks/$(request.auth.uid)).data; }
     function tvOk() { return signedIn() && exists(/databases/$(database)/documents/tvLinks/$(request.auth.uid)) && tvDoc().expires > request.time; }
+    function shareExists(token) { return token is string && token.size() >= 16 && exists(/databases/$(database)/documents/shares/$(token)); }
 
     match /admins/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow write: if false;
     }
 
-    // Galeria de cada cliente: só o próprio cliente lê; só o admin escreve.
-    // Uma TV conectada lê apenas a galeria à qual foi conectada (ou todas, se o admin conectou a galeria completa).
+    // Links secretos diretos (estilo Flux Studio): só get por token exato; nunca list.
+    match /shares/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Favoritos dos filmes salvos por galeria (apenas para tokens ativos, schema estrito).
+    match /galleryFavorites/{token} {
+      allow get: if shareExists(token);
+      allow create, update: if shareExists(token)
+        && request.resource.data.keys().hasOnly(['ids', 'updatedAt'])
+        && request.resource.data.ids is list
+        && request.resource.data.ids.size() <= 200;
+      allow delete: if isAdmin();
+    }
+
+    // Galeria de cada cliente: acessível por link secreto ativo, próprio cliente autenticado, admin ou TV pareada.
     match /galleries/{uid} {
-      allow get: if signedIn() && (request.auth.uid == uid || isAdmin() || (tvOk() && (tvDoc().gallery == uid || tvDoc().gallery == "ALL")));
-      allow list: if isAdmin() || (tvOk() && tvDoc().gallery == "ALL");
+      allow get: if (resource != null && 'shareToken' in resource.data && shareExists(resource.data.shareToken))
+        || (signedIn() && (request.auth.uid == uid || isAdmin() || (tvOk() && (tvDoc().gallery == uid || tvDoc().gallery == 'ALL'))));
+      allow list: if isAdmin() || (tvOk() && tvDoc().gallery == 'ALL');
       allow create, update, delete: if isAdmin();
     }
 
@@ -27,11 +45,16 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.tvUid == request.auth.uid;
     }
 
-    // Ligação TV -> galeria. O cliente só liga a TV à própria galeria; o admin pode ligar a qualquer uma.
+    // Ligação TV -> galeria (admin, cliente logado, ou cliente com shareToken válido da galeria).
     match /tvLinks/{tvUid} {
       allow get: if signedIn() && (request.auth.uid == tvUid || isAdmin());
-      allow create, update: if signedIn() && request.resource.data.expires is timestamp
-        && (isAdmin() || (!isAnon() && request.resource.data.gallery == request.auth.uid));
+      allow create, update: if signedIn() && request.resource.data.expires is timestamp && (
+        isAdmin()
+        || (!isAnon() && request.resource.data.gallery == request.auth.uid)
+        || ('shareToken' in request.resource.data
+            && shareExists(request.resource.data.shareToken)
+            && get(/databases/$(database)/documents/shares/$(request.resource.data.shareToken)).data.galleryId == request.resource.data.gallery)
+      );
       allow delete: if signedIn() && (request.auth.uid == tvUid || isAdmin());
     }
 
@@ -40,6 +63,7 @@ service cloud.firestore {
       allow create: if isAdmin();
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
     }
+
     match /{document=**} {
       allow read, write: if false;
     }
