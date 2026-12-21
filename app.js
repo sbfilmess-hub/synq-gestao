@@ -849,6 +849,19 @@ function loadYouTubeApi() {
   return ytApiPromise;
 }
 
+function lockYtQuality(yt, wanted = "highres") {
+  if (!yt) return;
+  try {
+    const levels = yt.getAvailableQualityLevels?.() || [];
+    const best = levels.find((l) => l !== "auto") || "highres";
+    const pick = wanted === "auto"
+      ? best
+      : (wanted === "highres" ? best : (levels.includes(wanted) ? wanted : best));
+    yt.setPlaybackQualityRange?.(pick, pick);
+    yt.setPlaybackQuality?.(pick);
+  } catch {}
+}
+
 function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
   let alive = true;
   let intentionallyPaused = false;
@@ -989,7 +1002,7 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
         playerVars: {
           autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: src.id,
           playsinline: 1, origin: location.origin, modestbranding: 1,
-          rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, start: start || 0,
+          rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, vq: "hd2160", start: start || 0,
         },
         events: {
           onReady: (e) => {
@@ -1001,7 +1014,7 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
                 ifr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
               }
               e.target.mute();
-              e.target.setPlaybackQuality("highres");
+              lockYtQuality(e.target, "highres");
               e.target.playVideo();
             } catch {}
           },
@@ -1010,8 +1023,11 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
             if (e.data === YT.PlayerState.PLAYING) {
               stuckCount = 0;
               remounts = 0;
+              lockYtQuality(e.target, "highres");
               showVideo(firstPlay ? 900 : 250);
               firstPlay = false;
+            } else if (e.data === YT.PlayerState.BUFFERING) {
+              lockYtQuality(e.target, "highres");
             } else if (e.data === YT.PlayerState.ENDED) {
               hideVideo();
               stuckCount = 0;
@@ -1022,6 +1038,14 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
                 clearTimeout(retryTimer);
                 retryTimer = setTimeout(ensureYtPlaying, 300);
               }
+            }
+          },
+          onPlaybackQualityChange: (e) => {
+            if (!alive) return;
+            const now = Date.now();
+            if (now - (e.target._lastQ || 0) > 1500) {
+              e.target._lastQ = now;
+              lockYtQuality(e.target, "highres");
             }
           },
           onError: () => {
@@ -1097,7 +1121,7 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
 
   if (src.provider === "vimeo") {
     const fr = h("div", { class: opts.cinema ? "cx-hero-ytwrap" : "hero-frame" }, h("iframe", {
-      src: `https://player.vimeo.com/video/${src.id}?background=1&autoplay=1&loop=1&muted=1&quality=1080p${src.hash ? "&h=" + src.hash : ""}`,
+      src: `https://player.vimeo.com/video/${src.id}?background=1&autoplay=1&loop=1&muted=1&quality=4k${src.hash ? "&h=" + src.hash : ""}`,
       allow: "autoplay; fullscreen", title: "Vídeo de fundo", tabindex: "-1", "aria-hidden": "true" }));
     media.append(fr);
     setTimeout(() => {
@@ -1138,10 +1162,10 @@ function overlay(content, onClose) {
 }
 
 const QUALITY_OPTS = [
-  { id: "auto", label: "Automática", pill: "Auto · 4K", desc: "Dá prioridade ao 4K. Muda sozinha se a internet não aguentar." },
-  { id: "highres", label: "4K · Ultra HD", pill: "4K", desc: "Qualidade máxima disponível para telas grandes." },
+  { id: "highres", label: "4K · Máxima (travada)", pill: "4K", desc: "Mantém sempre a maior qualidade disponível (4K / 1080p)." },
   { id: "hd1080", label: "1080p · Full HD", pill: "1080p", desc: "Ótima nitidez e carregamento rápido." },
   { id: "hd720", label: "720p · mais leve", pill: "720p", desc: "Ideal para redes móveis ou Wi-Fi fraco." },
+  { id: "auto", label: "Automática", pill: "Auto · 4K", desc: "Dá prioridade ao 4K. Muda sozinha se a internet não aguentar." },
 ];
 
 function openQualityModal(provider, currentQ, onPick) {
@@ -1175,7 +1199,7 @@ function openPlayer(item, opts = {}) {
 
   let ytPlayer = null;
   let videoEl = null;
-  let currentQ = "auto";
+  let currentQ = "highres";
   let saveTimer = null;
   let nextTimer = null;
   let nextCard = null;
@@ -1259,19 +1283,30 @@ function openPlayer(item, opts = {}) {
       ytPlayer = new YT.Player(slot.id, {
         videoId: v.id,
         width: "100%", height: "100%",
-        playerVars: { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, origin: location.origin, ...(startSec ? { start: startSec } : {}) },
+        playerVars: { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, vq: "hd2160", origin: location.origin, ...(startSec ? { start: startSec } : {}) },
         events: {
           onReady: (e) => {
             try {
               e.target.getIframe?.()?.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-              e.target.setPlaybackQuality("highres");
+              lockYtQuality(e.target, currentQ);
               e.target.playVideo();
             } catch {}
             if (startSec) toast("Continuando de " + fmtTime(startSec));
           },
           onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING) {
+              if (currentQ !== "auto") lockYtQuality(e.target, currentQ);
+            }
             if (e.data === YT.PlayerState.PAUSED) persistPos(false);
             if (e.data === YT.PlayerState.ENDED) { persistPos(true); showUpNext(); }
+          },
+          onPlaybackQualityChange: (e) => {
+            if (currentQ === "auto") return;
+            const now = Date.now();
+            if (now - (e.target._lastQ || 0) > 1500) {
+              e.target._lastQ = now;
+              lockYtQuality(e.target, currentQ);
+            }
           },
           onError: () => {
             if (!media.isConnected) return;
@@ -1305,16 +1340,10 @@ function openPlayer(item, opts = {}) {
       currentQ = q.id;
       if (q.id === "auto") qPillText.replaceChildren(h("span", { class: "fp-auto" }, "Auto · "), "4K");
       else qPillText.textContent = q.pill;
-      if (ytPlayer) {
-        try {
-          ytPlayer.setPlaybackQuality(q.id === "auto" ? "highres" : q.id);
-          ytPlayer.setPlaybackQualityRange?.(q.id === "auto" ? "highres" : q.id, q.id === "auto" ? "highres" : q.id);
-        } catch {}
-      }
+      if (ytPlayer) lockYtQuality(ytPlayer, q.id);
       toast("Qualidade: " + q.label);
     }),
   }, icon("sliders"), qPillText);
-  if (v.provider === "youtube") qPillText.replaceChildren(h("span", { class: "fp-auto" }, "Auto · "), "4K");
 
   const toggleFs = () => {
     try {
