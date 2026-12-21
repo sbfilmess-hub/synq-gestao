@@ -33,6 +33,7 @@ const ICONS = {
   upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>',
   folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
   cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H7a4 4 0 0 1-.8-7.9A5.5 5.5 0 0 1 16.9 9.5 3.5 3.5 0 0 1 17.5 19z"/></svg>',
+  airplay: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1"/><polygon points="12 15 17 21 7 21 12 15" fill="currentColor" stroke="none"/></svg>',
 };
 
 function h(tag, attrs = {}, ...children) {
@@ -110,9 +111,9 @@ function downloadUrl(item) {
 function isAutoDownloadUrl(url) {
   return /^https:\/\/drive\.usercontent\.google\.com\/download\?/i.test(url || "");
 }
-/* Endereço de vídeo direto (para AirPlay/fundo): arquivo .mp4 ou Google Drive via API */
+/* Endereço de vídeo direto (para player HTML5, fundo e AirPlay): arquivo .mp4 ou Google Drive via API */
 function streamUrl(item) {
-  const key = firebaseConfig?.apiKey || "";
+  const key = googleDriveConfig?.apiKey || "";
   for (const raw of [item.url, item.download]) {
     const d = parseVideo((raw || "").trim());
     if (d?.provider === "file") return d.id;
@@ -656,6 +657,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
 
   // ----- hero cinema
   const hasAnyDownload = videos.some((v) => downloadUrl(v));
+  const useAirplayTop = CAN_AIRPLAY && videos.some((v) => streamUrl(v));
   const soundBtn = h("button", { class: "cx-redondo hidden", title: "Som do filme de fundo", "aria-label": "Ativar som" }, icon("muted"));
   const heroSection = h("header", { class: "cx-hero" });
   const bgWrap = h("div", { class: "cx-hero-bg" });
@@ -668,7 +670,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
     h("div", { class: "cx-acoes" },
       tvMode
         ? h("button", { class: "cx-pilula cx-tv-btn", onclick: disconnectTV }, icon("tv"), "Desconectar")
-        : h("button", { class: "cx-pilula cx-tv-btn", title: "Assistir na TV", "aria-label": "Assistir na TV", onclick: () => tvButton(uid, [heroItem, ...videos.filter((x) => x !== heroItem)].filter(Boolean), effectiveToken) }, icon("tv"), "TV"),
+        : h("button", { class: "cx-pilula cx-tv-btn", title: useAirplayTop ? "Enviar para TV via AirPlay" : "Assistir na TV", "aria-label": useAirplayTop ? "Enviar para TV via AirPlay" : "Assistir na TV", onclick: () => tvButton(uid, [heroItem, ...videos.filter((x) => x !== heroItem)].filter(Boolean), effectiveToken) }, icon(useAirplayTop ? "airplay" : "tv"), useAirplayTop ? "AirPlay" : "TV"),
       soundBtn,
       hasAnyDownload && !tvMode ? h("button", { class: "cx-redondo", title: "Baixar", "aria-label": "Baixar", onclick: () => openDownloadModal(videos) }, icon("down")) : null,
       !tvMode ? h("button", { class: "cx-redondo", title: "Compartilhar", "aria-label": "Compartilhar", onclick: () => shareGallery(heroItem, effectiveToken) }, icon("share")) : null));
@@ -906,7 +908,7 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
   };
 
   if (src.provider === "file" || src.provider === "drive") {
-    const key = firebaseConfig?.apiKey || "";
+    const key = googleDriveConfig?.apiKey || "";
     const mediaUrl = src.provider === "drive"
       ? (key ? `https://www.googleapis.com/drive/v3/files/${src.id}?alt=media&key=${encodeURIComponent(key)}` : "")
       : src.id;
@@ -1201,7 +1203,7 @@ function openQualityModal(provider, currentQ, onPick) {
       }, h("b", {}, q.label), h("span", {}, q.desc)))
     : [h("div", { class: "fp-opt on", style: { cursor: "default" } },
         h("b", {}, "Qualidade original"),
-        h("span", {}, provider === "file" ? "Reproduzindo o arquivo direto na melhor resolução enviada." : "A qualidade é ajustada automaticamente pelo servidor de vídeo."))];
+        h("span", {}, provider === "drive" ? "Reproduzindo o arquivo original em qualidade máxima direto do Google Drive." : (provider === "file" ? "Reproduzindo o arquivo direto na melhor resolução enviada." : "A qualidade é ajustada automaticamente pelo servidor de vídeo.")))];
   const box = h("div", { class: "fp-caixa" },
     h("button", { class: "close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
     h("h3", {}, "Qualidade"),
@@ -1286,17 +1288,41 @@ function openPlayer(item, opts = {}) {
     }, 1000);
   };
 
-  if (v.provider === "file") {
-    videoEl = h("video", { src: v.id, controls: true, autoplay: true, playsinline: true, preload: "auto", controlsList: "nodownload" });
+  const directStream = v.provider === "file" ? v.id : (v.provider === "drive" ? streamUrl(item) : "");
+  if (directStream) {
+    videoEl = h("video", {
+      src: directStream,
+      controls: true,
+      autoplay: true,
+      playsinline: true,
+      preload: "auto",
+      controlsList: "nodownload",
+      "x-webkit-airplay": "allow",
+      airplay: "allow",
+    });
     videoEl.addEventListener("loadedmetadata", () => {
-      if (savedPos?.t > 10 && (!videoEl.duration || savedPos.t < videoEl.duration - 20)) {
+      if (savedPos?.t > 10 && (!videoEl?.duration || savedPos.t < videoEl.duration - 20)) {
         videoEl.currentTime = savedPos.t;
         toast("Continuando de " + fmtTime(savedPos.t));
       }
     }, { once: true });
     videoEl.addEventListener("pause", () => persistPos(false));
     videoEl.addEventListener("ended", () => { persistPos(true); showUpNext(); });
-    media = videoEl;
+    const wrap = h("div", { style: { width: "100%", height: "100%" } }, videoEl);
+    if (v.provider === "drive") {
+      videoEl.addEventListener("error", () => {
+        if (!wrap.isConnected) return;
+        videoEl = null;
+        wrap.replaceChildren(h("iframe", {
+          src: playerEmbed(v),
+          referrerpolicy: "strict-origin-when-cross-origin",
+          allow: "autoplay; fullscreen; picture-in-picture; encrypted-media",
+          allowfullscreen: true,
+          title: item.title || "Filme",
+        }));
+      }, { once: true });
+    }
+    media = wrap;
   } else if (v.provider === "youtube") {
     const slot = h("div", { id: "yt-player-" + Date.now() });
     media = h("div", { style: { width: "100%", height: "100%" } }, slot);
@@ -1466,12 +1492,24 @@ function openPlayer(item, opts = {}) {
 
   const dl = downloadUrl(item);
   const closeBtn = h("button", { class: "cx-redondo", type: "button", "aria-label": "Fechar", title: "Fechar (Esc)", onclick: () => closeOverlay(ov, after) }, icon("close"));
+  const tvOrAirplayBtn = h("button", {
+    class: "cx-pilula",
+    type: "button",
+    title: CAN_AIRPLAY ? "Enviar para TV via AirPlay" : "Assistir na TV",
+    "aria-label": CAN_AIRPLAY ? "Enviar para TV via AirPlay" : "Assistir na TV",
+    onclick: () => {
+      if (CAN_AIRPLAY && videoEl && typeof videoEl.webkitShowPlaybackTargetPicker === "function") {
+        try { return videoEl.webkitShowPlaybackTargetPicker(); } catch {}
+      }
+      tvButton(galleryId || "", [item, ...playlist.filter((x) => x !== item)], shareToken);
+    },
+  }, icon(CAN_AIRPLAY ? "airplay" : "tv"), CAN_AIRPLAY ? "AirPlay" : "TV");
   const actions = tvMode
     ? h("div", { class: "cx-pl-bts" }, playlistBtn, fsBtn, closeBtn)
     : h("div", { class: "cx-pl-bts" },
         playlistBtn,
         v.provider === "youtube" ? qBtn : null,
-        h("button", { class: "cx-pilula", type: "button", title: "Assistir na TV", "aria-label": "Assistir na TV", onclick: () => tvButton(galleryId || "", [item, ...playlist.filter((x) => x !== item)], shareToken) }, icon("tv"), "TV"),
+        tvOrAirplayBtn,
         fsBtn,
         dl ? h("a", { class: "cx-redondo", href: dl, ...(isAutoDownloadUrl(dl) ? {} : { target: "_blank" }), rel: "noopener", download: "", title: "Baixar original em alta qualidade", "aria-label": "Baixar original", onclick: () => toast("Iniciando download em qualidade máxima…") }, icon("down")) : null,
         closeBtn);
@@ -1845,6 +1883,7 @@ function airplay(gallery, items, shareToken = "") {
   if (!apVideo) {
     apVideo = document.createElement("video");
     apVideo.setAttribute("x-webkit-airplay", "allow");
+    apVideo.setAttribute("airplay", "allow");
     apVideo.setAttribute("playsinline", "");
     apVideo.preload = "metadata";
     apVideo.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;left:0";
@@ -1853,12 +1892,13 @@ function airplay(gallery, items, shareToken = "") {
       if (apVideo.webkitCurrentPlaybackTargetIsWireless) {
         stopHero();
         apVideo.play().catch(() => {});
-        showAirRemote(list);
+        showAirRemote(apVideo._list || list);
       }
     });
   }
   apVideo._list = list;
-  if (!apVideo.src) apVideo.src = streamUrl(list[0]);
+  const targetSrc = streamUrl(list[0]);
+  if (apVideo.src !== targetSrc) apVideo.src = targetSrc;
   if (apVideo.webkitCurrentPlaybackTargetIsWireless) return showAirRemote(list);
   try { apVideo.webkitShowPlaybackTargetPicker(); }
   catch { openTVModal(gallery, false, items, shareToken); }
@@ -1966,6 +2006,9 @@ function openTVModal(gallery, noStream = false, items = [], shareToken = "") {
     h("div", { class: "fp-card" },
       h("b", {}, noStream ? "Espelhar tela na TV" : "Espelhar a tela"),
       h("p", {}, mirrorHint())),
+    CAN_AIRPLAY && (items || []).some((it) => streamUrl(it))
+      ? h("button", { class: "cx-play", style: { marginTop: "4px", width: "100%", justifyContent: "center" }, onclick: () => closeOverlay(ov, () => airplay(gallery, items, shareToken)) }, icon("airplay"), "Enviar via AirPlay")
+      : null,
     (items || []).some(ytId)
       ? h("button", { class: "cx-play", style: { marginTop: "4px", width: "100%", justifyContent: "center" }, onclick: () => closeOverlay(ov, () => youtubeCastDialog(items)) }, icon("tv"), "Transmitir pelo YouTube")
       : null,
