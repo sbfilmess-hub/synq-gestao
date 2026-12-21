@@ -1017,9 +1017,8 @@ function openPlayer(item, opts = {}) {
     "aria-label": "Qualidade",
     onclick: () => openQualityModal(v.provider, currentQ, (q) => {
       currentQ = q.id;
-      qPillText.replaceChildren(
-        q.id === "auto" ? h("span", { class: "fp-auto" }, "Auto · ") : null,
-        q.id === "auto" ? "4K" : q.pill);
+      if (q.id === "auto") qPillText.replaceChildren(h("span", { class: "fp-auto" }, "Auto · "), "4K");
+      else qPillText.textContent = q.pill;
       if (ytPlayer) {
         try {
           ytPlayer.setPlaybackQuality(q.id === "auto" ? "highres" : q.id);
