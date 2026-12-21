@@ -859,3 +859,75 @@ body, .ed-films, .ed-footer { background: #000; }
     transform: translate(-50%, -50%) scale(1.16);
   }
 }
+
+/* ================= Google Drive upload & organização (v30) ================= */
+.drv-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 13px 16px; border-radius: 14px;
+  background: var(--bg-2); border: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+.drv-bar.compact {
+  margin-bottom: 4px; padding: 11px 14px;
+  background: rgba(255,255,255,.02); border-radius: 12px;
+}
+.drv-status {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  font-size: 13px; color: var(--muted);
+}
+.drv-status b { color: var(--text); font-weight: 500; }
+.drv-status small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.drv-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex: none;
+  background: rgba(255,255,255,.22);
+}
+.drv-dot.on {
+  background: #4ade80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.16);
+}
+.drv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.drv-upload-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 10px;
+  background: rgba(191,165,128,.05); border: 1px dashed rgba(191,165,128,.32);
+}
+.drv-upload-row.plain {
+  margin-top: 6px; padding: 8px 10px;
+  background: rgba(255,255,255,.02); border-color: rgba(255,255,255,.14);
+}
+.drv-upload-hint { font-size: 11.5px; color: var(--muted); }
+
+.video-item.dragover {
+  border-color: var(--gold) !important;
+  background: rgba(191,165,128,.07) !important;
+  box-shadow: 0 0 0 2px rgba(191,165,128,.22);
+}
+
+.drv-prog {
+  display: grid; gap: 7px;
+  padding: 11px 13px; border-radius: 10px;
+  background: rgba(255,255,255,.03); border: 1px solid rgba(191,165,128,.28);
+}
+.drv-prog-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  font-size: 12px; color: var(--text);
+}
+.drv-prog-head span {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--gold-2); font-weight: 500;
+}
+.drv-prog-track {
+  width: 100%; height: 6px; border-radius: 999px;
+  background: rgba(255,255,255,.08); overflow: hidden;
+}
+.drv-prog-fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, var(--gold), var(--gold-2));
+  border-radius: 999px; transition: width .2s ease;
+}
+.drv-prog-meta {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.drv-prog-err { font-size: 12px; color: #fca5a5; }

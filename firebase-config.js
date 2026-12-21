@@ -8,3 +8,9 @@ export const firebaseConfig = {
   messagingSenderId: "407133123152",
   appId: "1:407133123152:web:664e091afb80b7faa39755",
 };
+
+export const googleDriveConfig = {
+  clientId: "407133123152-8umuloitbk9celsje8sv1h8grp737ldt.apps.googleusercontent.com",
+  rootFolderName: "Galeria SB Filmes",
+  defaultAccountHint: "synqagencia@gmail.com",
+};
