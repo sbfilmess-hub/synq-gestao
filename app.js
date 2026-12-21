@@ -78,15 +78,10 @@ export function parseVideo(raw) {
   const url = (raw || "").trim();
   if (!url) return null;
   let m;
-  // YouTube
-  m = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
-  if (m) return { provider: "youtube", id: m[1] };
+  // Somente Google Drive (e arquivos diretos). YouTube e Vimeo não são mais usados.
   // Google Drive
   m = url.match(/(?:drive\.google\.com\/(?:file\/d\/|open\?(?:.*&)?id=|uc\?(?:.*&)?id=)|drive\.usercontent\.google\.com\/download\?(?:.*&)?id=)([A-Za-z0-9_-]{20,})/);
   if (m) return { provider: "drive", id: m[1] };
-  // Vimeo
-  m = url.match(/vimeo\.com\/(?:video\/)?(\d{6,})(?:\/([a-f0-9]{6,})|[^#]*[?&]h=([a-f0-9]{6,}))?/i);
-  if (m) return { provider: "vimeo", id: m[1], hash: m[2] || m[3] || "" };
   // Arquivo direto (mp4, webm, m3u8...)
   if (/^https:\/\/.+\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url)) return { provider: "file", id: url };
   return null;
@@ -1231,6 +1226,7 @@ function openPlayer(item, opts = {}) {
 
   let ytPlayer = null;
   let videoEl = null;
+  let setQPill = null;
   let currentQ = "highres";
   let saveTimer = null;
   let nextTimer = null;
@@ -1312,6 +1308,12 @@ function openPlayer(item, opts = {}) {
       airplay: "allow",
     });
     videoEl.volume = 1;
+    videoEl.addEventListener("loadedmetadata", () => {
+      const vh = Math.min(videoEl?.videoWidth || 0, videoEl?.videoHeight || 0) || videoEl?.videoHeight || 0;
+      const vw = Math.max(videoEl?.videoWidth || 0, videoEl?.videoHeight || 0);
+      const lbl = vw >= 3800 || vh >= 2000 ? "4K" : vw >= 2500 ? "2.7K" : vh >= 1000 ? "HD" : vh ? vh + "p" : "4K";
+      if (typeof setQPill === "function") setQPill(lbl);
+    });
     const bufEl = h("div", { class: "cx-pl-buf hidden", "aria-hidden": "true" }, h("div", { class: "spinner" }));
     const hideBuf = () => bufEl.classList.add("hidden");
     const showBuf = () => { if (videoEl) bufEl.classList.remove("hidden"); };
@@ -1401,6 +1403,7 @@ function openPlayer(item, opts = {}) {
   saveTimer = setInterval(() => persistPos(false), 4000);
 
   const qPillText = h("span", {}, "4K");
+  setQPill = (t) => { qPillText.textContent = t; };
   const qBtn = h("button", {
     class: "cx-pilula cx-pl-q",
     type: "button",
@@ -1516,20 +1519,26 @@ function openPlayer(item, opts = {}) {
   const tvOrAirplayBtn = h("button", {
     class: "cx-pilula cx-pl-ap",
     type: "button",
-    title: "Enviar para TV via AirPlay",
-    "aria-label": "Enviar para TV via AirPlay",
-    onclick: () => {
-      if (CAN_AIRPLAY && videoEl && typeof videoEl.webkitShowPlaybackTargetPicker === "function") {
+    title: "Assistir na TV",
+    "aria-label": "Assistir na TV",
+    onclick: async () => {
+      if (videoEl && typeof videoEl.webkitShowPlaybackTargetPicker === "function") {
         try { return videoEl.webkitShowPlaybackTargetPicker(); } catch {}
+      }
+      if (videoEl?.remote?.prompt) {
+        try { await videoEl.remote.prompt(); return; }
+        catch (e) {
+          if (e?.name === "NotFoundError") return toast("Nenhuma TV encontrada. Deixe o celular no mesmo Wi-Fi da TV (Chromecast / Google TV).", true);
+          if (e?.name === "AbortError") return;
+        }
       }
       airplayButton([item, ...playlist.filter((x) => x !== item)].filter(Boolean));
     },
-  }, icon("airplay"), h("span", { class: "cx-pl-lbl" }, "AirPlay"));
+  }, icon("tv"), h("span", { class: "cx-pl-lbl" }, "TV"));
   const showQualityBtn = v.provider === "youtube" || v.provider === "drive" || v.provider === "file";
   const actions = tvMode
     ? h("div", { class: "cx-pl-bts" }, playlistBtn, fsBtn, closeBtn)
     : h("div", { class: "cx-pl-bts" },
-        playlistBtn,
         showQualityBtn ? qBtn : null,
         tvOrAirplayBtn,
         fsBtn,

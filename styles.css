@@ -980,3 +980,28 @@ body, .ed-films, .ed-footer { background: #000; }
   background: #141417 center / cover no-repeat;
   border: 1px solid var(--line);
 }
+
+/* Player no estilo da referência: botões escuros sólidos, 4K · TV · tela cheia · baixar · fechar */
+.cx-player .cx-pl-bts .cx-pilula, .cx-player .cx-pl-bts .cx-redondo {
+  height: 40px; background: #2c2c2e; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 0;
+}
+.cx-player .cx-pl-bts .cx-redondo { width: 40px; }
+.cx-player .cx-pl-bts .cx-pilula:hover, .cx-player .cx-pl-bts .cx-redondo:hover { background: #3a3a3c; }
+.cx-player .cx-pl-bts svg { width: 18px; height: 18px; }
+.cx-player .cx-pl-bts .cx-pl-q svg { display: none; }
+.cx-player .cx-pl-bts .cx-pl-q { min-width: 40px; padding: 0 12px; }
+.cx-player .cx-pl-titulo { font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+@media (max-width: 640px) {
+  .cx-player .cx-pl-topo { padding: calc(12px + env(safe-area-inset-top)) 14px 12px; }
+  .cx-player .cx-pl-bts { gap: 8px; }
+  .cx-player .cx-pl-bts .cx-pl-q { width: auto; min-width: 40px; padding: 0 10px; font-size: 13px; }
+  .cx-player .cx-pl-bts .cx-pl-ap { width: 52px; padding: 0; }
+  .cx-player .cx-pl-titulo { font-size: 16px; }
+}
+@media (max-width: 380px) {
+  .cx-player .cx-pl-bts { gap: 6px; }
+  .cx-player .cx-pl-bts .cx-pilula, .cx-player .cx-pl-bts .cx-redondo { height: 36px; }
+  .cx-player .cx-pl-bts .cx-redondo { width: 36px; }
+  .cx-player .cx-pl-bts .cx-pl-ap { width: 46px; }
+}
