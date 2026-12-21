@@ -382,3 +382,24 @@ body, .ed-films, .ed-footer { background: #000; }
 .tv-url { font-family: var(--ed-sans); font-size: 17px; padding: 12px 18px; border-radius: 12px; background: rgba(255,255,255,.06); color: #b8a283; word-break: break-all; }
 .tv-input { width: 220px; height: 60px; text-align: center; font-family: var(--ed-sans); font-size: 30px; letter-spacing: .2em; border-radius: 14px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.05); color: #fff; outline: none; }
 .tv-input:focus { border-color: #b8a283; }
+/* controle remoto no celular */
+.remote { width: min(520px, calc(100% - 24px)); text-align: left; justify-items: stretch; }
+.remote-head { display: flex; align-items: center; gap: 10px; color: #b8a283; font-family: var(--ed-sans); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
+.remote-head svg { width: 18px; height: 18px; }
+.remote-list { display: grid; gap: 10px; max-height: 50vh; overflow: auto; }
+.remote-item { display: grid; grid-template-columns: 96px 1fr 40px; gap: 14px; align-items: center; padding: 8px; border-radius: 14px; background: rgba(255,255,255,.05); text-align: left; }
+.remote-item:hover, .remote-item:focus-visible { background: rgba(255,255,255,.1); }
+.remote-thumb { aspect-ratio: 16/9; border-radius: 9px; background: #222 center/cover; }
+.remote-txt { display: grid; gap: 3px; font-family: var(--ed-sans); }
+.remote-txt b { font-weight: 500; font-size: 15px; }
+.remote-txt span { font-size: 12px; color: rgba(255,255,255,.6); }
+.remote-play { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #b8a283; }
+.remote-play svg { width: 14px; height: 14px; margin-left: 2px; }
+.remote-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.tv-option { display: grid; gap: 6px; padding: 16px; border-radius: 14px; background: rgba(255,255,255,.05); text-align: left; width: 100%; }
+.tv-option b { font-family: var(--ed-sans); font-weight: 500; }
+.tv-more { width: 100%; text-align: center; display: grid; gap: 12px; }
+.tv-more[open] { display: grid; }
+.tv-more summary { cursor: pointer; color: rgba(255,255,255,.75); font-family: var(--ed-sans); font-size: 14px; padding: 8px; }
+.tv-more > * + * { margin-top: 10px; }
+.tv-more .tv-input { margin: 10px auto 0; display: block; }

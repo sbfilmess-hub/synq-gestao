@@ -154,7 +154,7 @@ function route() {
   const hash = location.hash.replace(/^#\/?/, "");
   const [page, id] = hash.split("/");
   if (!currentUser) {
-    if (page === "tv") return startTV();
+    if (page === "tv" || IS_RECEIVER) return startTV();
     return renderLogin();
   }
   if (currentUser.isAnonymous) return renderTV();
@@ -266,7 +266,7 @@ async function renderGallery(uid, asAdmin, tvMode = false) {
   const heroDl = heroItem ? downloadUrl(heroItem) : "";
   const heroBar = h("div", { class: "hero-bar" },
     tvMode ? h("button", { class: "pill-btn", onclick: disconnectTV }, icon("tv"), "Desconectar")
-      : h("button", { class: "pill-btn", title: "Assistir na TV", "aria-label": "Assistir na TV", onclick: () => openTVModal(asAdmin ? uid : currentUser.uid) }, icon("tv"), "TV"),
+      : h("button", { class: "pill-btn", title: "Assistir na TV", "aria-label": "Assistir na TV", onclick: () => tvButton(asAdmin ? uid : currentUser.uid, videos) }, icon("tv"), "TV"),
     h("div", { class: "hero-bar-right" },
       soundBtn,
       heroDl && !tvMode ? h("a", { class: "round-btn", href: heroDl, target: "_blank", rel: "noopener", download: "", title: "Baixar em alta qualidade", "aria-label": "Baixar em alta qualidade" }, icon("down")) : null,
@@ -602,7 +602,7 @@ async function renderAll({ asAdmin = false, tvMode = false } = {}) {
       heroItem ? h("button", { class: "ver-btn", onclick: () => openPlayer({ ...heroItem, title: `${featuredG.coupleName} · ${heroItem.title}` }) }, icon("play"), "Ver") : null),
     h("div", { class: "hero-bar" },
       tvMode ? h("button", { class: "pill-btn", onclick: disconnectTV }, icon("tv"), "Desconectar")
-        : h("button", { class: "pill-btn", onclick: () => openTVModal("ALL") }, icon("tv"), "TV"),
+        : h("button", { class: "pill-btn", onclick: () => tvButton("ALL", all.map((v) => ({ ...v, title: `${v.couple} · ${v.title}` }))) }, icon("tv"), "TV"),
       h("div", { class: "hero-bar-right" }, soundBtn,
         asAdmin ? h("a", { class: "pill-btn", href: "#/", style: { height: "48px" } }, "Painel") : null)));
   const bg = featuredG ? (parseVideo(featuredG.heroBackground || "") || (heroItem ? parseVideo(heroItem.url) : null)) : null;
@@ -700,6 +700,7 @@ async function renderTVPairing(note) {
       code = c;
     } catch {}
   }
+  if (code) announceCode(code);
   const qrBox = h("div", { class: "tv-qr" });
   mount(h("div", { class: "tv-pair" },
     h("div", { class: "tv-pair-card" },
@@ -722,6 +723,68 @@ async function renderTVPairing(note) {
   }
 }
 
+/* ----- um toque: transmitir o site para a TV (Chromecast / Google TV / TVs com Chromecast) ----- */
+const IS_RECEIVER = !!(navigator.presentation && navigator.presentation.receiver);
+const receiverConns = [];
+let pendingCode = null;
+function announceCode(code) {
+  pendingCode = code;
+  receiverConns.forEach((c) => { try { c.send(JSON.stringify({ type: "code", code })); } catch {} });
+}
+function closeAnyOverlay() { document.querySelector(".overlay [aria-label='Fechar']")?.click(); }
+if (IS_RECEIVER) {
+  navigator.presentation.receiver.connectionList.then((list) => {
+    const add = (c) => {
+      receiverConns.push(c);
+      c.onmessage = (e) => {
+        let m; try { m = JSON.parse(e.data); } catch { return; }
+        if (m.type === "play" && m.item) { closeAnyOverlay(); setTimeout(() => openPlayer(m.item), 300); }
+        if (m.type === "close") closeAnyOverlay();
+        if (m.type === "scroll") window.scrollBy({ top: m.dy || 0, behavior: "smooth" });
+      };
+      if (pendingCode) { try { c.send(JSON.stringify({ type: "code", code: pendingCode })); } catch {} }
+    };
+    list.connections.forEach(add);
+    list.onconnectionavailable = (e) => add(e.connection);
+  }).catch(() => {});
+}
+
+function tvButton(gallery, items) {
+  if (!("PresentationRequest" in window)) return openTVModal(gallery);
+  let req;
+  try { req = new PresentationRequest([TV_URL()]); } catch { return openTVModal(gallery); }
+  req.start().then((conn) => {
+    toast("Conectando à TV…");
+    let linked = false;
+    conn.onmessage = async (e) => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.type === "code" && !linked) {
+        linked = true;
+        try { await linkTV(m.code, gallery); toast("Pronto! Já está passando na TV."); showRemote(conn, items); }
+        catch { linked = false; toast("Não foi possível conectar a TV. Tente de novo.", true); }
+      }
+    };
+  }).catch(() => openTVModal(gallery));
+}
+
+function showRemote(conn, items) {
+  let ov;
+  const send = (m) => { try { conn.send(JSON.stringify(m)); } catch {} };
+  const d = h("div", { class: "dialog tv-dialog remote" },
+    h("button", { class: "icon-btn close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
+    h("div", { class: "remote-head" }, icon("tv"), h("span", {}, "Conectado à TV")),
+    h("h3", {}, "O que assistir?"),
+    h("div", { class: "remote-list" }, (items || []).map((it) =>
+      h("button", { class: "remote-item", onclick: () => send({ type: "play", item: it }) },
+        h("div", { class: "remote-thumb", style: { backgroundImage: bgUrl(coverOf(it)) } }),
+        h("div", { class: "remote-txt" }, h("b", {}, it.title || "Filme"), it.duration ? h("span", {}, it.duration) : null),
+        h("span", { class: "remote-play" }, icon("play"))))),
+    h("div", { class: "remote-actions" },
+      h("button", { class: "pill-btn", onclick: () => send({ type: "close" }) }, "Parar filme"),
+      h("button", { class: "pill-btn", onclick: () => { try { conn.terminate(); } catch {} closeOverlay(ov); toast("TV desconectada."); } }, "Desconectar")));
+  ov = overlay(d);
+}
+
 async function disconnectTV() {
   if (!confirm("Desconectar esta TV da galeria?")) return;
   try { await fb.deleteDoc(fb.doc(fb.db, "tvLinks", currentUser.uid)); } catch {}
@@ -738,6 +801,8 @@ async function linkTV(code, gallery) {
 
 function openTVModal(gallery) {
   let ov;
+  const ua = navigator.userAgent;
+  const isApple = /iPhone|iPad|Macintosh/.test(ua);
   const err = h("div", { class: "error-msg" });
   const input = h("input", { inputmode: "numeric", maxlength: "7", placeholder: "000 000", class: "tv-input", "aria-label": "Código da TV" });
   const btn = h("button", { class: "ver-btn", style: { marginTop: "4px" }, onclick: async () => {
@@ -746,16 +811,22 @@ function openTVModal(gallery) {
     catch (e) { err.textContent = e.message?.startsWith("Código") ? e.message : authError(e); }
     btn.disabled = false;
   } }, icon("tv"), "Conectar");
+  const smart = h("details", { class: "tv-more" },
+    h("summary", {}, "Smart TV sem Chromecast? Conectar pelo navegador da TV"),
+    h("p", {}, "Na TV, abra o navegador e acesse o endereço abaixo (só na primeira vez; depois fica salvo):"),
+    h("div", { class: "tv-url" }, TV_URL().replace(/^https:\/\//, "")),
+    h("p", {}, "Aponte a câmera do celular para o QR code que aparecer, ou digite o código aqui:"),
+    input, err, btn);
   const d = h("div", { class: "dialog tv-dialog" },
     h("button", { class: "icon-btn close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
     h("h3", {}, "Assistir na TV"),
-    h("p", {}, "Na TV, abra o navegador de internet e acesse:"),
-    h("div", { class: "tv-url" }, TV_URL().replace(/^https:\/\//, "")),
-    h("p", {}, "Aparecerá um QR code e um código. Aponte a câmera do celular para o QR code, ou digite o código aqui:"),
-    input, err, btn,
-    h("p", { class: "note" }, "Depois de conectada, a TV abre direto na galeria sempre que você acessar esse endereço, por 30 dias. Navegue com as setas e o OK do controle."));
+    isApple
+      ? h("div", { class: "tv-option" }, h("b", {}, "Apple TV ou TV com AirPlay"),
+          h("p", {}, "Abra a Central de Controle do iPhone, toque em “Espelhar Tela” e escolha a sua TV. Depois toque em VER."))
+      : h("div", { class: "tv-option" }, h("b", {}, "Nenhuma TV encontrada"),
+          h("p", {}, "Use o Google Chrome com o celular na mesma rede Wi‑Fi da TV (Chromecast, Google TV ou TV com Chromecast) e toque em TV de novo.")),
+    smart);
   ov = overlay(d);
-  setTimeout(() => input.focus(), 100);
 }
 
 async function pairFromLink(code) {
