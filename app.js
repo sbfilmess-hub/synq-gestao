@@ -219,7 +219,7 @@ const go = (path) => { if (location.hash === "#/" + path) route(); else location
 
 function mount(...nodes) {
   if (topbarScrollCleanup) { topbarScrollCleanup(); topbarScrollCleanup = null; }
-  app.replaceChildren(...nodes);
+  app.replaceChildren(...nodes.flat().filter((n) => n != null && n !== false));
   window.scrollTo(0, 0);
 }
 
