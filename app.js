@@ -1,0 +1,663 @@
+import { firebaseConfig } from "./firebase-config.js";
+
+const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
+const BRAND = "SB Filmes";
+
+const app = document.getElementById("app");
+let fb = null;          // { auth, db, fns... }
+let currentUser = null;
+let isAdmin = false;
+
+/* ===================== utilidades ===================== */
+const ICONS = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.5" stroke-linecap="round"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>',
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 15l7-7 7 7"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 9l7 7 7-7"/></svg>',
+  muted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>',
+  sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+};
+
+function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "html") el.innerHTML = v; // somente para ícones internos
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false) continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+const icon = (name) => h("span", { html: ICONS[name], style: { display: "contents" } });
+
+let toastTimer;
+function toast(msg, err = false) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.className = "toast show" + (err ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.className = "toast"), 3200);
+}
+
+const safeUrl = (u) => (typeof u === "string" && /^https:\/\//i.test(u.trim()) ? u.trim() : "");
+const bgUrl = (u) => (safeUrl(u) ? `url("${safeUrl(u).replace(/["\\\n\r]/g, "")}")` : "");
+
+function formatDate(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  return new Date(y, m - 1, d).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+}
+
+/* ===================== vídeos ===================== */
+export function parseVideo(raw) {
+  const url = (raw || "").trim();
+  if (!url) return null;
+  let m;
+  // YouTube
+  m = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  if (m) return { provider: "youtube", id: m[1] };
+  // Google Drive
+  m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?(?:.*&)?id=|uc\?(?:.*&)?id=)([A-Za-z0-9_-]{20,})/);
+  if (m) return { provider: "drive", id: m[1] };
+  // Vimeo
+  m = url.match(/vimeo\.com\/(?:video\/)?(\d{6,})(?:\/([a-f0-9]{6,}))?/);
+  if (m) return { provider: "vimeo", id: m[1], hash: m[2] || "" };
+  // Arquivo direto (mp4, webm, m3u8...)
+  if (/^https:\/\/.+\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url)) return { provider: "file", id: url };
+  return null;
+}
+
+function autoCover(v) {
+  if (!v) return "";
+  if (v.provider === "youtube") return `https://i.ytimg.com/vi/${v.id}/maxresdefault.jpg`;
+  if (v.provider === "drive") return `https://drive.google.com/thumbnail?id=${v.id}&sz=w1920`;
+  if (v.provider === "vimeo") return `https://vumbnail.com/${v.id}.jpg`;
+  return "";
+}
+const coverOf = (item) => safeUrl(item.cover) || autoCover(parseVideo(item.url));
+
+function playerEmbed(v) {
+  if (v.provider === "youtube")
+    return `https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&vq=hd2160`;
+  if (v.provider === "drive") return `https://drive.google.com/file/d/${v.id}/preview`;
+  if (v.provider === "vimeo") return `https://player.vimeo.com/video/${v.id}?autoplay=1&title=0&byline=0&portrait=0${v.hash ? "&h=" + v.hash : ""}`;
+  return "";
+}
+
+/* ===================== Firebase ===================== */
+async function initFirebase() {
+  const [{ initializeApp }, authMod, fsMod] = await Promise.all([
+    import(SDK + "firebase-app.js"),
+    import(SDK + "firebase-auth.js"),
+    import(SDK + "firebase-firestore.js"),
+  ]);
+  const fapp = initializeApp(firebaseConfig);
+  const auth = authMod.getAuth(fapp);
+  await authMod.setPersistence(auth, authMod.browserLocalPersistence);
+  const db = fsMod.getFirestore(fapp);
+  fb = { initializeApp, fapp, auth, db, ...authMod, ...fsMod };
+}
+
+async function createClientAccount(email, password) {
+  // Usa uma instância secundária para não deslogar o administrador.
+  const name = "secondary-" + Date.now();
+  const sec = fb.initializeApp(firebaseConfig, name);
+  const secAuth = fb.getAuth(sec);
+  try {
+    const cred = await fb.createUserWithEmailAndPassword(secAuth, email, password);
+    const uid = cred.user.uid;
+    await fb.signOut(secAuth);
+    return uid;
+  } finally {
+    try { const { deleteApp } = await import(SDK + "firebase-app.js"); await deleteApp(sec); } catch {}
+  }
+}
+
+function authError(e) {
+  const c = e?.code || "";
+  if (c.includes("invalid-credential") || c.includes("wrong-password") || c.includes("user-not-found")) return "E-mail ou senha incorretos.";
+  if (c.includes("too-many-requests")) return "Muitas tentativas. Aguarde alguns minutos e tente de novo.";
+  if (c.includes("email-already-in-use")) return "Já existe uma conta com esse e-mail.";
+  if (c.includes("weak-password")) return "A senha precisa ter pelo menos 6 caracteres.";
+  if (c.includes("invalid-email")) return "E-mail inválido.";
+  if (c.includes("network")) return "Sem conexão. Verifique sua internet.";
+  if (c.includes("permission-denied")) return "Sem permissão para essa ação.";
+  return "Algo deu errado. Tente novamente.";
+}
+
+/* ===================== roteamento ===================== */
+function route() {
+  stopHero();
+  const hash = location.hash.replace(/^#\/?/, "");
+  if (!currentUser) return renderLogin();
+  const [page, id] = hash.split("/");
+  if (isAdmin) {
+    if (page === "galeria" && id) return renderGallery(id, true);
+    if (page === "cliente" && id) return renderEditor(id);
+    if (page === "novo") return renderEditor(null);
+    return renderAdmin();
+  }
+  return renderGallery(currentUser.uid, false);
+}
+window.addEventListener("hashchange", route);
+const go = (path) => { if (location.hash === "#/" + path) route(); else location.hash = "/" + path; };
+
+function mount(...nodes) {
+  app.replaceChildren(...nodes);
+  window.scrollTo(0, 0);
+}
+
+/* ===================== login ===================== */
+function renderLogin() {
+  document.title = `${BRAND} · Entrar`;
+  const err = h("div", { class: "error-msg" });
+  const email = h("input", { type: "email", id: "email", autocomplete: "username", required: true, placeholder: "seuemail@exemplo.com" });
+  const pass = h("input", { type: "password", id: "pass", autocomplete: "current-password", required: true, placeholder: "••••••••" });
+  const btn = h("button", { class: "btn btn-gold", type: "submit" }, "Entrar");
+  const form = h("form", { class: "login-card", onsubmit: async (e) => {
+      e.preventDefault(); err.textContent = ""; btn.disabled = true; btn.textContent = "Entrando…";
+      try { await fb.signInWithEmailAndPassword(fb.auth, email.value.trim(), pass.value); }
+      catch (ex) { err.textContent = authError(ex); btn.disabled = false; btn.textContent = "Entrar"; }
+    } },
+    h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")),
+    h("div", { class: "tagline" }, "Sua história, para assistir sempre"),
+    h("div", { class: "field" }, h("label", { for: "email" }, "E-mail"), email),
+    h("div", { class: "field" }, h("label", { for: "pass" }, "Senha"), pass),
+    err, btn,
+    h("button", { type: "button", class: "link-btn", onclick: async () => {
+        const v = email.value.trim();
+        if (!v) { err.textContent = "Digite seu e-mail acima para receber o link de nova senha."; return; }
+        try { await fb.sendPasswordResetEmail(fb.auth, v); toast("Se o e-mail estiver cadastrado, você receberá um link."); }
+        catch (ex) { err.textContent = authError(ex); }
+      } }, "Esqueci minha senha")
+  );
+  mount(h("div", { class: "login" }, h("div", { class: "login-bg" }), form));
+}
+
+/* ===================== topo ===================== */
+function topbar(label, extra = []) {
+  const bar = h("header", { class: "topbar" },
+    h("a", { class: "logo", href: "#/", style: { textDecoration: "none" } }, "SB ", h("span", {}, "FILMES")),
+    h("div", { class: "topbar-right" },
+      ...extra,
+      label ? h("span", { class: "who" }, label) : null,
+      h("button", { class: "btn btn-line btn-sm", onclick: () => fb.signOut(fb.auth) }, "Sair")
+    )
+  );
+  const onScroll = () => bar.classList.toggle("solid", window.scrollY > 40);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  return bar;
+}
+
+/* ===================== galeria do cliente ===================== */
+let heroCleanup = null;
+function stopHero() { if (heroCleanup) { heroCleanup(); heroCleanup = null; } }
+
+async function renderGallery(uid, asAdmin) {
+  mount(h("div", { class: "boot" }, h("div", { class: "spinner" })));
+  let data;
+  try {
+    const snap = await fb.getDoc(fb.doc(fb.db, "galleries", uid));
+    if (!snap.exists()) {
+      return mount(topbar(currentUser.email), h("div", { class: "center-msg" }, h("div", {},
+        h("h2", {}, "Sua galeria está sendo preparada"),
+        h("p", {}, "Assim que seus filmes estiverem prontos, eles aparecerão aqui. Qualquer dúvida, fale com a SB Filmes."))));
+    }
+    data = snap.data();
+  } catch (e) {
+    return mount(topbar(currentUser.email), h("div", { class: "center-msg" }, h("div", {},
+      h("h2", {}, "Não foi possível abrir a galeria"), h("p", {}, authError(e)))));
+  }
+
+  const couple = data.coupleName || "Nosso filme";
+  document.title = `${couple} · ${BRAND}`;
+  const videos = (data.videos || []).filter((v) => parseVideo(v.url)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const heroItem = videos.find((v) => v.id === data.heroId) || videos[0];
+
+  const extra = asAdmin ? [h("a", { class: "btn btn-gold btn-sm", href: "#/cliente/" + uid, style: { textDecoration: "none" } }, "Editar")] : [];
+  const bar = topbar(asAdmin ? "Visualizando como cliente" : couple, extra);
+
+  // ----- hero
+  const media = h("div", { class: "hero-media" });
+  const poster = h("div", { class: "hero-poster" });
+  const heroCover = safeUrl(data.heroCover) || (heroItem ? coverOf(heroItem) : "");
+  if (heroCover) poster.style.backgroundImage = bgUrl(heroCover);
+  else poster.style.background = "radial-gradient(ellipse at 30% 30%, #3a2f24, #0a0908 70%)";
+  media.append(poster);
+
+  const meta = h("div", { class: "hero-meta" },
+    data.date ? h("span", {}, formatDate(data.date)) : null,
+    data.venue ? h("span", {}, data.venue) : null,
+    videos.length ? h("span", {}, videos.length === 1 ? "1 filme" : `${videos.length} filmes`) : null);
+
+  const soundBtn = h("button", { class: "icon-btn hero-sound hidden", title: "Som do vídeo de fundo", "aria-label": "Ativar som" }, icon("muted"));
+
+  const hero = h("section", { class: "hero" }, media,
+    h("div", { class: "hero-content" },
+      h("div", { class: "hero-kicker" }, "Um filme SB Filmes"),
+      h("h1", { class: "hero-title" }, couple),
+      meta,
+      h("div", { class: "hero-actions" },
+        heroItem ? h("button", { class: "btn btn-primary", onclick: () => openPlayer(heroItem) }, icon("play"), "Assistir") : null,
+        h("button", { class: "btn btn-ghost", onclick: () => openInfo(data, videos) }, icon("info"), "Mais informações"))),
+    soundBtn);
+
+  // vídeo de fundo
+  const bgSource = parseVideo(data.heroBackground || "") || (heroItem ? parseVideo(heroItem.url) : null);
+  if (bgSource) startHeroBackground(bgSource, media, poster, soundBtn, data.heroStart || 0);
+
+  // ----- fileiras
+  const rows = h("div", { class: "rows" });
+  if (videos.length) {
+    rows.append(buildRow("Seus filmes", videos, heroItem));
+  } else {
+    rows.append(h("div", {}, h("div", { class: "row-head" }, h("h2", { class: "row-title" }, "Seus filmes")),
+      h("div", { class: "empty-row" }, "Seus filmes estão sendo finalizados com carinho. Volte em breve.")));
+  }
+
+  const footer = h("footer", { class: "footer" },
+    h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")),
+    h("div", {}, "Galeria exclusiva · © " + new Date().getFullYear() + " SB Filmes"));
+
+  mount(bar, hero, rows, footer);
+}
+
+function buildRow(title, items, heroItem) {
+  const track = h("div", { class: "row-track" });
+  items.forEach((it) => {
+    const card = h("button", { class: "card", onclick: () => openPlayer(it), "aria-label": "Assistir " + (it.title || "") },
+      h("div", { class: "card-img", style: { backgroundImage: bgUrl(coverOf(it)) } }),
+      it === heroItem ? h("div", { class: "card-badge" }, "Destaque") : null,
+      h("div", { class: "card-play" }, h("span", {}, icon("play"))),
+      h("div", { class: "card-info" },
+        h("div", { class: "card-title" }, it.title || "Filme"),
+        it.duration || it.subtitle ? h("div", { class: "card-sub" }, [it.subtitle, it.duration].filter(Boolean).join(" · ")) : null));
+    // fallback de capa do YouTube
+    const img = new Image();
+    const v = parseVideo(it.url);
+    if (!safeUrl(it.cover) && v?.provider === "youtube") {
+      img.onload = () => { if (img.naturalWidth < 200) card.firstChild.style.backgroundImage = bgUrl(`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`); };
+      img.src = autoCover(v);
+    }
+    track.append(card);
+  });
+  const scroll = (dir) => track.scrollBy({ left: dir * track.clientWidth * 0.85, behavior: "smooth" });
+  return h("section", {},
+    h("div", { class: "row-head" }, h("h2", { class: "row-title" }, title)),
+    h("div", { class: "row-wrap" },
+      h("button", { class: "row-arrow left", "aria-label": "Anterior", onclick: () => scroll(-1) }, icon("left")),
+      track,
+      h("button", { class: "row-arrow right", "aria-label": "Próximo", onclick: () => scroll(1) }, icon("right"))));
+}
+
+/* ----- vídeo de fundo do hero ----- */
+let ytApiPromise = null;
+function loadYouTubeApi() {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (!ytApiPromise) ytApiPromise = new Promise((res) => {
+    window.onYouTubeIframeAPIReady = () => res(window.YT);
+    document.head.append(h("script", { src: "https://www.youtube.com/iframe_api" }));
+  });
+  return ytApiPromise;
+}
+
+function startHeroBackground(src, media, poster, soundBtn, start) {
+  let alive = true;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) return;
+
+  if (src.provider === "file") {
+    const vid = h("video", { class: "hero-frame", muted: true, autoplay: true, loop: true, playsinline: true, preload: "auto", src: src.id });
+    vid.muted = true;
+    vid.addEventListener("playing", () => { vid.classList.add("on"); poster.style.opacity = "0"; soundBtn.classList.remove("hidden"); });
+    if (start) vid.currentTime = start;
+    media.append(vid);
+    soundBtn.onclick = () => { vid.muted = !vid.muted; soundBtn.replaceChildren(icon(vid.muted ? "muted" : "sound")); };
+    heroCleanup = () => { alive = false; vid.pause(); vid.removeAttribute("src"); vid.load(); };
+    return;
+  }
+
+  if (src.provider === "youtube") {
+    const holder = h("div", { class: "hero-frame" }, h("div", { id: "hero-yt" }));
+    media.append(holder);
+    let player;
+    loadYouTubeApi().then((YT) => {
+      if (!alive) return;
+      player = new YT.Player("hero-yt", {
+        videoId: src.id,
+        host: "https://www.youtube-nocookie.com",
+        playerVars: { autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: src.id, playsinline: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, start: start || 0 },
+        events: {
+          onReady: (e) => { e.target.mute(); try { e.target.setPlaybackQuality("highres"); } catch {} e.target.playVideo(); },
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PLAYING) {
+              // espera 1,2s para esconder o título que o YouTube mostra no início
+              setTimeout(() => { if (!alive) return; holder.classList.add("on"); poster.style.opacity = "0"; soundBtn.classList.remove("hidden"); }, 1200);
+            }
+          },
+        },
+      });
+      soundBtn.onclick = () => {
+        if (!player) return;
+        if (player.isMuted()) { player.unMute(); player.setVolume(70); soundBtn.replaceChildren(icon("sound")); }
+        else { player.mute(); soundBtn.replaceChildren(icon("muted")); }
+      };
+    });
+    // pausa ao sair da tela
+    const io = new IntersectionObserver(([en]) => { try { en.isIntersecting ? player?.playVideo() : player?.pauseVideo(); } catch {} });
+    io.observe(media);
+    heroCleanup = () => { alive = false; io.disconnect(); try { player?.destroy(); } catch {} };
+    return;
+  }
+
+  if (src.provider === "vimeo") {
+    const fr = h("div", { class: "hero-frame" }, h("iframe", {
+      src: `https://player.vimeo.com/video/${src.id}?background=1&autoplay=1&loop=1&muted=1&quality=1080p${src.hash ? "&h=" + src.hash : ""}`,
+      allow: "autoplay; fullscreen", title: "Vídeo de fundo", tabindex: "-1" }));
+    media.append(fr);
+    setTimeout(() => { if (alive) { fr.classList.add("on"); poster.style.opacity = "0"; } }, 2500);
+    heroCleanup = () => { alive = false; };
+    return;
+  }
+  // Google Drive não permite fundo automático: mantém a capa com movimento suave.
+}
+
+/* ----- player e informações ----- */
+function closeOverlay(ov, onClose) {
+  ov.remove(); document.body.style.overflow = "";
+  document.removeEventListener("keydown", ov._esc);
+  onClose?.();
+}
+function overlay(content, onClose) {
+  const ov = h("div", { class: "overlay", role: "dialog", "aria-modal": "true" }, content);
+  ov._esc = (e) => { if (e.key === "Escape") closeOverlay(ov, onClose); };
+  document.addEventListener("keydown", ov._esc);
+  ov.addEventListener("click", (e) => { if (e.target === ov) closeOverlay(ov, onClose); });
+  document.body.style.overflow = "hidden";
+  document.body.append(ov);
+  return ov;
+}
+
+let pausedHero = null;
+function openPlayer(item) {
+  const v = parseVideo(item.url);
+  if (!v) return toast("Link de vídeo inválido.", true);
+  // pausa o fundo enquanto assiste
+  const heroVid = document.querySelector("video.hero-frame");
+  heroVid?.pause();
+  const media = v.provider === "file"
+    ? h("video", { src: v.id, controls: true, autoplay: true, playsinline: true, controlsList: "nodownload" })
+    : h("iframe", { src: playerEmbed(v), allow: "autoplay; fullscreen; picture-in-picture; encrypted-media", allowfullscreen: true, title: item.title || "Filme" });
+  let ov;
+  const content = h("div", { class: "player" },
+    h("div", { class: "player-bar" },
+      h("h3", {}, item.title || "Filme"),
+      h("button", { class: "icon-btn", "aria-label": "Fechar", onclick: () => closeOverlay(ov, after) }, icon("close"))),
+    h("div", { class: "player-stage" }, h("div", { class: "player-box" }, media)));
+  const after = () => { heroVid?.play().catch(() => {}); };
+  ov = overlay(content, after);
+}
+
+function openInfo(data, videos) {
+  let ov;
+  const d = h("div", { class: "dialog" },
+    h("button", { class: "icon-btn close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
+    h("div", { class: "hero-kicker" }, "Sobre o filme"),
+    h("h3", {}, data.coupleName || ""),
+    h("div", { class: "info-list" },
+      data.date ? h("div", {}, "Data: ", h("b", {}, formatDate(data.date))) : null,
+      data.venue ? h("div", {}, "Local: ", h("b", {}, data.venue)) : null,
+      videos.length ? h("div", {}, "Na galeria: ", h("b", {}, videos.map((v) => v.title).join(", "))) : null),
+    data.message ? h("p", {}, data.message) : null);
+  ov = overlay(d);
+}
+
+/* ===================== admin: lista ===================== */
+async function renderAdmin() {
+  document.title = `${BRAND} · Administração`;
+  const grid = h("div", { class: "client-grid" }, h("div", { class: "spinner" }));
+  const search = h("input", { type: "search", placeholder: "Buscar casal ou e-mail…", "aria-label": "Buscar" });
+  mount(topbar(currentUser.email),
+    h("main", { class: "admin" },
+      h("div", { class: "admin-head" },
+        h("div", {}, h("h1", {}, "Seus clientes"), h("p", {}, "Crie o acesso de cada casal e adicione os filmes quando estiverem prontos.")),
+        h("div", { style: { display: "flex", gap: "10px", flexWrap: "wrap" } },
+          h("div", { class: "field search" }, search),
+          h("button", { class: "btn btn-gold", onclick: () => go("novo") }, "+ Novo cliente"))),
+      grid));
+
+  let list = [];
+  try {
+    const snap = await fb.getDocs(fb.collection(fb.db, "galleries"));
+    list = snap.docs.map((d) => ({ uid: d.id, ...d.data() }))
+      .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  } catch (e) { grid.replaceChildren(h("p", { class: "note" }, authError(e))); return; }
+
+  const draw = () => {
+    const q = search.value.trim().toLowerCase();
+    const items = list.filter((c) => !q || (c.coupleName || "").toLowerCase().includes(q) || (c.email || "").toLowerCase().includes(q));
+    if (!items.length) {
+      grid.replaceChildren(h("div", { class: "empty-row", style: { gridColumn: "1/-1", margin: 0 } }, list.length ? "Nenhum cliente encontrado." : "Nenhum cliente ainda. Clique em “Novo cliente” para começar."));
+      return;
+    }
+    grid.replaceChildren(...items.map((c) => {
+      const vids = (c.videos || []);
+      const heroItem = vids.find((v) => v.id === c.heroId) || vids[0];
+      const cover = safeUrl(c.heroCover) || (heroItem ? coverOf(heroItem) : "");
+      return h("button", { class: "client-card", onclick: () => go("cliente/" + c.uid) },
+        h("div", { class: "card-img", style: { backgroundImage: bgUrl(cover) } }),
+        h("div", { class: "cc-body" },
+          h("div", { class: "cc-name" }, c.coupleName || "(sem nome)"),
+          h("div", { class: "cc-sub" }, [formatDate(c.date), vids.length + (vids.length === 1 ? " vídeo" : " vídeos")].filter(Boolean).join(" · ")),
+          h("div", { class: "cc-sub" }, c.email || "")));
+    }));
+  };
+  search.addEventListener("input", draw);
+  draw();
+}
+
+/* ===================== admin: editor ===================== */
+const uidGen = () => Math.random().toString(36).slice(2, 10);
+const randomPassword = () => {
+  const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const arr = crypto.getRandomValues(new Uint32Array(10));
+  return Array.from(arr, (n) => chars[n % chars.length]).join("");
+};
+
+async function renderEditor(uid) {
+  const isNew = !uid;
+  let data = { coupleName: "", date: "", venue: "", message: "", email: "", videos: [], heroId: "", heroBackground: "", heroCover: "" };
+  if (!isNew) {
+    mount(topbar(currentUser.email), h("div", { class: "boot" }, h("div", { class: "spinner" })));
+    try {
+      const snap = await fb.getDoc(fb.doc(fb.db, "galleries", uid));
+      if (snap.exists()) data = { ...data, ...snap.data() };
+    } catch (e) { toast(authError(e), true); }
+  }
+  document.title = `${data.coupleName || "Novo cliente"} · ${BRAND}`;
+  const videos = (data.videos || []).map((v) => ({ ...v })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  let heroId = data.heroId || videos[0]?.id || "";
+
+  const f = {};
+  const inp = (key, attrs = {}) => (f[key] = h(attrs.tag || "input", { ...attrs, tag: null, value: attrs.tag ? null : (data[key] || "") }), attrs.tag && (f[key].value = data[key] || ""), f[key]);
+  const field = (label, el, hint) => h("div", { class: "field" }, h("label", {}, label), el, hint ? h("div", { class: "hint" }, hint) : null);
+
+  const passInput = h("input", { type: "text", value: randomPassword(), autocomplete: "off" });
+
+  const infoPanel = h("section", { class: "panel" },
+    h("h2", {}, isNew ? "Novo cliente" : "Dados do casal"),
+    h("div", { class: "grid-2" },
+      field("Nome do casal", inp("coupleName", { placeholder: "Ana & Pedro" })),
+      field("Data do casamento", inp("date", { type: "date" })),
+      field("Local", inp("venue", { placeholder: "Fazenda Santa Clara, Campo Grande" })),
+      isNew ? field("E-mail de acesso do cliente", inp("email", { type: "email", placeholder: "cliente@email.com" }))
+            : field("E-mail de acesso", h("input", { value: data.email || "", disabled: true }), "Para trocar a senha, use o botão “Enviar nova senha”.")),
+    isNew ? field("Senha inicial", passInput, "Gerada automaticamente. Você pode trocar. Mínimo 6 caracteres.") : null,
+    field("Mensagem para o casal (opcional)", inp("message", { tag: "textarea", placeholder: "Uma dedicatória que aparece em “Mais informações”." })));
+
+  // ----- vídeos
+  const list = h("div", { style: { display: "grid", gap: "14px" } });
+  const drawVideos = () => {
+    if (!videos.length) {
+      list.replaceChildren(h("div", { class: "empty-row", style: { margin: 0 } }, "Nenhum vídeo ainda. Adicione quando os filmes estiverem prontos."));
+      return;
+    }
+    list.replaceChildren(...videos.map((v, i) => {
+      const thumb = h("div", { class: "video-thumb" });
+      const tag = h("span", { class: "src-tag" });
+      thumb.append(tag);
+      const updThumb = () => {
+        const p = parseVideo(v.url);
+        thumb.style.backgroundImage = bgUrl(safeUrl(v.cover) || autoCover(p));
+        tag.textContent = p ? { youtube: "YouTube", drive: "Drive", vimeo: "Vimeo", file: "Arquivo" }[p.provider] : (v.url ? "Link inválido" : "Sem link");
+        tag.style.color = p || !v.url ? "" : "var(--danger)";
+      };
+      updThumb();
+      const bind = (key, attrs) => { const el = h("input", { ...attrs, value: v[key] || "" }); el.addEventListener("input", () => { v[key] = el.value; if (key === "url" || key === "cover") updThumb(); }); return el; };
+      const radio = h("input", { type: "radio", name: "hero", checked: v.id === heroId });
+      radio.addEventListener("change", () => { heroId = v.id; drawVideos(); });
+      return h("div", { class: "video-item" + (v.id === heroId ? " is-hero" : "") },
+        thumb,
+        h("div", { class: "video-fields" },
+          h("div", { class: "grid-2" },
+            field("Título", bind("title", { placeholder: "Filme Completo · Cerimônia na Íntegra · Pré-Wedding" })),
+            field("Duração (opcional)", bind("duration", { placeholder: "45 min" }))),
+          field("Link do vídeo", bind("url", { placeholder: "https://youtu.be/…  ou  https://drive.google.com/file/d/…" })),
+          field("Capa (opcional)", bind("cover", { placeholder: "Link de imagem. Em branco = capa automática do vídeo" })),
+          h("div", { class: "video-actions" },
+            h("label", { class: "hero-toggle" }, radio, v.id === heroId ? "Destaque da tela inicial" : "Usar como destaque"),
+            h("button", { class: "icon-btn", title: "Subir", disabled: i === 0, onclick: () => { [videos[i - 1], videos[i]] = [videos[i], videos[i - 1]]; drawVideos(); } }, icon("up")),
+            h("button", { class: "icon-btn", title: "Descer", disabled: i === videos.length - 1, onclick: () => { [videos[i + 1], videos[i]] = [videos[i], videos[i + 1]]; drawVideos(); } }, icon("down")),
+            h("button", { class: "btn btn-danger btn-sm", onclick: () => { if (!confirm(`Remover “${v.title || "este vídeo"}”?`)) return; videos.splice(i, 1); if (heroId === v.id) heroId = videos[0]?.id || ""; drawVideos(); } }, "Remover"))));
+    }));
+  };
+  drawVideos();
+
+  const addVideo = (title = "") => { const nv = { id: uidGen(), title, url: "", cover: "", duration: "" }; videos.push(nv); if (!heroId) heroId = nv.id; drawVideos(); };
+
+  const videoPanel = h("section", { class: "panel" },
+    h("h2", {}, "Filmes",
+      h("span", { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
+        ["Filme Completo", "Cerimônia na Íntegra", "Pré-Wedding"].map((t) => h("button", { class: "btn btn-line btn-sm", onclick: () => addVideo(t) }, "+ " + t)),
+        h("button", { class: "btn btn-gold btn-sm", onclick: () => addVideo("") }, "+ Outro"))),
+    h("p", { class: "note" }, "Cole o link do YouTube (de preferência “Não listado”) ou do Google Drive (compartilhado como “Qualquer pessoa com o link”). O vídeo marcado como destaque toca no fundo da tela inicial do cliente."),
+    list);
+
+  const bgInput = h("input", { value: data.heroBackground || "", placeholder: "Em branco = usa o vídeo de destaque" });
+  const coverInput = h("input", { value: data.heroCover || "", placeholder: "Em branco = capa do vídeo de destaque" });
+  const heroPanel = h("section", { class: "panel" },
+    h("h2", {}, "Tela inicial (opcional)"),
+    h("div", { class: "grid-2" },
+      field("Vídeo de fundo diferente", bgInput, "Ex.: um trailer curto no YouTube ou um link .mp4 direto para qualidade máxima."),
+      field("Imagem de capa do fundo", coverInput, "Aparece enquanto o vídeo carrega e no celular com economia de dados.")));
+
+  // ----- salvar
+  const saveBtn = h("button", { class: "btn btn-gold" }, isNew ? "Criar cliente" : "Salvar alterações");
+  const credBox = h("div", { class: "hidden" });
+
+  saveBtn.onclick = async () => {
+    const payload = {
+      coupleName: f.coupleName.value.trim(),
+      date: f.date.value,
+      venue: f.venue.value.trim(),
+      message: f.message.value.trim(),
+      heroBackground: bgInput.value.trim(),
+      heroCover: coverInput.value.trim(),
+      heroId,
+      videos: videos.map((v, i) => ({ id: v.id, title: (v.title || "").trim(), url: (v.url || "").trim(), cover: (v.cover || "").trim(), duration: (v.duration || "").trim(), order: i })),
+      updatedAt: fb.serverTimestamp(),
+    };
+    if (!payload.coupleName) return toast("Preencha o nome do casal.", true);
+    const bad = payload.videos.find((v) => v.url && !parseVideo(v.url));
+    if (bad) return toast(`O link de “${bad.title || "um vídeo"}” não foi reconhecido.`, true);
+    const noTitle = payload.videos.find((v) => !v.title);
+    if (noTitle) return toast("Dê um título para cada vídeo.", true);
+
+    saveBtn.disabled = true; saveBtn.textContent = "Salvando…";
+    try {
+      if (isNew) {
+        const email = f.email.value.trim().toLowerCase();
+        const pw = passInput.value;
+        if (!email) throw { code: "invalid-email" };
+        const newUid = await createClientAccount(email, pw);
+        await fb.setDoc(fb.doc(fb.db, "galleries", newUid), { ...payload, email, createdAt: fb.serverTimestamp() });
+        const link = location.origin + location.pathname;
+        const text = `Olá! Sua galeria SB Filmes está pronta 🎬\n\nAcesse: ${link}\nE-mail: ${email}\nSenha: ${pw}`;
+        credBox.className = "panel";
+        credBox.replaceChildren(
+          h("h2", {}, "Cliente criado ✓"),
+          h("div", { class: "cred-box" }, h("div", {}, "Link: ", h("b", {}, link)), h("div", {}, "E-mail: ", h("b", {}, email)), h("div", {}, "Senha: ", h("b", {}, pw))),
+          h("p", { class: "note" }, "Envie esses dados ao casal. Esta senha não será mostrada de novo."),
+          h("div", { class: "video-actions" },
+            h("button", { class: "btn btn-gold btn-sm", onclick: async () => { try { await navigator.clipboard.writeText(text); toast("Mensagem copiada!"); } catch { toast("Não foi possível copiar.", true); } } }, "Copiar mensagem"),
+            h("a", { class: "btn btn-line btn-sm", target: "_blank", rel: "noopener", href: "https://wa.me/?text=" + encodeURIComponent(text), style: { textDecoration: "none" } }, "Enviar pelo WhatsApp"),
+            h("button", { class: "btn btn-line btn-sm", onclick: () => go("cliente/" + newUid) }, "Continuar editando")));
+        infoPanel.remove(); videoPanel.remove(); heroPanel.remove(); saveBar.remove();
+        window.scrollTo(0, 0);
+      } else {
+        await fb.updateDoc(fb.doc(fb.db, "galleries", uid), payload);
+        toast("Alterações salvas!");
+        saveBtn.disabled = false; saveBtn.textContent = "Salvar alterações";
+      }
+    } catch (e) {
+      toast(authError(e), true);
+      saveBtn.disabled = false; saveBtn.textContent = isNew ? "Criar cliente" : "Salvar alterações";
+    }
+  };
+
+  const leftActions = isNew ? [] : [
+    h("a", { class: "btn btn-line", href: "#/galeria/" + uid, style: { textDecoration: "none" } }, "Ver como cliente"),
+    h("button", { class: "btn btn-line", onclick: async () => {
+        if (!data.email) return;
+        try { await fb.sendPasswordResetEmail(fb.auth, data.email); toast("Link de nova senha enviado para " + data.email); } catch (e) { toast(authError(e), true); }
+      } }, "Enviar nova senha"),
+    h("button", { class: "btn btn-danger", onclick: async () => {
+        if (!confirm(`Apagar a galeria de “${data.coupleName}”? O casal perde o acesso aos filmes. Isso não pode ser desfeito.`)) return;
+        try { await fb.deleteDoc(fb.doc(fb.db, "galleries", uid)); toast("Galeria apagada."); go(""); } catch (e) { toast(authError(e), true); }
+      } }, "Apagar galeria"),
+  ];
+  const saveBar = h("div", { class: "save-bar" }, h("div", { class: "left" }, ...leftActions), h("a", { class: "btn btn-line", href: "#/", style: { textDecoration: "none" } }, "Voltar"), saveBtn);
+
+  mount(topbar(currentUser.email),
+    h("main", { class: "admin" },
+      h("div", { class: "admin-head" }, h("div", {},
+        h("a", { href: "#/", class: "link-btn", style: { display: "inline-block", marginBottom: "10px" } }, "← Todos os clientes"),
+        h("h1", {}, data.coupleName || "Novo cliente"))),
+      h("div", { class: "editor" }, credBox, infoPanel, videoPanel, heroPanel, saveBar)));
+}
+
+/* ===================== início ===================== */
+async function boot() {
+  if (!firebaseConfig) {
+    mount(h("div", { class: "center-msg" }, h("div", {},
+      h("div", { class: "boot-logo" }, "SB ", h("span", {}, "FILMES")),
+      h("h2", {}, "Galeria em configuração"),
+      h("p", {}, "Volte em alguns instantes."))));
+    return;
+  }
+  try { await initFirebase(); }
+  catch (e) {
+    console.error(e);
+    mount(h("div", { class: "center-msg" }, h("div", {}, h("h2", {}, "Não foi possível carregar"), h("p", {}, "Verifique sua conexão e recarregue a página."))));
+    return;
+  }
+  fb.onAuthStateChanged(fb.auth, async (user) => {
+    currentUser = user;
+    isAdmin = false;
+    if (user) {
+      try { isAdmin = (await fb.getDoc(fb.doc(fb.db, "admins", user.uid))).exists(); } catch { isAdmin = false; }
+    }
+    route();
+  });
+}
+boot();
