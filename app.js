@@ -804,6 +804,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
     startHeroBackground(bgSource, bgWrap, poster, soundBtn, data.heroStart || 0, {
       cinema: true,
       onVideoOn: () => { markReady(); heroSection.classList.add("video-on"); },
+      onVideoOff: () => heroSection.classList.remove("video-on"),
     });
   }
 
@@ -851,24 +852,80 @@ function loadYouTubeApi() {
 
 function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
   let alive = true;
+  let intentionallyPaused = false;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce) return;
 
+  const bindWakeListeners = (resumeFn) => {
+    const onWake = () => {
+      if (!alive || intentionallyPaused || document.hidden || document.querySelector(".overlay")) return;
+      resumeFn();
+    };
+    const onVis = () => { if (!document.hidden) onWake(); };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", onWake);
+    window.addEventListener("pageshow", onWake);
+    window.addEventListener("touchstart", onWake, { passive: true });
+    window.addEventListener("pointerdown", onWake, { passive: true });
+    const timer = setInterval(onWake, 3000);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", onWake);
+      window.removeEventListener("pageshow", onWake);
+      window.removeEventListener("touchstart", onWake);
+      window.removeEventListener("pointerdown", onWake);
+    };
+  };
+
   if (src.provider === "file") {
-    const vid = h("video", { class: opts.cinema ? "cx-hero-v" : "hero-frame", muted: true, autoplay: true, loop: true, playsinline: true, preload: "auto", src: src.id });
+    const vid = h("video", {
+      class: opts.cinema ? "cx-hero-v" : "hero-frame",
+      muted: true, autoplay: true, loop: true, playsinline: true,
+      preload: "auto", disablePictureInPicture: true, disableRemotePlayback: true,
+      tabindex: "-1", "aria-hidden": "true", src: src.id,
+    });
     vid.muted = true;
+    vid.defaultMuted = true;
+    vid.playsInline = true;
+    vid.loop = true;
+
+    const ensureFilePlaying = () => {
+      if (!alive || intentionallyPaused || document.hidden || document.querySelector(".overlay")) return;
+      if (vid.paused) {
+        vid.muted = true;
+        soundBtn.replaceChildren(icon("muted"));
+        vid.play().catch(() => {});
+      }
+    };
+
     vid.addEventListener("playing", () => {
+      if (!alive) return;
       vid.classList.add("on");
       if (opts.onVideoOn) opts.onVideoOn();
       else poster.style.opacity = "0";
       soundBtn.classList.remove("hidden");
     });
+    vid.addEventListener("ended", () => {
+      if (!alive) return;
+      vid.currentTime = start || 0;
+      vid.muted = true;
+      vid.play().catch(() => {});
+    });
+    vid.addEventListener("pause", () => {
+      if (!alive || intentionallyPaused) return;
+      vid.classList.remove("on");
+      if (opts.onVideoOff) opts.onVideoOff();
+      else poster.style.opacity = "1";
+      setTimeout(ensureFilePlaying, 250);
+    });
     if (start) vid.currentTime = start;
     media.append(vid);
     soundBtn.onclick = () => { vid.muted = !vid.muted; soundBtn.replaceChildren(icon(vid.muted ? "muted" : "sound")); };
-    heroPause = () => { try { vid.pause(); } catch {} };
-    heroResume = () => { if (alive) vid.play().catch(() => {}); };
-    heroCleanup = () => { alive = false; vid.pause(); vid.removeAttribute("src"); vid.load(); };
+    const unbindWake = bindWakeListeners(ensureFilePlaying);
+    heroPause = () => { intentionallyPaused = true; try { vid.pause(); } catch {} };
+    heroResume = () => { intentionallyPaused = false; ensureFilePlaying(); };
+    heroCleanup = () => { alive = false; unbindWake(); vid.pause(); vid.removeAttribute("src"); vid.load(); };
     return;
   }
 
@@ -877,22 +934,68 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
     media.append(holder);
     let player;
     let inView = true;
+    let firstPlay = true;
+    let showTimer = null;
+    let retryTimer = null;
+    let ytRef = null;
+
+    const showVideo = (delay = 0) => {
+      clearTimeout(showTimer);
+      showTimer = setTimeout(() => {
+        if (!alive || intentionallyPaused || !inView || document.querySelector(".overlay")) return;
+        holder.classList.add("on");
+        if (opts.onVideoOn) opts.onVideoOn();
+        else poster.style.opacity = "0";
+        soundBtn.classList.remove("hidden");
+      }, delay);
+    };
+    const hideVideo = () => {
+      clearTimeout(showTimer);
+      holder.classList.remove("on");
+      if (opts.onVideoOff) opts.onVideoOff();
+      else poster.style.opacity = "1";
+    };
+    const ensureYtPlaying = () => {
+      if (!alive || !player || intentionallyPaused || document.hidden || !inView || document.querySelector(".overlay")) return;
+      try {
+        const st = player.getPlayerState?.();
+        if (ytRef && (st === ytRef.PlayerState.PLAYING || st === ytRef.PlayerState.BUFFERING)) return;
+        player.mute?.();
+        soundBtn.replaceChildren(icon("muted"));
+        player.playVideo?.();
+      } catch {}
+    };
+
     loadYouTubeApi().then((YT) => {
       if (!alive) return;
+      ytRef = YT;
       player = new YT.Player("hero-yt", {
         videoId: src.id,
         playerVars: { autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: src.id, playsinline: 1, origin: location.origin, modestbranding: 1, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, start: start || 0 },
         events: {
-          onReady: (e) => { e.target.mute(); try { e.target.setPlaybackQuality("highres"); } catch {} e.target.playVideo(); },
+          onReady: (e) => {
+            try {
+              const ifr = e.target.getIframe?.();
+              if (ifr) { ifr.setAttribute("tabindex", "-1"); ifr.setAttribute("aria-hidden", "true"); }
+              e.target.mute();
+              e.target.setPlaybackQuality("highres");
+              e.target.playVideo();
+            } catch {}
+          },
           onStateChange: (e) => {
+            if (!alive) return;
             if (e.data === YT.PlayerState.PLAYING) {
-              setTimeout(() => {
-                if (!alive) return;
-                holder.classList.add("on");
-                if (opts.onVideoOn) opts.onVideoOn();
-                else poster.style.opacity = "0";
-                soundBtn.classList.remove("hidden");
-              }, 1200);
+              showVideo(firstPlay ? 1200 : 350);
+              firstPlay = false;
+            } else if (e.data === YT.PlayerState.ENDED) {
+              hideVideo();
+              try { e.target.mute(); e.target.seekTo(start || 0, true); e.target.playVideo(); } catch {}
+            } else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED || e.data === YT.PlayerState.UNSTARTED) {
+              hideVideo();
+              if (!intentionallyPaused && !document.hidden && inView && !document.querySelector(".overlay")) {
+                clearTimeout(retryTimer);
+                retryTimer = setTimeout(ensureYtPlaying, 300);
+              }
             }
           },
         },
@@ -903,18 +1006,31 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
         else { player.mute(); soundBtn.replaceChildren(icon("muted")); }
       };
     }).catch(() => {});
-    const io = new IntersectionObserver(([en]) => { inView = en.isIntersecting; try { inView && !document.querySelector(".overlay") ? player?.playVideo() : player?.pauseVideo(); } catch {} });
+
+    const io = new IntersectionObserver(([en]) => {
+      inView = en.isIntersecting;
+      if (inView && !intentionallyPaused && !document.querySelector(".overlay")) ensureYtPlaying();
+      else { hideVideo(); try { player?.pauseVideo(); } catch {} }
+    });
     io.observe(media);
-    heroPause = () => { try { player?.pauseVideo(); } catch {} };
-    heroResume = () => { if (alive && inView) try { player?.playVideo(); } catch {} };
-    heroCleanup = () => { alive = false; io.disconnect(); try { player?.destroy(); } catch {} };
+    const unbindWake = bindWakeListeners(ensureYtPlaying);
+    heroPause = () => { intentionallyPaused = true; hideVideo(); try { player?.pauseVideo(); } catch {} };
+    heroResume = () => { intentionallyPaused = false; ensureYtPlaying(); };
+    heroCleanup = () => {
+      alive = false;
+      clearTimeout(showTimer);
+      clearTimeout(retryTimer);
+      unbindWake();
+      io.disconnect();
+      try { player?.destroy(); } catch {}
+    };
     return;
   }
 
   if (src.provider === "vimeo") {
     const fr = h("div", { class: opts.cinema ? "cx-hero-ytwrap" : "hero-frame" }, h("iframe", {
       src: `https://player.vimeo.com/video/${src.id}?background=1&autoplay=1&loop=1&muted=1&quality=1080p${src.hash ? "&h=" + src.hash : ""}`,
-      allow: "autoplay; fullscreen", title: "Vídeo de fundo", tabindex: "-1" }));
+      allow: "autoplay; fullscreen", title: "Vídeo de fundo", tabindex: "-1", "aria-hidden": "true" }));
     media.append(fr);
     setTimeout(() => {
       if (!alive) return;
