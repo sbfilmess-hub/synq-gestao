@@ -150,10 +150,17 @@ function authError(e) {
 /* ===================== roteamento ===================== */
 function route() {
   stopHero();
+  stopTV();
   const hash = location.hash.replace(/^#\/?/, "");
-  if (!currentUser) return renderLogin();
   const [page, id] = hash.split("/");
+  if (!currentUser) {
+    if (page === "tv") return startTV();
+    return renderLogin();
+  }
+  if (currentUser.isAnonymous) return renderTV();
+  if (page === "parear" && id) return pairFromLink(id);
   if (isAdmin) {
+    if (page === "todos") return renderAll({ asAdmin: true });
     if (page === "galeria" && id) return renderGallery(id, true);
     if (page === "cliente" && id) return renderEditor(id);
     if (page === "novo") return renderEditor(null);
@@ -195,7 +202,8 @@ function renderLogin() {
         if (!v) { err.textContent = "Digite seu e-mail acima para receber o link de nova senha."; return; }
         try { await fb.sendPasswordResetEmail(fb.auth, v); toast("Se o e-mail estiver cadastrado, você receberá um link."); }
         catch (ex) { err.textContent = authError(ex); }
-      } }, "Esqueci minha senha")
+      } }, "Esqueci minha senha"),
+    h("a", { class: "link-btn", href: "#tv", style: { marginTop: "-6px" } }, "Abrir na TV")
   );
   mount(h("div", { class: "login" }, h("div", { class: "login-bg" }), form));
 }
@@ -219,12 +227,13 @@ function topbar(label, extra = []) {
 let heroCleanup = null;
 function stopHero() { if (heroCleanup) { heroCleanup(); heroCleanup = null; } }
 
-async function renderGallery(uid, asAdmin) {
+async function renderGallery(uid, asAdmin, tvMode = false) {
   mount(h("div", { class: "boot" }, h("div", { class: "spinner" })));
   let data;
   try {
     const snap = await fb.getDoc(fb.doc(fb.db, "galleries", uid));
     if (!snap.exists()) {
+      if (tvMode) return renderTVPairing("Esta galeria não está mais disponível.");
       return mount(topbar(currentUser.email), h("div", { class: "center-msg" }, h("div", {},
         h("h2", {}, "Sua galeria está sendo preparada"),
         h("p", {}, "Assim que seus filmes estiverem prontos, eles aparecerão aqui. Qualquer dúvida, fale com a SB Filmes."))));
@@ -256,11 +265,12 @@ async function renderGallery(uid, asAdmin) {
   const heroV = heroItem ? parseVideo(heroItem.url) : null;
   const heroDl = heroItem ? downloadUrl(heroItem) : "";
   const heroBar = h("div", { class: "hero-bar" },
-    heroV ? castButton(heroV, () => document.querySelector("video.hero-frame")) : h("span"),
+    tvMode ? h("button", { class: "pill-btn", onclick: disconnectTV }, icon("tv"), "Desconectar")
+      : h("button", { class: "pill-btn", title: "Assistir na TV", "aria-label": "Assistir na TV", onclick: () => openTVModal(asAdmin ? uid : currentUser.uid) }, icon("tv"), "TV"),
     h("div", { class: "hero-bar-right" },
       soundBtn,
-      heroDl ? h("a", { class: "round-btn", href: heroDl, target: "_blank", rel: "noopener", download: "", title: "Baixar em alta qualidade", "aria-label": "Baixar em alta qualidade" }, icon("down")) : null,
-      h("button", { class: "round-btn", title: "Compartilhar", "aria-label": "Compartilhar", onclick: () => shareGallery(heroItem) }, icon("share"))));
+      heroDl && !tvMode ? h("a", { class: "round-btn", href: heroDl, target: "_blank", rel: "noopener", download: "", title: "Baixar em alta qualidade", "aria-label": "Baixar em alta qualidade" }, icon("down")) : null,
+      !tvMode ? h("button", { class: "round-btn", title: "Compartilhar", "aria-label": "Compartilhar", onclick: () => shareGallery(heroItem) }, icon("share")) : null));
   const filmsAnchor = h("div", { id: "filmes" });
 
   const hero = h("section", { class: "ed-hero" }, media,
@@ -287,13 +297,14 @@ async function renderGallery(uid, asAdmin) {
   const footer = h("footer", { class: "ed-footer" },
     h("div", { class: "ed-brand" }, "SB FILMES"),
     h("div", {}, couple + (data.date ? " · " + formatDate(data.date) : "")),
-    h("button", { class: "ed-link", onclick: () => fb.signOut(fb.auth) }, "Sair"));
+    tvMode ? null : h("button", { class: "ed-link", onclick: () => fb.signOut(fb.auth) }, "Sair"));
 
   mount(bar, hero, films, msg, footer);
+  if (tvMode) setTimeout(() => document.querySelector(".ver-btn")?.focus(), 400);
 }
 
-function buildRow(title, items, heroItem) {
-  const track = h("div", { class: "row-track" });
+function buildRow(title, items, heroItem, opts = {}) {
+  const track = h("div", { class: "row-track" + (opts.forceRow ? " force-row" : "") });
   items.forEach((it) => {
     const dl = downloadUrl(it);
     const card = h("div", { class: "ed-card" },
@@ -536,6 +547,233 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("mousedown", () => document.body.classList.remove("tv-nav"));
 
+/* ===================== galeria completa ===================== */
+const CATEGORIES = [
+  ["Filmes completos", (t) => t.includes("complet") || t === "filme"],
+  ["Cerimônias na íntegra", (t) => t.includes("cerim")],
+  ["Pré-weddings", (t) => t.includes("pre wedding") || t.includes("pre-wedding") || t.includes("prewedding")],
+  ["Trailers", (t) => t.includes("trailer") || t.includes("teaser")],
+  ["Making of", (t) => t.includes("making")],
+  ["Festas", (t) => t.includes("festa") || t.includes("recep")],
+];
+const norm = (t) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+function categoryOf(title) {
+  const t = norm(title);
+  for (const [name, test] of CATEGORIES) if (test(t)) return name;
+  return "Outros filmes";
+}
+
+async function renderAll({ asAdmin = false, tvMode = false } = {}) {
+  mount(h("div", { class: "boot" }, h("div", { class: "spinner" })));
+  let galleries = [];
+  try {
+    const snap = await fb.getDocs(fb.collection(fb.db, "galleries"));
+    galleries = snap.docs.map((d) => ({ uid: d.id, ...d.data() }))
+      .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  } catch (e) {
+    if (tvMode) return renderTVPairing("A conexão desta TV expirou.");
+    return mount(h("div", { class: "center-msg" }, h("div", {}, h("h2", {}, "Não foi possível abrir"), h("p", {}, authError(e)))));
+  }
+  document.title = `Galeria completa · ${BRAND}`;
+
+  // todos os vídeos com o casal
+  const all = [];
+  for (const g of galleries) {
+    for (const v of g.videos || []) {
+      if (!parseVideo(v.url)) continue;
+      all.push({ ...v, couple: g.coupleName || "Casal", gid: g.uid, gdate: g.date || "", category: categoryOf(v.title) });
+    }
+  }
+  const featuredG = galleries.find((g) => (g.videos || []).some((v) => parseVideo(v.url)));
+  const heroItem = featuredG ? ((featuredG.videos || []).find((v) => v.id === featuredG.heroId) || featuredG.videos[0]) : null;
+
+  // hero
+  const media = h("div", { class: "hero-media" });
+  const poster = h("div", { class: "hero-poster" });
+  const cover = featuredG ? (safeUrl(featuredG.heroCover) || (heroItem ? coverOf(heroItem) : "")) : "";
+  if (cover) poster.style.backgroundImage = bgUrl(cover); else poster.style.background = "radial-gradient(ellipse at 50% 40%, #3a2f24, #000 70%)";
+  media.append(poster);
+  const soundBtn = h("button", { class: "round-btn hidden", title: "Som do filme de fundo", "aria-label": "Ativar som" }, icon("muted"));
+  const hero = h("section", { class: "ed-hero" }, media,
+    h("div", { class: "ed-studio" }, "SB Filmes"),
+    h("div", { class: "ed-center" },
+      h("h1", { class: "ed-title" }, "Nossos filmes"),
+      h("div", { class: "ed-date" }, `${galleries.length} ${galleries.length === 1 ? "casal" : "casais"}  ·  ${all.length} ${all.length === 1 ? "filme" : "filmes"}`),
+      heroItem ? h("button", { class: "ver-btn", onclick: () => openPlayer({ ...heroItem, title: `${featuredG.coupleName} · ${heroItem.title}` }) }, icon("play"), "Ver") : null),
+    h("div", { class: "hero-bar" },
+      tvMode ? h("button", { class: "pill-btn", onclick: disconnectTV }, icon("tv"), "Desconectar")
+        : h("button", { class: "pill-btn", onclick: () => openTVModal("ALL") }, icon("tv"), "TV"),
+      h("div", { class: "hero-bar-right" }, soundBtn,
+        asAdmin ? h("a", { class: "pill-btn", href: "#/", style: { height: "48px" } }, "Painel") : null)));
+  const bg = featuredG ? (parseVideo(featuredG.heroBackground || "") || (heroItem ? parseVideo(heroItem.url) : null)) : null;
+  if (bg) startHeroBackground(bg, media, poster, soundBtn, 0);
+
+  // controles: por categoria / por casal + busca
+  let mode = "cat";
+  const sections = h("div", {});
+  const search = h("input", { type: "search", class: "all-search", placeholder: "Buscar casal…", "aria-label": "Buscar casal" });
+  const tabCat = h("button", { class: "all-tab on", onclick: () => { mode = "cat"; draw(); } }, "Por categoria");
+  const tabCouple = h("button", { class: "all-tab", onclick: () => { mode = "couple"; draw(); } }, "Por casal");
+  const controls = h("div", { class: "all-controls" }, h("div", { class: "all-tabs" }, tabCat, tabCouple), search);
+
+  const asCard = (v) => ({ ...v, title: v.couple, duration: [v.title, v.duration].filter(Boolean).join(" · ") });
+  function draw() {
+    tabCat.classList.toggle("on", mode === "cat");
+    tabCouple.classList.toggle("on", mode === "couple");
+    const q = norm(search.value);
+    const items = all.filter((v) => !q || norm(v.couple).includes(q));
+    const groups = new Map();
+    if (mode === "cat") {
+      const order = [...CATEGORIES.map((c) => c[0]), "Outros filmes"];
+      for (const name of order) groups.set(name, []);
+      for (const v of items) groups.get(v.category).push(asCard(v));
+    } else {
+      for (const g of galleries) {
+        const list = items.filter((v) => v.gid === g.uid);
+        if (list.length) groups.set(g.coupleName + (g.date ? "  ·  " + formatDate(g.date) : ""), list);
+      }
+    }
+    const out = [];
+    for (const [name, list] of groups) {
+      if (!list.length) continue;
+      out.push(h("section", { class: "ed-films all-section" },
+        h("div", { class: "ed-films-head" }, h("span", {}, name), h("span", { class: "ed-count" }, String(list.length).padStart(2, "0"))),
+        buildRow("", list, null, { forceRow: true })));
+    }
+    sections.replaceChildren(...(out.length ? out : [h("div", { class: "empty-row", style: { marginTop: "30px" } }, q ? "Nenhum casal encontrado." : "Nenhum filme publicado ainda.")]));
+  }
+  search.addEventListener("input", draw);
+  draw();
+
+  const footer = h("footer", { class: "ed-footer" },
+    h("div", { class: "ed-brand" }, "SB FILMES"),
+    h("div", {}, "Galeria completa"),
+    asAdmin ? h("a", { class: "ed-link", href: "#/" }, "Voltar ao painel") : null);
+  mount(hero, h("div", { class: "all-wrap" }, controls, sections), footer);
+  if (tvMode) setTimeout(() => document.querySelector(".ver-btn")?.focus(), 400);
+}
+
+/* ===================== modo TV (site rodando na TV) ===================== */
+let tvUnsub = null;
+function stopTV() { if (tvUnsub) { tvUnsub(); tvUnsub = null; } }
+const TV_URL = () => location.origin + location.pathname + "#tv";
+const PAIR_URL = (code) => location.origin + location.pathname + "#/parear/" + code;
+
+async function startTV() {
+  mount(h("div", { class: "boot" }, h("div", { class: "boot-logo" }, "SB ", h("span", {}, "FILMES")), h("div", { class: "spinner" })));
+  try { await fb.signInAnonymously(fb.auth); }
+  catch (e) {
+    mount(h("div", { class: "center-msg" }, h("div", {}, h("h2", {}, "Modo TV indisponível"), h("p", {}, "Não foi possível iniciar o modo TV. Tente novamente em instantes."))));
+  }
+}
+
+function renderTV() {
+  stopTV();
+  mount(h("div", { class: "boot" }, h("div", { class: "boot-logo" }, "SB ", h("span", {}, "FILMES")), h("div", { class: "spinner" })));
+  let shown = "";
+  tvUnsub = fb.onSnapshot(fb.doc(fb.db, "tvLinks", currentUser.uid), (snap) => {
+    const d = snap.exists() ? snap.data() : null;
+    const valid = d && d.expires?.toMillis && d.expires.toMillis() > Date.now();
+    const key = valid ? d.gallery : "pair";
+    if (key === shown) return;
+    shown = key;
+    stopHero();
+    if (!valid) return renderTVPairing();
+    document.body.classList.add("tv-nav");
+    if (d.gallery === "ALL") renderAll({ tvMode: true });
+    else renderGallery(d.gallery, false, true);
+  }, () => renderTVPairing());
+}
+
+async function loadQR() {
+  if (window.qrcode) return window.qrcode;
+  await new Promise((res, rej) => document.head.append(h("script", { src: "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js", onload: res, onerror: rej })));
+  return window.qrcode;
+}
+
+async function renderTVPairing(note) {
+  let code = "";
+  for (let i = 0; i < 6 && !code; i++) {
+    const c = String(Math.floor(100000 + Math.random() * 900000));
+    try {
+      await fb.setDoc(fb.doc(fb.db, "tvPairs", c), { tvUid: currentUser.uid, createdAt: fb.serverTimestamp() });
+      code = c;
+    } catch {}
+  }
+  const qrBox = h("div", { class: "tv-qr" });
+  mount(h("div", { class: "tv-pair" },
+    h("div", { class: "tv-pair-card" },
+      h("div", { class: "boot-logo" }, "SB ", h("span", {}, "FILMES")),
+      note ? h("p", { class: "tv-note" }, note) : null,
+      h("h2", {}, "Conecte esta TV à sua galeria"),
+      h("div", { class: "tv-pair-grid" },
+        qrBox,
+        h("div", { class: "tv-steps" },
+          h("p", {}, "1. Aponte a câmera do celular para o QR code"),
+          h("p", {}, "2. Entre com seu e-mail e senha no celular"),
+          h("p", {}, "Ou, no site, toque em TV e digite o código:"),
+          h("div", { class: "tv-code" }, code ? code.replace(/(\d{3})(\d{3})/, "$1 $2") : "— — —"))))));
+  if (code) {
+    try {
+      const qrcode = await loadQR();
+      const qr = qrcode(0, "M"); qr.addData(PAIR_URL(code)); qr.make();
+      qrBox.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    } catch { qrBox.textContent = ""; }
+  }
+}
+
+async function disconnectTV() {
+  if (!confirm("Desconectar esta TV da galeria?")) return;
+  try { await fb.deleteDoc(fb.doc(fb.db, "tvLinks", currentUser.uid)); } catch {}
+}
+
+async function linkTV(code, gallery) {
+  const clean = String(code || "").replace(/\D/g, "");
+  if (clean.length !== 6) throw new Error("Código inválido. Ele tem 6 números.");
+  const pair = await fb.getDoc(fb.doc(fb.db, "tvPairs", clean));
+  if (!pair.exists()) throw new Error("Código não encontrado. Confira o número que aparece na TV.");
+  const expires = fb.Timestamp.fromDate(new Date(Date.now() + 30 * 24 * 3600 * 1000));
+  await fb.setDoc(fb.doc(fb.db, "tvLinks", pair.data().tvUid), { gallery, expires, linkedAt: fb.serverTimestamp() });
+}
+
+function openTVModal(gallery) {
+  let ov;
+  const err = h("div", { class: "error-msg" });
+  const input = h("input", { inputmode: "numeric", maxlength: "7", placeholder: "000 000", class: "tv-input", "aria-label": "Código da TV" });
+  const btn = h("button", { class: "ver-btn", style: { marginTop: "4px" }, onclick: async () => {
+    err.textContent = ""; btn.disabled = true;
+    try { await linkTV(input.value, gallery); closeOverlay(ov); toast("TV conectada! A galeria já está abrindo nela."); }
+    catch (e) { err.textContent = e.message?.startsWith("Código") ? e.message : authError(e); }
+    btn.disabled = false;
+  } }, icon("tv"), "Conectar");
+  const d = h("div", { class: "dialog tv-dialog" },
+    h("button", { class: "icon-btn close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
+    h("h3", {}, "Assistir na TV"),
+    h("p", {}, "Na TV, abra o navegador de internet e acesse:"),
+    h("div", { class: "tv-url" }, TV_URL().replace(/^https:\/\//, "")),
+    h("p", {}, "Aparecerá um QR code e um código. Aponte a câmera do celular para o QR code, ou digite o código aqui:"),
+    input, err, btn,
+    h("p", { class: "note" }, "Depois de conectada, a TV abre direto na galeria sempre que você acessar esse endereço, por 30 dias. Navegue com as setas e o OK do controle."));
+  ov = overlay(d);
+  setTimeout(() => input.focus(), 100);
+}
+
+async function pairFromLink(code) {
+  mount(h("div", { class: "center-msg" }, h("div", {}, h("div", { class: "spinner" }))));
+  try {
+    await linkTV(code, isAdmin ? "ALL" : currentUser.uid);
+    mount(h("div", { class: "center-msg" }, h("div", {},
+      h("h2", {}, "TV conectada ✓"),
+      h("p", {}, isAdmin ? "A galeria completa já está abrindo na TV." : "Sua galeria já está abrindo na TV. Use as setas e o OK do controle para navegar."),
+      h("a", { class: "ver-btn", href: "#/", style: { textDecoration: "none" } }, "Voltar"))));
+  } catch (e) {
+    mount(h("div", { class: "center-msg" }, h("div", {},
+      h("h2", {}, "Não foi possível conectar"),
+      h("p", {}, e.message?.startsWith("Código") ? e.message : authError(e)),
+      h("a", { class: "ver-btn", href: "#/", style: { textDecoration: "none" } }, "Voltar"))));
+  }
+}
+
 /* ===================== admin: lista ===================== */
 async function renderAdmin() {
   document.title = `${BRAND} · Administração`;
@@ -547,6 +785,7 @@ async function renderAdmin() {
         h("div", {}, h("h1", {}, "Seus clientes"), h("p", {}, "Crie o acesso de cada casal e adicione os filmes quando estiverem prontos.")),
         h("div", { style: { display: "flex", gap: "10px", flexWrap: "wrap" } },
           h("div", { class: "field search" }, search),
+          h("button", { class: "btn btn-line", onclick: () => go("todos") }, icon("play"), "Galeria completa"),
           h("button", { class: "btn btn-gold", onclick: () => go("novo") }, "+ Novo cliente"))),
       grid));
 

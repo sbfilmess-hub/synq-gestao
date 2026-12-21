@@ -2,21 +2,37 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function isAdmin() {
-      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
-    }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function isAnon() { return request.auth.token.firebase.sign_in_provider == 'anonymous'; }
+    function tvDoc() { return get(/databases/$(database)/documents/tvLinks/$(request.auth.uid)).data; }
+    function tvOk() { return signedIn() && exists(/databases/$(database)/documents/tvLinks/$(request.auth.uid)) && tvDoc().expires > request.time; }
 
-    // Lista de administradores: cada um só consegue ler o próprio registro. Ninguém escreve pelo site.
     match /admins/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow write: if false;
     }
 
-    // Galeria de cada cliente: o documento tem o mesmo id do login do cliente.
+    // Galeria de cada cliente: só o próprio cliente lê; só o admin escreve.
+    // Uma TV conectada lê apenas a galeria à qual foi conectada (ou todas, se o admin conectou a galeria completa).
     match /galleries/{uid} {
-      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow list: if isAdmin();
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin() || (tvOk() && (tvDoc().gallery == uid || tvDoc().gallery == "ALL")));
+      allow list: if isAdmin() || (tvOk() && tvDoc().gallery == "ALL");
       allow create, update, delete: if isAdmin();
+    }
+
+    // Códigos de pareamento mostrados na TV.
+    match /tvPairs/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.tvUid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.tvUid == request.auth.uid;
+    }
+
+    // Ligação TV -> galeria. O cliente só liga a TV à própria galeria; o admin pode ligar a qualquer uma.
+    match /tvLinks/{tvUid} {
+      allow get: if signedIn() && (request.auth.uid == tvUid || isAdmin());
+      allow create, update: if signedIn() && request.resource.data.expires is timestamp
+        && (isAdmin() || (!isAnon() && request.resource.data.gallery == request.auth.uid));
+      allow delete: if signedIn() && (request.auth.uid == tvUid || isAdmin());
     }
 
     match /{document=**} {
