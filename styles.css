@@ -350,3 +350,5 @@ body, .ed-films, .ed-footer { background: #000; }
   .hero-bar { padding-top: max(18px, env(safe-area-inset-top)); }
 }
 @media (min-width: 1800px) { .ver-btn { height: 72px; font-size: 22px; padding: 0 56px; } .pill-btn, .round-btn { height: 60px; } .round-btn { width: 60px; } }
+.ed-admin { white-space: nowrap; }
+.ed-card-title, .ed-card-sub { text-shadow: 0 1px 8px rgba(0,0,0,.7); }
