@@ -973,6 +973,7 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
     let stuckCount = 0;
     let remounts = 0;
     let errored = false;
+    let readyToShowAt = 0;
 
     const showVideo = (delay = 0) => {
       clearTimeout(showTimer);
@@ -986,6 +987,7 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
     };
     const hideVideo = () => {
       clearTimeout(showTimer);
+      readyToShowAt = 0;
       holder.classList.remove("on");
       if (opts.onVideoOff) opts.onVideoOff();
       else poster.style.opacity = "1";
@@ -997,10 +999,11 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
       const slot = h("div", { id: "hero-yt-" + Date.now() });
       holder.replaceChildren(slot);
       stuckCount = 0;
+      readyToShowAt = 0;
       player = new YT.Player(slot.id, {
         videoId: src.id,
         playerVars: {
-          autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: src.id,
+          autoplay: 1, mute: 1, controls: 0,
           playsinline: 1, origin: location.origin, modestbranding: 1,
           rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, vq: "hd2160", start: start || 0,
         },
@@ -1023,11 +1026,10 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
             if (e.data === YT.PlayerState.PLAYING) {
               stuckCount = 0;
               remounts = 0;
-              lockYtQuality(e.target, "highres");
-              showVideo(firstPlay ? 900 : 250);
+              const delay = firstPlay ? 3500 : 2800;
+              readyToShowAt = Date.now() + delay;
+              showVideo(delay);
               firstPlay = false;
-            } else if (e.data === YT.PlayerState.BUFFERING) {
-              lockYtQuality(e.target, "highres");
             } else if (e.data === YT.PlayerState.ENDED) {
               hideVideo();
               stuckCount = 0;
@@ -1038,14 +1040,6 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
                 clearTimeout(retryTimer);
                 retryTimer = setTimeout(ensureYtPlaying, 300);
               }
-            }
-          },
-          onPlaybackQualityChange: (e) => {
-            if (!alive) return;
-            const now = Date.now();
-            if (now - (e.target._lastQ || 0) > 1500) {
-              e.target._lastQ = now;
-              lockYtQuality(e.target, "highres");
             }
           },
           onError: () => {
@@ -1069,7 +1063,7 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
         const st = player.getPlayerState?.();
         if (st === ytRef.PlayerState.PLAYING) {
           stuckCount = 0;
-          if (!holder.classList.contains("on")) {
+          if (!holder.classList.contains("on") && Date.now() >= readyToShowAt) {
             holder.classList.add("on");
             if (opts.onVideoOn) opts.onVideoOn();
             else poster.style.opacity = "0";
