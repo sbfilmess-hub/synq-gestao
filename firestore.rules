@@ -18,6 +18,17 @@ service cloud.firestore {
       allow get: if true;
       allow list: if false;
       allow create, update, delete: if isAdmin();
+      // Empresas assinantes: só os próprios links. O galleryId começa com "emp_" para nunca alcançar uma galeria de /galleries nem 'ALL' pela TV.
+      allow create: if token.size() >= 24 && linkDaEmpresa(request.resource.data);
+      allow update: if resource.data.get('empresa', '') == request.resource.data.get('empresa', '') && linkDaEmpresa(request.resource.data);
+      allow delete: if resource.data.get('empresa', '') != '' && gere(resource.data.empresa);
+    }
+    function linkDaEmpresa(d) {
+      return d.get('empresa', '') is string && d.get('empresa', '') != '' && d.empresa != 'sbfilmes'
+        && gere(d.empresa) && ativa(d.empresa)
+        && d.galleryId is string && d.galleryId.matches('emp_' + d.empresa + '_[A-Za-z0-9]+')
+        && d.keys().hasOnly(['galleryId', 'empresa', 'marca', 'coupleName', 'date', 'venue', 'message', 'heroId', 'heroBackground', 'heroCover', 'heroStart', 'galleryPassword', 'videos', 'createdAt', 'updatedAt'])
+        && d.marca is string && d.marca.size() <= 120 && d.videos is list && d.videos.size() <= 100;
     }
 
     // Favoritos dos filmes salvos por galeria (apenas para tokens ativos, schema estrito).
@@ -27,7 +38,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['ids', 'updatedAt'])
         && request.resource.data.ids is list
         && request.resource.data.ids.size() <= 200;
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || (shareExists(token) && get(/databases/$(database)/documents/shares/$(token)).data.get('empresa', '') != '' && gere(get(/databases/$(database)/documents/shares/$(token)).data.empresa));
     }
 
     // Galeria de cada cliente (privada): só dono autenticado, admin ou TV pareada.
@@ -62,6 +73,84 @@ service cloud.firestore {
       allow get: if resource == null || !('expires' in resource.data) || resource.data.expires > request.time;
       allow create: if isAdmin();
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // ---------- Sistema de gestão: cada empresa só enxerga os próprios dados ----------
+    function empresaDe(e) { return get(/databases/$(database)/documents/empresas/$(e)).data; }
+    function ehMembro(e) { return signedIn() && !isAnon() && exists(/databases/$(database)/documents/empresas/$(e)/membros/$(request.auth.uid)); }
+    function papel(e) { return get(/databases/$(database)/documents/empresas/$(e)/membros/$(request.auth.uid)).data.papel; }
+    // Plano vencido ou bloqueado: a empresa continua lendo e exportando, mas não grava.
+    function ativa(e) { return empresaDe(e).status == 'ativa' && empresaDe(e).validade > request.time; }
+    function gere(e) { return ehMembro(e) && papel(e) in ['dono', 'gestor']; }
+    function daProducao(c) { return c in ['producao', 'agenda']; }
+    function colecaoValida(c) { return c in ['clientes', 'orcamentos', 'contratos', 'agenda', 'producao', 'parcelas', 'produtos', 'esteiras', 'documentos', 'modelos', 'config', 'galerias']; }
+
+    match /empresas/{e} {
+      allow get: if isAdmin() || ehMembro(e);
+      allow list, create, update: if isAdmin();
+      allow delete: if false;
+
+      match /membros/{uid} {
+        allow read: if ehMembro(e) || (signedIn() && uid == request.auth.uid);
+        // Entra com convite válido, usado na mesma gravação. O administrador só entra direto na própria empresa.
+        allow create: if signedIn() && !isAnon() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['nome', 'email', 'papel', 'convite', 'entrou']) && (
+          (isAdmin() && e == 'sbfilmes' && request.resource.data.papel == 'dono')
+          || (request.resource.data.convite is string
+              && get(/databases/$(database)/documents/convites/$(request.resource.data.convite)).data.usado == null
+              && get(/databases/$(database)/documents/convites/$(request.resource.data.convite)).data.expira > request.time
+              && get(/databases/$(database)/documents/convites/$(request.resource.data.convite)).data.empresa == e
+              && get(/databases/$(database)/documents/convites/$(request.resource.data.convite)).data.papel == request.resource.data.papel
+              && getAfter(/databases/$(database)/documents/convites/$(request.resource.data.convite)).data.usado == request.auth.uid));
+        allow update: if ehMembro(e) && papel(e) == 'dono' && uid != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['papel'])
+          && request.resource.data.papel in ['dono', 'gestor', 'producao'];
+        allow delete: if ehMembro(e) && papel(e) == 'dono' && uid != request.auth.uid;
+      }
+
+      match /{colecao}/{id} {
+        allow read: if colecaoValida(colecao) && ehMembro(e) && (papel(e) in ['dono', 'gestor'] || daProducao(colecao) || colecao == 'config');
+        allow write: if colecaoValida(colecao) && ehMembro(e) && ativa(e) && (papel(e) in ['dono', 'gestor'] || daProducao(colecao));
+      }
+    }
+
+    // Em qual empresa cada pessoa entra. Só vale para quem é membro dela.
+    match /usuarios/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['empresa'])
+        && existsAfter(/databases/$(database)/documents/empresas/$(request.resource.data.empresa)/membros/$(uid));
+    }
+
+    // Convites: código secreto, uso único, com validade.
+    match /convites/{codigo} {
+      allow get: if resource == null || (resource.data.usado == null && resource.data.expira > request.time);
+      allow create: if codigo.size() >= 24 && request.resource.data.usado == null
+        && request.resource.data.expira is timestamp && request.resource.data.expira < request.time + duration.value(31, 'd') && (
+          isAdmin()
+          || (ehMembro(request.resource.data.empresa) && papel(request.resource.data.empresa) == 'dono'
+              && ativa(request.resource.data.empresa)
+              && request.resource.data.papel in ['gestor', 'producao']));
+      allow update: if signedIn() && !isAnon() && resource.data.usado == null && resource.data.expira > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usado'])
+        && request.resource.data.usado == request.auth.uid;
+      allow delete: if isAdmin() || (ehMembro(resource.data.empresa) && papel(resource.data.empresa) == 'dono');
+    }
+
+    // Links enviados ao cliente: assinatura e formulário. Só abre quem tem o código; ninguém lista.
+    match /publicos/{token} {
+      allow get: if resource == null || gere(resource.data.empresa)
+        || (resource.data.expira > request.time && (resource.data.status == 'aberto' || resource.data.tipo == 'assinatura'));
+      allow list: if false;
+      allow create: if token.size() >= 24 && gere(request.resource.data.empresa) && ativa(request.resource.data.empresa)
+        && request.resource.data.status == 'aberto' && request.resource.data.tipo in ['assinatura', 'formulario']
+        && request.resource.data.expira is timestamp && !('resposta' in request.resource.data);
+      // O cliente responde uma única vez e não muda mais nada.
+      allow update: if resource.data.status == 'aberto' && resource.data.expira > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resposta', 'respondido'])
+        && request.resource.data.status == 'respondido' && request.resource.data.respondido == request.time
+        && request.resource.data.resposta is map && request.resource.data.resposta.size() <= 24
+        && request.resource.data.resposta.nome is string && request.resource.data.resposta.nome.size() >= 2 && request.resource.data.resposta.nome.size() <= 200;
+      allow delete: if gere(resource.data.empresa);
     }
 
     match /{document=**} {

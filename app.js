@@ -1,7 +1,12 @@
 import { firebaseConfig, googleDriveConfig } from "./firebase-config.js";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
-const BRAND = "SB Filmes";
+// filmes.html usa este mesmo código com a marca da empresa assinante. Em index.html, nada muda.
+const NEUTRA = document.documentElement.hasAttribute("data-neutra");
+const DEMO_G = NEUTRA && new URLSearchParams(location.search).has("demo"); // demonstração do sistema de gestão: lê só o que está neste navegador
+const demoShare = (t) => { let d; try { d = JSON.parse(localStorage.getItem("gestao-demo-galerias"))?.[t]; } catch {} return { exists: () => !!d, data: () => d }; };
+let BRAND = NEUTRA ? "Galeria" : "SB Filmes";
+const logoTxt = () => (NEUTRA ? [BRAND] : ["SB ", h("span", {}, "FILMES")]);
 
 const app = document.getElementById("app");
 let fb = null;          // { auth, db, fns... }
@@ -63,7 +68,7 @@ function toast(msg, err = false) {
   toastTimer = setTimeout(() => (t.className = "toast"), 3200);
 }
 
-const safeUrl = (u) => (typeof u === "string" && /^https:\/\//i.test(u.trim()) ? u.trim() : "");
+const safeUrl = (u) => (typeof u === "string" && (/^https:\/\//i.test(u.trim()) || (DEMO_G && u.startsWith("blob:"))) ? u.trim() : "");
 const bgUrl = (u) => (safeUrl(u) ? `url("${safeUrl(u).replace(/["\\\n\r]/g, "")}")` : "");
 
 function formatDate(iso) {
@@ -78,6 +83,7 @@ export function parseVideo(raw) {
   const url = (raw || "").trim();
   if (!url) return null;
   let m;
+  if (DEMO_G && url.startsWith("blob:")) return { provider: "file", id: url };
   // Somente Google Drive (e arquivos diretos). YouTube e Vimeo não são mais usados.
   // Google Drive
   m = url.match(/(?:drive\.google\.com\/(?:file\/d\/|open\?(?:.*&)?id=|uc\?(?:.*&)?id=)|drive\.usercontent\.google\.com\/download\?(?:.*&)?id=)([A-Za-z0-9_-]{20,})/);
@@ -228,7 +234,7 @@ function authError(e) {
 /* ===================== roteamento ===================== */
 const RESERVED_ROUTES = new Set(["", "admin", "tv", "parear", "convite", "galeria", "cliente", "novo", "todos", "g"]);
 const LAST_GALLERY_KEY = "sb-last-gallery";
-const SHARE_URL = (token) => location.origin + location.pathname + "#" + token;
+const SHARE_URL = (token) => location.origin + location.pathname + (DEMO_G ? "?demo=1" : "") + "#" + token;
 let pairingBusy = false;
 
 function closeAllOverlays() {
@@ -243,6 +249,7 @@ function route() {
   if (page === "convite" && id) return renderInvite(id);
   if (page === "g" && id) return renderDirectGallery(id);
   if (page && !RESERVED_ROUTES.has(page)) return renderDirectGallery(page);
+  if (NEUTRA && !["tv", "parear"].includes(page) && !IS_RECEIVER && (page === "admin" || !currentUser?.isAnonymous)) return renderPrivateHome(); // sem painel nesta página
   if (!currentUser) {
     if (page === "admin") return renderLogin();
     if (page === "tv" || IS_RECEIVER) return startTV();
@@ -310,7 +317,7 @@ async function installApp() {
   ov = overlay(d);
 }
 function maybeInstallBanner() {
-  if (isStandalone() || (!IS_IOS && !IS_ANDROID)) return;
+  if (NEUTRA || isStandalone() || (!IS_IOS && !IS_ANDROID)) return;
   try { if (localStorage.getItem("sb-install-dismissed")) return; } catch {}
   const close = () => { banner.remove(); try { localStorage.setItem("sb-install-dismissed", "1"); } catch {} };
   const banner = h("div", { class: "install-banner" },
@@ -357,14 +364,14 @@ function inviteBox(link, email, couple) {
 async function renderInvite(code) {
   document.title = `${BRAND} · Criar senha`;
   stopHero();
-  const box = h("div", { class: "login-card" }, h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")), h("div", { class: "spinner" }));
+  const box = h("div", { class: "login-card" }, h("div", { class: "logo" }, logoTxt()), h("div", { class: "spinner" }));
   mount(h("div", { class: "login" }, h("div", { class: "login-bg" }), box));
   let inv = null;
   let loadErr = null;
   try { const snap = await fb.getDoc(fb.doc(fb.db, "invites", code)); inv = snap.exists() ? snap.data() : null; }
   catch (e) { loadErr = e; }
   if (loadErr) {
-    box.replaceChildren(h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")),
+    box.replaceChildren(h("div", { class: "logo" }, logoTxt()),
       h("div", { class: "tagline" }, "Não foi possível abrir este convite."),
       h("p", { class: "note", style: { textAlign: "center" } }, authError(loadErr)),
       h("button", { class: "btn btn-gold", type: "button", onclick: () => renderInvite(code) }, "Tentar novamente"),
@@ -373,7 +380,7 @@ async function renderInvite(code) {
   }
   const valid = inv && (!inv.expires || inv.expires.toMillis() > Date.now());
   if (!valid) {
-    box.replaceChildren(h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")),
+    box.replaceChildren(h("div", { class: "logo" }, logoTxt()),
       h("div", { class: "tagline" }, "Este convite já foi usado ou expirou."),
       h("p", { class: "note", style: { textAlign: "center" } }, "Se você já criou sua senha, é só entrar. Esqueceu? Use “Esqueci minha senha”."),
       h("a", { class: "btn btn-gold", href: "#/", style: { textDecoration: "none", textAlign: "center" } }, "Entrar"));
@@ -413,7 +420,7 @@ async function renderInvite(code) {
         btn.disabled = false; btn.textContent = "Criar senha e assistir";
       }
     } },
-    h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")),
+    h("div", { class: "logo" }, logoTxt()),
     h("div", { class: "tagline" }, inv.couple ? `Olá, ${inv.couple}!` : "Bem-vindos!"),
     h("p", { class: "note", style: { textAlign: "center", margin: "0 0 6px" } }, "Crie sua senha para assistir aos seus filmes."),
     h("div", { class: "field" }, h("label", {}, "Seu e-mail de acesso"), user),
@@ -426,9 +433,9 @@ async function renderInvite(code) {
 function renderPrivateHome() {
   document.title = `${BRAND}`;
   mount(h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
-    h("div", { class: "boot-logo" }, "SB ", h("span", {}, "FILMES")),
+    h("div", { class: "boot-logo" }, logoTxt()),
     h("p", { style: { letterSpacing: ".08em", textTransform: "uppercase", fontSize: "12px", color: "#b9a07c" } }, "Entrega privada de filmes"),
-    h("p", {}, "Use o link exclusivo enviado pela SB Filmes para acessar sua galeria."),
+    h("p", {}, NEUTRA ? "Use o link exclusivo que você recebeu para acessar sua galeria." : "Use o link exclusivo enviado pela SB Filmes para acessar sua galeria."),
     h("a", { class: "cx-rodape-link", href: "#tv", style: { marginTop: "10px" } }, "Abrir na TV"))));
 }
 
@@ -443,7 +450,7 @@ function renderLogin() {
       try { await fb.signInWithEmailAndPassword(fb.auth, email.value.trim(), pass.value); }
       catch (ex) { err.textContent = authError(ex); btn.disabled = false; btn.textContent = "Entrar"; }
     } },
-    h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")),
+    h("div", { class: "logo" }, logoTxt()),
     h("div", { class: "tagline" }, "Painel administrativo"),
     h("div", { class: "field" }, h("label", { for: "email" }, "E-mail"), email),
     h("div", { class: "field" }, h("label", { for: "pass" }, "Senha"), pass),
@@ -461,7 +468,7 @@ function renderLogin() {
 /* ===================== topo ===================== */
 function topbar(label, extra = []) {
   const bar = h("header", { class: "topbar" },
-    h("a", { class: "logo", href: "#/", style: { textDecoration: "none" } }, "SB ", h("span", {}, "FILMES")),
+    h("a", { class: "logo", href: "#/", style: { textDecoration: "none" } }, logoTxt()),
     h("div", { class: "topbar-right" },
       ...extra,
       label ? h("span", { class: "who" }, label) : null,
@@ -540,15 +547,17 @@ async function renderDirectGallery(token) {
   document.title = `${BRAND} · Galeria`;
   mount(h("div", { class: "cx-loading" }, h("span", {}, "Abrindo a galeria…")));
   try {
-    const snap = await fb.getDoc(fb.doc(fb.db, "shares", token));
+    const snap = DEMO_G ? demoShare(token) : await fb.getDoc(fb.doc(fb.db, "shares", token));
     if (!snap.exists() || !snap.data()?.galleryId) {
       return mount(h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
-        h("div", { class: "boot-logo" }, "SB ", h("span", {}, "FILMES")),
+        h("div", { class: "boot-logo" }, logoTxt()),
         h("h2", {}, "Galeria não encontrada"),
-        h("p", {}, "Este link não está mais ativo ou foi substituído por um novo. Fale com a SB Filmes para receber o endereço atualizado."))));
+        h("p", {}, NEUTRA ? "Este link não está mais ativo ou foi substituído por um novo. Peça o endereço atualizado a quem enviou." : "Este link não está mais ativo ou foi substituído por um novo. Fale com a SB Filmes para receber o endereço atualizado."))));
     }
     const shareData = snap.data();
     const galleryId = shareData.galleryId;
+    if (!!shareData.empresa !== NEUTRA) return location.replace((shareData.empresa ? "filmes.html" : "./") + "#" + token); // cada galeria abre na página da própria marca
+    if (NEUTRA) BRAND = shareData.marca || "Galeria";
     try { localStorage.setItem(LAST_GALLERY_KEY, JSON.stringify({ token, galleryId })); } catch {}
     // Link direto é sempre isolado como visão do cliente (nunca exibe barra/links de admin)
     return renderGallery(galleryId, false, false, token, shareData);
@@ -561,6 +570,7 @@ async function renderDirectGallery(token) {
 }
 
 async function loadFavorites(galleryId, shareToken) {
+  if (DEMO_G) shareToken = "";
   let ids = [];
   try { ids = JSON.parse(localStorage.getItem("sb-favs-" + galleryId) || "[]"); } catch {}
   if (shareToken) {
@@ -575,6 +585,7 @@ async function loadFavorites(galleryId, shareToken) {
   return new Set(ids);
 }
 async function saveFavorites(galleryId, shareToken, favSet) {
+  if (DEMO_G) shareToken = "";
   const ids = [...favSet].slice(0, 200);
   try { localStorage.setItem("sb-favs-" + galleryId, JSON.stringify(ids)); } catch {}
   if (shareToken) {
@@ -657,7 +668,8 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
       const pw = h("input", { type: "password", placeholder: "Digite a senha", autocomplete: "off", required: true });
       const form = h("form", { class: "login-card", onsubmit: (e) => {
           e.preventDefault();
-          if (pw.value === data.galleryPassword) {
+          const limpa = (t) => String(t).trim().toLowerCase(); // copiar do WhatsApp costuma trazer espaço, e o celular põe maiúscula
+          if (limpa(pw.value) === limpa(data.galleryPassword)) {
             try { sessionStorage.setItem("sb-pass-" + uid, data.galleryPassword); } catch {}
             renderGallery(uid, asAdmin, tvMode, shareToken, data); // cliente do link direto não pode reler a galeria privada
           } else {
@@ -665,7 +677,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
             pw.select();
           }
         } },
-        h("div", { class: "logo" }, "SB ", h("span", {}, "FILMES")),
+        h("div", { class: "logo" }, logoTxt()),
         h("div", { class: "tagline" }, couple),
         h("p", { class: "note", style: { textAlign: "center", margin: 0 } }, "Esta galeria está protegida por senha."),
         h("div", { class: "field" }, h("label", {}, "Senha"), pw),
@@ -836,7 +848,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
     h("b", {}, BRAND),
     h("span", {}, "Entrega privada · " + couple + (data.date ? " · " + formatDate(data.date) : "")),
     h("div", { class: "cx-rodape-links" },
-      tvMode || isStandalone() ? null : h("button", { class: "cx-rodape-link", onclick: installApp }, "Adicionar à tela inicial"),
+      NEUTRA || tvMode || isStandalone() ? null : h("button", { class: "cx-rodape-link", onclick: installApp }, "Adicionar à tela inicial"),
       canLogout ? h("button", { class: "cx-rodape-link", onclick: () => fb.signOut(fb.auth) }, "Sair") : null));
 
   mount(bar, heroSection, msg, footer);
@@ -1576,7 +1588,7 @@ function castButton(v, getMedia) {
 
 async function shareGallery(item, shareToken = "") {
   const url = shareToken ? SHARE_URL(shareToken) : location.origin + location.pathname;
-  const data = { title: "SB Filmes", text: `Assista ${item?.title ? "ao " + item.title : "ao nosso filme"} na galeria SB Filmes`, url };
+  const data = { title: BRAND, text: `Assista ${item?.title ? "ao " + item.title : "ao nosso filme"} na galeria ${BRAND}`, url };
   try {
     if (navigator.share) { await navigator.share(data); return; }
   } catch (e) { if (e?.name === "AbortError") return; }
@@ -1754,7 +1766,7 @@ const PAIR_URL = (code) => location.origin + location.pathname + "#/parear/" + c
 
 async function startTV() {
   document.title = `${BRAND} · TV`;
-  mount(h("div", { class: "boot" }, h("div", { class: "boot-logo" }, "SB ", h("span", {}, "FILMES")), h("div", { class: "spinner" })));
+  mount(h("div", { class: "boot" }, h("div", { class: "boot-logo" }, logoTxt()), h("div", { class: "spinner" })));
   try { await fb.signInAnonymously(fb.auth); }
   catch (e) {
     mount(h("div", { class: "center-msg" }, h("div", {},
@@ -1767,7 +1779,7 @@ async function startTV() {
 function renderTV() {
   stopTV();
   document.title = `${BRAND} · TV`;
-  mount(h("div", { class: "boot" }, h("div", { class: "boot-logo" }, "SB ", h("span", {}, "FILMES")), h("div", { class: "spinner" })));
+  mount(h("div", { class: "boot" }, h("div", { class: "boot-logo" }, logoTxt()), h("div", { class: "spinner" })));
   let shown = "";
   tvUnsub = fb.onSnapshot(fb.doc(fb.db, "tvLinks", currentUser.uid), (snap) => {
     const d = snap.exists() ? snap.data() : null;
@@ -1780,6 +1792,7 @@ function renderTV() {
     cleanupPairCode();
     document.body.classList.add("tv-nav");
     if (d.gallery === "ALL") renderAll({ tvMode: true });
+    else if (d.neutra && d.shareToken) fb.getDoc(fb.doc(fb.db, "shares", d.shareToken)).then((s) => { if (!s.exists()) return renderTVPairing("Esta galeria não está mais disponível."); BRAND = s.data().marca || BRAND; renderGallery(d.gallery, false, true, d.shareToken, s.data()); }, () => renderTVPairing());
     else renderGallery(d.gallery, false, true);
   }, () => renderTVPairing());
 }
@@ -1812,7 +1825,7 @@ async function renderTVPairing(note) {
   } }, "Sair do modo TV");
   mount(h("div", { class: "tv-pair" },
     h("div", { class: "tv-pair-card" },
-      h("div", { class: "boot-logo" }, "SB ", h("span", {}, "FILMES")),
+      h("div", { class: "boot-logo" }, logoTxt()),
       note ? h("p", { class: "tv-note" }, note) : null,
       h("h2", {}, "Conecte esta TV à sua galeria"),
       code ? h("div", { class: "tv-pair-grid" },
@@ -2025,6 +2038,7 @@ async function linkTV(code, gallery, shareToken = "") {
   const expires = fb.Timestamp.fromDate(new Date(Date.now() + 30 * 24 * 3600 * 1000));
   const payload = { gallery, expires, linkedAt: fb.serverTimestamp() };
   if (shareToken) payload.shareToken = shareToken;
+  if (NEUTRA) payload.neutra = true;
   await fb.setDoc(fb.doc(fb.db, "tvLinks", pData.tvUid), payload);
 }
 
@@ -3630,7 +3644,7 @@ async function renderEditor(uid) {
 async function boot() {
   if (!firebaseConfig) {
     mount(h("div", { class: "center-msg" }, h("div", {},
-      h("div", { class: "boot-logo" }, "SB ", h("span", {}, "FILMES")),
+      h("div", { class: "boot-logo" }, logoTxt()),
       h("h2", {}, "Galeria em configuração"),
       h("p", {}, "Volte em alguns instantes."))));
     return;
