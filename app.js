@@ -639,7 +639,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
           e.preventDefault();
           if (pw.value === data.galleryPassword) {
             try { sessionStorage.setItem("sb-pass-" + uid, data.galleryPassword); } catch {}
-            renderGallery(uid, asAdmin, tvMode, shareToken);
+            renderGallery(uid, asAdmin, tvMode, shareToken, data); // cliente do link direto não pode reler a galeria privada
           } else {
             err.textContent = "Senha incorreta. Tente novamente.";
             pw.select();
@@ -1372,9 +1372,11 @@ function openPlayer(item, opts = {}) {
         videoEl.removeEventListener("error", nextSource);
         videoEl.pause(); videoEl.removeAttribute("src"); videoEl.load();
         videoEl = null;
-        setQPill?.("Drive");
         content.classList.add("leitor-drive");
-        if (!content.requestFullscreen) fsBtn.classList.add("hidden"); // iPhone: usar a tela cheia do próprio leitor
+        // o leitor do Drive já tem qualidade e tela cheia: a barra fica só com o que funciona aqui
+        qBtn.classList.add("hidden");
+        fsBtn.classList.add("hidden");
+        dlBtn?.setAttribute("target", "_blank"); // se o Drive recusar o download, o cliente não sai da galeria
         content.classList.remove("idle");
         wrap.replaceChildren(h("iframe", {
           src: playerEmbed(v), title: item.title || "Filme", allowfullscreen: true,
@@ -1577,6 +1579,7 @@ function openPlayer(item, opts = {}) {
     : null;
 
   const dl = downloadUrl(item);
+  let dlBtn = null;
   const closeBtn = h("button", { class: "cx-redondo", type: "button", "aria-label": "Fechar", title: "Fechar (Esc)", onclick: () => closeOverlay(ov, after) }, icon("close"));
   const tvOrAirplayBtn = h("button", {
     class: "cx-pilula cx-pl-ap",
@@ -1584,6 +1587,7 @@ function openPlayer(item, opts = {}) {
     title: "Assistir na TV",
     "aria-label": "Assistir na TV",
     onclick: async () => {
+      if (content.classList.contains("leitor-drive")) return openMirrorModal(); // arquivo bloqueado: só dá para espelhar
       if (videoEl && typeof videoEl.webkitShowPlaybackTargetPicker === "function") {
         try { return videoEl.webkitShowPlaybackTargetPicker(); } catch {}
       }
@@ -1601,10 +1605,11 @@ function openPlayer(item, opts = {}) {
   const actions = tvMode
     ? h("div", { class: "cx-pl-bts" }, playlistBtn, fsBtn, closeBtn)
     : h("div", { class: "cx-pl-bts" },
+        playlistBtn,
         showQualityBtn ? qBtn : null,
         tvOrAirplayBtn,
         fsBtn,
-        dl ? h("a", { class: "cx-redondo", href: dl, ...(isAutoDownloadUrl(dl) ? {} : { target: "_blank" }), rel: "noopener", download: "", title: "Baixar original em alta qualidade", "aria-label": "Baixar original", onclick: () => toast("Iniciando download em qualidade máxima…") }, icon("down")) : null,
+        dlBtn = !dl ? null : h("a", { class: "cx-redondo", href: dl, ...(isAutoDownloadUrl(dl) ? {} : { target: "_blank" }), rel: "noopener", download: "", title: "Baixar original em alta qualidade", "aria-label": "Baixar original", onclick: () => toast("Iniciando download em qualidade máxima…") }, icon("down")),
         closeBtn);
 
   content.append(
@@ -1985,6 +1990,19 @@ function openAirPlayModal() {
   ov = overlay(d);
 }
 
+function openMirrorModal() {
+  let ov;
+  const hint = IS_IOS
+    ? "Abra a Central de Controle do iPhone, toque em Espelhar Tela e escolha a sua TV. Depois volte aqui, dê play e vire o celular."
+    : (/Macintosh/.test(UA)
+        ? "Abra a Central de Controle do Mac (canto superior direito), clique em Espelhamento de Tela e escolha a sua TV."
+        : "Use a opção de transmitir ou espelhar a tela do seu aparelho e escolha a sua TV.");
+  ov = overlay(h("div", { class: "fp-caixa" },
+    h("button", { class: "close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
+    h("h3", {}, "Assistir na TV"),
+    h("div", { class: "fp-card" }, h("b", {}, "Espelhe a tela"), h("p", {}, hint)),
+    h("button", { class: "fp-close-txt", type: "button", onclick: () => closeOverlay(ov) }, "Fechar")));
+}
 function airplayButton(items) {
   const list = (items || []).filter((it) => streamUrl(it));
   if (!CAN_AIRPLAY || !list.length) return openAirPlayModal();

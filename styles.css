@@ -1016,8 +1016,10 @@ body, .ed-films, .ed-footer { background: #000; }
 .cx-pl-topo, .cx-pl-stage { min-width: 0; }
 .cx-player .cx-pl-titulo { min-width: 0; }
 @media (max-width: 640px) {
-  .cx-pl-stage { place-items: center; }
-  .cx-player.leitor-drive .cx-pl-box { height: auto; aspect-ratio: 16 / 9; }
+  .cx-player:not(.leitor-drive) .cx-pl-bts .cx-pl-list { display: none; }
+  .cx-player .cx-pl-bts .cx-pl-list { width: 40px; min-width: 40px; padding: 0; }
+  /* leitor do Drive usa toda a altura: os controles dele não cabem em uma faixa baixa */
+  .cx-player.leitor-drive .cx-pl-stage { place-items: stretch; }
 }
 /* celular deitado: vídeo ocupa a tela e a barra fica por cima */
 @media (orientation: landscape) and (max-height: 500px) {
