@@ -87,6 +87,13 @@ export function parseVideo(raw) {
   return null;
 }
 
+/* Vídeo de fundo: somente YouTube (não gasta a cota do Drive). Os filmes continuam só no Drive. */
+function parseBackground(raw) {
+  const url = (raw || "").trim();
+  const m = url.match(/^(?:https?:\/\/)?(?:(?:www\.|m\.)?youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/i);
+  return m ? { provider: "youtube", id: m[1] } : null;
+}
+
 function normalizeCoverUrl(u) {
   const clean = safeUrl(u);
   if (!clean) return "";
@@ -824,9 +831,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
   // fade-in cinematográfico (.pronta) + vídeo de fundo
   const markReady = () => heroSection.classList.add("pronta");
   setTimeout(markReady, 220);
-  const customBg = parseVideo(data.heroBackground || "");
-  const heroSrc = heroItem ? parseVideo(heroItem.url) : null;
-  const bgSource = customBg || (heroSrc && heroSrc.provider !== "drive" ? heroSrc : null);
+  const bgSource = parseBackground(data.heroBackground);
   if (bgSource) {
     startHeroBackground(bgSource, bgWrap, poster, soundBtn, data.heroStart || 0, {
       cinema: true,
@@ -918,198 +923,107 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
     };
   };
 
-  if (src.provider === "file" || src.provider === "drive") {
-    // O Drive às vezes recusa um endereço e aceita o outro: alterna entre os dois, com pausa, antes de desistir.
-    const bgUrls = src.provider === "drive"
-      ? [driveStreamUrl(src.id), driveAltUrl(src.id), driveStreamUrl(src.id), driveAltUrl(src.id)]
-      : [src.id];
-    const bgWaits = [0, 400, 8000, 20000];
-    let bgIdx = 0;
-    let bgTimer = null;
-    const mediaUrl = bgUrls[0];
-    if (!mediaUrl) return;
-    const vid = h("video", {
-      class: opts.cinema ? "cx-hero-v" : "hero-frame",
-      muted: true, autoplay: true, loop: true, playsinline: true,
-      preload: "auto", disablePictureInPicture: true, disableRemotePlayback: true,
-      crossorigin: src.provider === "drive" ? "anonymous" : null,
-      tabindex: "-1", "aria-hidden": "true", src: mediaUrl,
-    });
-    vid.muted = true;
-    vid.defaultMuted = true;
-    vid.playsInline = true;
-    vid.loop = true;
-
-    let failCount = 0;
-    let streamFailed = false;
-    const ensureFilePlaying = () => {
-      if (!alive || streamFailed || intentionallyPaused || document.hidden || document.querySelector(".overlay")) return;
-      if (!vid.paused && vid.readyState >= 2) {
-        failCount = 0;
-        vid.classList.add("on");
-        if (opts.onVideoOn) opts.onVideoOn();
-        else poster.style.opacity = "0";
-        soundBtn.classList.remove("hidden");
-        return;
-      }
-      if (vid.paused) {
-        vid.muted = true;
-        soundBtn.replaceChildren(icon("muted"));
-        vid.play().then(() => { failCount = 0; }).catch(() => {
-          failCount += 1;
-          if (failCount === 2) {
-            try { vid.load(); vid.play().catch(() => {}); } catch {}
-          }
-        });
-      }
-    };
-
-    vid.addEventListener("error", () => {
-      if (!alive) return;
-      streamFailed = true;
-      if (bgIdx < bgUrls.length - 1) {
-        bgIdx += 1;
-        clearTimeout(bgTimer);
-        bgTimer = setTimeout(() => {
-          if (!alive) return;
-          streamFailed = false;
-          failCount = 0;
-          vid.src = bgUrls[bgIdx];
-          if (start) vid.currentTime = start;
-          ensureFilePlaying();
-        }, bgWaits[bgIdx]);
-      }
-      vid.classList.remove("on");
-      if (opts.onVideoOff) opts.onVideoOff();
-      else poster.style.opacity = "1";
-      soundBtn.classList.add("hidden");
-    });
-    vid.addEventListener("playing", () => {
-      if (!alive || streamFailed) return;
-      failCount = 0;
-      vid.classList.add("on");
-      if (opts.onVideoOn) opts.onVideoOn();
-      else poster.style.opacity = "0";
-      soundBtn.classList.remove("hidden");
-    });
-    vid.addEventListener("timeupdate", () => {
-      if (!alive || streamFailed || intentionallyPaused) return;
-      const from = start || 0;
-      if ((vid.duration > 4 && vid.currentTime >= vid.duration - 0.35) || (opts.loopSec && vid.currentTime >= from + opts.loopSec)) {
-        vid.currentTime = from;
-      }
-    });
-    vid.addEventListener("ended", () => {
-      if (!alive || streamFailed) return;
-      vid.currentTime = start || 0;
-      vid.muted = true;
-      vid.play().catch(() => {});
-    });
-    vid.addEventListener("pause", () => {
-      if (!alive || streamFailed || intentionallyPaused) return;
-      vid.classList.remove("on");
-      if (opts.onVideoOff) opts.onVideoOff();
-      else poster.style.opacity = "1";
-      setTimeout(ensureFilePlaying, 250);
-    });
-    if (start) vid.currentTime = start;
-    media.append(vid);
-    soundBtn.onclick = () => { vid.muted = !vid.muted; soundBtn.replaceChildren(icon(vid.muted ? "muted" : "sound")); };
-    const unbindWake = bindWakeListeners(ensureFilePlaying, 1500);
-    heroPause = () => { intentionallyPaused = true; try { vid.pause(); } catch {} };
-    heroResume = () => { intentionallyPaused = false; failCount = 0; ensureFilePlaying(); };
-    heroCleanup = () => { alive = false; clearTimeout(bgTimer); unbindWake(); vid.pause(); vid.removeAttribute("src"); vid.load(); };
-    return;
-  }
-
   if (src.provider === "youtube") {
+    // A capa fica sempre por baixo. O vídeo só aparece tocando: parado, o YouTube desenha os botões dele por cima.
     const holder = h("div", { class: opts.cinema ? "cx-hero-ytwrap" : "hero-frame" });
     media.append(holder);
-    let player = null;
-    let firstPlay = true;
-    let showTimer = null;
-    let retryTimer = null;
-    let ytRef = null;
-    let stuckCount = 0;
-    let remounts = 0;
+    const COVER_MS = 3200;   // tempo que o YouTube leva para recolher título e botões depois do play
+    const from = start || 0;
+    let player = null, ytRef = null;
+    let showTimer = null, stallTimer = null, loopTimer = null;
     let errored = false;
-    let readyToShowAt = 0;
+    let clean = false;       // tocando sem interrupção há COVER_MS: nenhum botão na tela
+    let stuckCount = 0, remounts = 0;
 
-    const showVideo = (delay = 0) => {
-      clearTimeout(showTimer);
-      showTimer = setTimeout(() => {
-        if (!alive || intentionallyPaused || document.querySelector(".overlay")) return;
-        holder.classList.add("on");
-        if (opts.onVideoOn) opts.onVideoOn();
-        else poster.style.opacity = "0";
-        soundBtn.classList.remove("hidden");
-      }, delay);
+    const blocked = () => !alive || errored || intentionallyPaused || document.hidden || !!document.querySelector(".overlay");
+    const isPlaying = () => { try { return player?.getPlayerState?.() === ytRef.PlayerState.PLAYING; } catch { return false; } };
+
+    const showVideo = () => {
+      if (blocked() || !clean) return;
+      holder.classList.add("on");
+      opts.onVideoOn?.();
+      soundBtn.classList.remove("hidden");
     };
     const hideVideo = () => {
-      clearTimeout(showTimer);
-      readyToShowAt = 0;
       holder.classList.remove("on");
-      if (opts.onVideoOff) opts.onVideoOff();
-      else poster.style.opacity = "1";
+      opts.onVideoOff?.();
+    };
+    const interrupted = () => {
+      clearTimeout(showTimer); showTimer = null;
+      clearTimeout(stallTimer); stallTimer = null;
+      clean = false;
+      hideVideo();
+    };
+    const armShow = () => {
+      if (clean) return showVideo();
+      if (showTimer) return;
+      showTimer = setTimeout(() => {
+        showTimer = null;
+        if (!alive || !isPlaying()) return;
+        clean = true;
+        showVideo();
+      }, COVER_MS);
+    };
+
+    // O YouTube escolhe a qualidade pelo tamanho do quadro: monta em 4K (3840x2160) e reduz para caber.
+    const fitQuality = () => {
+      const ifr = holder.querySelector("iframe");
+      const w = holder.offsetWidth, hh = holder.offsetHeight;
+      if (!ifr || !w || !hh) return;
+      const k = Math.max(1, 3840 / w, 2160 / hh);
+      Object.assign(ifr.style, { width: w * k + "px", height: hh * k + "px", maxWidth: "none", transform: `scale(${1 / k})`, transformOrigin: "0 0" });
     };
 
     const mountYtPlayer = (YT) => {
       if (!alive || errored) return;
+      interrupted();
       try { player?.destroy(); } catch {}
       const slot = h("div", { id: "hero-yt-" + Date.now() });
       holder.replaceChildren(slot);
       stuckCount = 0;
-      readyToShowAt = 0;
-      player = new YT.Player(slot.id, {
+      const mine = player = new YT.Player(slot.id, {
+        width: 3840, height: 2160,
         videoId: src.id,
         playerVars: {
           autoplay: 1, mute: 1, controls: 0,
-          playsinline: 1, origin: location.origin, modestbranding: 1,
-          rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, vq: "hd2160", start: start || 0,
+          playsinline: 1, origin: location.origin,
+          rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, start: from,
         },
         events: {
           onReady: (e) => {
+            if (!alive || player !== mine) return;
             try {
               const ifr = e.target.getIframe?.();
               if (ifr) {
                 ifr.setAttribute("tabindex", "-1");
                 ifr.setAttribute("aria-hidden", "true");
-                ifr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
               }
+              fitQuality();
               e.target.mute();
-              lockYtQuality(e.target, "highres");
-              e.target.playVideo();
+              if (!blocked()) e.target.playVideo();
             } catch {}
           },
           onStateChange: (e) => {
-            if (!alive) return;
-            if (e.data === YT.PlayerState.PLAYING) {
+            if (!alive || player !== mine) return;
+            const S = YT.PlayerState;
+            if (e.data === S.PLAYING) {
               stuckCount = 0;
               remounts = 0;
-              const delay = firstPlay ? 3500 : 2800;
-              readyToShowAt = Date.now() + delay;
-              showVideo(delay);
-              firstPlay = false;
-            } else if (e.data === YT.PlayerState.ENDED) {
-              hideVideo();
-              stuckCount = 0;
-              try { e.target.mute(); e.target.seekTo(start || 0, true); e.target.playVideo(); } catch {}
-            } else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED || e.data === YT.PlayerState.UNSTARTED) {
-              hideVideo();
-              if (!intentionallyPaused && !document.hidden && !document.querySelector(".overlay")) {
-                clearTimeout(retryTimer);
-                retryTimer = setTimeout(ensureYtPlaying, 300);
-              }
+              clearTimeout(stallTimer); stallTimer = null;
+              armShow();
+            } else if (e.data === S.BUFFERING) {
+              // volta do loop é quase instantânea; se a internet travar, mostra a capa no lugar do círculo girando
+              if (!stallTimer) stallTimer = setTimeout(hideVideo, 900);
+            } else {
+              interrupted();
+              if (e.data === S.ENDED) { try { e.target.seekTo(from, true); } catch {} }
+              setTimeout(ensureYtPlaying, 60);
             }
           },
-          onError: () => {
-            errored = true;
-            hideVideo();
-          },
+          onError: () => { errored = true; interrupted(); soundBtn.classList.add("hidden"); },
         },
       });
       soundBtn.onclick = () => {
-        if (!player) return;
         try {
           if (player.isMuted()) { player.unMute(); player.setVolume(70); soundBtn.replaceChildren(icon("sound")); }
           else { player.mute(); soundBtn.replaceChildren(icon("muted")); }
@@ -1118,27 +1032,14 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
     };
 
     const ensureYtPlaying = () => {
-      if (!alive || errored || !ytRef || !player || intentionallyPaused || document.hidden || document.querySelector(".overlay")) return;
+      if (blocked() || !ytRef || !player) return;
       try {
         const st = player.getPlayerState?.();
-        if (st === ytRef.PlayerState.PLAYING) {
-          stuckCount = 0;
-          if (!holder.classList.contains("on") && Date.now() >= readyToShowAt) {
-            holder.classList.add("on");
-            if (opts.onVideoOn) opts.onVideoOn();
-            else poster.style.opacity = "0";
-            soundBtn.classList.remove("hidden");
-          }
-          const dur = player.getDuration?.() || 0;
-          const cur = player.getCurrentTime?.() || 0;
-          if (dur > 4 && cur >= dur - 1.5) {
-            player.seekTo?.(start || 0, true);
-          }
-          return;
-        }
+        if (st === undefined) return;   // ainda carregando
+        if (st === ytRef.PlayerState.PLAYING) { stuckCount = 0; armShow(); return; }
         if (st === ytRef.PlayerState.BUFFERING) return;
         stuckCount += 1;
-        if (stuckCount >= 2 && remounts < 4) {
+        if (stuckCount >= 5 && remounts < 4) {
           remounts += 1;
           mountYtPlayer(ytRef);
           return;
@@ -1155,8 +1056,21 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
       mountYtPlayer(YT);
     }).catch(() => {});
 
+    // Volta ao começo logo antes do fim: se chegasse ao fim, o YouTube mostraria a tela final com botões.
+    loopTimer = setInterval(() => {
+      try {
+        if (!isPlaying()) return;
+        const dur = player.getDuration?.() || 0;
+        if (dur > 2 && player.getCurrentTime() >= dur - 1) player.seekTo(from, true);
+      } catch {}
+    }, 150);
+
+    // Saiu do site: cobre com a capa. Voltou: se não parou, reaparece na hora; se o celular pausou, dá play de novo.
+    const onLeave = () => { if (document.hidden) hideVideo(); else { stuckCount = 0; remounts = 0; } };
+    document.addEventListener("visibilitychange", onLeave);
+    window.addEventListener("resize", fitQuality);
     const unbindWake = bindWakeListeners(ensureYtPlaying, 1000);
-    heroPause = () => { intentionallyPaused = true; hideVideo(); try { player?.pauseVideo(); } catch {} };
+    heroPause = () => { intentionallyPaused = true; interrupted(); try { player?.pauseVideo(); } catch {} };
     heroResume = () => {
       intentionallyPaused = false;
       stuckCount = 0;
@@ -1166,27 +1080,16 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
     heroCleanup = () => {
       alive = false;
       clearTimeout(showTimer);
-      clearTimeout(retryTimer);
+      clearTimeout(stallTimer);
+      clearInterval(loopTimer);
+      document.removeEventListener("visibilitychange", onLeave);
+      window.removeEventListener("resize", fitQuality);
       unbindWake();
       try { player?.destroy(); } catch {}
     };
     return;
   }
 
-  if (src.provider === "vimeo") {
-    const fr = h("div", { class: opts.cinema ? "cx-hero-ytwrap" : "hero-frame" }, h("iframe", {
-      src: `https://player.vimeo.com/video/${src.id}?background=1&autoplay=1&loop=1&muted=1&quality=4k${src.hash ? "&h=" + src.hash : ""}`,
-      allow: "autoplay; fullscreen", title: "Vídeo de fundo", tabindex: "-1", "aria-hidden": "true" }));
-    media.append(fr);
-    setTimeout(() => {
-      if (!alive) return;
-      fr.classList.add("on");
-      if (opts.onVideoOn) opts.onVideoOn();
-      else poster.style.opacity = "0";
-    }, 2500);
-    heroCleanup = () => { alive = false; };
-    return;
-  }
 }
 
 /* ----- player e overlays ----- */
@@ -1753,10 +1656,8 @@ async function renderAll({ asAdmin = false, tvMode = false } = {}) {
         : h("button", { class: "pill-btn", onclick: () => tvButton("ALL", all.map((v) => ({ ...v, title: `${v.couple} · ${v.title}` }))) }, icon("tv"), "TV"),
       h("div", { class: "hero-bar-right" }, soundBtn,
         asAdmin ? h("a", { class: "pill-btn", href: "#/", style: { height: "48px" } }, "Painel") : null)));
-  const ownBg = featuredG ? parseVideo(featuredG.heroBackground || "") : null;
-  const bg = ownBg || (featuredG && heroItem ? parseVideo(heroItem.url) : null);
-  // sem vídeo de fundo próprio, repete só os primeiros segundos do filme (poupa a cota do Drive)
-  if (bg) startHeroBackground(bg, media, poster, soundBtn, featuredG?.heroStart || 0, { loopSec: ownBg ? 0 : 12 });
+  const bg = featuredG ? parseBackground(featuredG.heroBackground) : null;
+  if (bg) startHeroBackground(bg, media, poster, soundBtn, featuredG.heroStart || 0);
 
   // controles: por categoria / por casal + busca
   let mode = "cat";
@@ -3442,10 +3343,7 @@ async function renderEditor(uid) {
     list);
 
   // ----- tela inicial (sem campos de link manual)
-  const bgFileInput = h("input", { type: "file", accept: "video/*", class: "hidden" });
-  const bgProgBox = h("div", { class: "hidden" });
   const bgStatus = h("span", { class: "drv-upload-hint" });
-  const bgUploadBtn = h("button", { class: "btn btn-line btn-sm", type: "button", onclick: () => bgFileInput.click() }, icon("upload"), "Subir vídeo de fundo");
   const bgRemoveBtn = h("button", {
     class: "btn btn-danger btn-sm",
     type: "button",
@@ -3454,59 +3352,40 @@ async function renderEditor(uid) {
       if (driveFileIdOf(oldBg) && !confirm("Remover o vídeo de fundo? O arquivo também será apagado do Google Drive.")) return;
       if (driveFileIdOf(oldBg)) driveDeleteFiles([oldBg]).catch(() => {});
       heroBackground = "";
-      bgProgBox.className = "hidden";
       markDirty();
       updBgCard();
       if (!isNew) { try { await persistAfterUpload(); toast("Vídeo de fundo removido."); } catch (e) { toast(authError(e), true); } }
     },
   }, "Remover");
   const updBgCard = () => {
-    const has = !!parseVideo(heroBackground);
+    const has = !!parseBackground(heroBackground);
     bgStatus.className = has ? "drv-ready" : "drv-upload-hint";
-    bgStatus.textContent = has ? "✓ Vídeo de fundo enviado" : "Usando o filme de destaque";
-    bgUploadBtn.replaceChildren(icon("upload"), has ? "Trocar vídeo" : "Subir vídeo de fundo");
-    bgRemoveBtn.classList.toggle("hidden", !has);
+    bgStatus.textContent = has ? "✓ Fundo pelo YouTube" : heroBackground ? "Fundo antigo do Drive (não aparece mais)" : "Usando a foto de capa";
+    bgRemoveBtn.classList.toggle("hidden", !heroBackground);
   };
   updBgCard();
 
-  bgFileInput.addEventListener("change", async () => {
-    const file = bgFileInput.files?.[0];
-    if (!file) return;
-    const couple = f.coupleName.value.trim();
-    if (!couple) { bgFileInput.value = ""; return toast("Preencha o nome do casal antes de enviar.", true); }
-    const ctrl = new AbortController();
-    bgUploadBtn.disabled = true;
-    renderUploadProgress(bgProgBox, { pct: 0, loaded: 0, total: file.size, speedBps: 0, etaSec: 0, pathLabel: `Galeria SB Filmes / ${couple} / Vídeo de Fundo`, stage: "Preparando pasta no Drive…" }, () => ctrl.abort());
+  // fundo por link do YouTube (não listado), sem gastar a cota do Drive
+  const bgLinkInput = h("input", { type: "url", placeholder: "https://youtu.be/…", "aria-label": "Link do YouTube para o fundo" });
+  const bgLinkBtn = h("button", { class: "btn btn-line btn-sm", type: "button", onclick: async () => {
+    const link = bgLinkInput.value.trim();
+    if (!parseBackground(link)) return toast("Cole um link do YouTube.", true);
+    const before = heroBackground;
+    heroBackground = link;
+    bgLinkBtn.disabled = true;
+    markDirty();
     try {
-      const res = await uploadFileToDrive({
-        file,
-        coupleName: couple,
-        videoCategory: "Vídeo de Fundo",
-        signal: ctrl.signal,
-        onProgress: (p) => renderUploadProgress(bgProgBox, p, p.pct < 100 ? () => ctrl.abort() : null),
-      });
-      if (driveFileIdOf(heroBackground) && driveFileIdOf(heroBackground) !== res.fileId) driveDeleteFiles([heroBackground]).catch(() => {});
-      heroBackground = res.viewUrl;
-      updBgCard();
-      markDirty();
-      if (!isNew) {
-        await persistAfterUpload();
-        toast(`Vídeo de fundo enviado para ${res.pathLabel} e salvo!`);
-      } else {
-        toast(`Vídeo de fundo enviado para ${res.pathLabel}!`);
-      }
-      bgProgBox.replaceChildren(
-        h("div", { class: "drv-prog-head" },
-          h("span", {}, `Salvo em: ${res.pathLabel}`),
-          h("a", { class: "link-btn", href: res.folderLink, target: "_blank", rel: "noopener" }, "Abrir pasta")));
+      if (!isNew) await persistAfterUpload();
+      bgLinkInput.value = "";
+      toast(isNew ? "Link pronto. Ele será salvo ao criar o cliente." : "Vídeo de fundo salvo!");
     } catch (e) {
-      if (e?.name === "AbortError") { bgProgBox.className = "hidden"; toast("Envio cancelado."); }
-      else { bgProgBox.className = "drv-prog"; bgProgBox.replaceChildren(h("div", { class: "drv-prog-err" }, e.message || "Falha ao enviar vídeo de fundo.")); toast(e.message || "Falha ao enviar vídeo de fundo.", true); }
+      heroBackground = before;
+      toast(authError(e), true);
     } finally {
-      bgUploadBtn.disabled = false;
-      bgFileInput.value = "";
+      bgLinkBtn.disabled = false;
+      updBgCard();
     }
-  });
+  } }, "Usar link");
 
   const covFileInput = h("input", { type: "file", accept: "image/*", class: "hidden" });
   const covThumb = h("div", { class: "drv-hero-thumb hidden" });
@@ -3578,8 +3457,8 @@ async function renderEditor(uid) {
         h("div", { class: "drv-hero-head" },
           h("b", {}, "Vídeo de fundo diferente"),
           bgStatus),
-        h("div", { class: "drv-actions" }, bgUploadBtn, bgRemoveBtn, bgFileInput),
-        bgProgBox),
+        h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center", marginTop: "10px" } }, h("div", { class: "field", style: { flex: "1 1 180px", minWidth: "0", margin: "0" } }, bgLinkInput), bgLinkBtn, bgRemoveBtn),
+        h("p", { class: "note", style: { margin: "8px 0 0" } }, "Link do YouTube, vídeo “Não listado”. Envie em 4K, sem áudio. Não gasta o limite do Drive.")),
       h("div", { class: "drv-hero-card" },
         h("div", { class: "drv-hero-head" },
           h("b", {}, "Foto de capa da tela inicial"),
@@ -3606,7 +3485,6 @@ async function renderEditor(uid) {
       updatedAt: fb.serverTimestamp(),
     };
     if (!payload.coupleName) return toast("Preencha o nome do casal.", true);
-    if (payload.heroBackground && !parseVideo(payload.heroBackground)) return toast("O link do vídeo de fundo da tela inicial não foi reconhecido.", true);
     if (payload.heroCover && !safeUrl(payload.heroCover)) return toast("O link da imagem de capa do fundo precisa começar com https://", true);
     const badCover = payload.videos.find((v) => v.cover && !safeUrl(v.cover));
     if (badCover) return toast(`A capa de “${badCover.title || "um vídeo"}” precisa começar com https://`, true);

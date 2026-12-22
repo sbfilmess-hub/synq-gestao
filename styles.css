@@ -440,7 +440,8 @@ body, .ed-films, .ed-footer { background: #000; }
 .cx-hero.pronta .cx-hero-v { opacity: 1; }
 .cx-hero-poster { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity 1.2s ease; }
 .cx-hero.pronta .cx-hero-poster { opacity: 1; }
-.cx-hero.video-on .cx-hero-poster { opacity: 0; }
+/* a capa fica sempre embaixo do vídeo: se ele parar, ela aparece na hora, sem os botões do player */
+.cx-hero-ytwrap:not(.on), div.hero-frame:not(.on) { transition: none !important; }
 @keyframes cx-ken { from { transform: scale(1); } to { transform: scale(1.06); } }
 .cx-hero.pronta:not(.video-on) .cx-hero-poster { animation: cx-ken 24s ease-in-out infinite alternate; }
 .cx-hero-ytwrap { position: absolute; top: 50%; left: 50%; width: 100vw; height: 56.25vw; min-height: 100%; min-width: 177.78vh; transform: translate(-50%, -50%) scale(1.12); opacity: 0; transition: opacity 1.2s ease; pointer-events: none; }
