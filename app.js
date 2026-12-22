@@ -1492,6 +1492,7 @@ function openPlayer(item, opts = {}) {
     onclick: async () => {
       if (content.classList.contains("leitor-drive")) return openMirrorModal(); // arquivo bloqueado: só dá para espelhar
       if (videoEl && typeof videoEl.webkitShowPlaybackTargetPicker === "function") {
+        if (!videoReady(videoEl)) return toast("O filme ainda está carregando. Toque em TV de novo em instantes.");
         try { return videoEl.webkitShowPlaybackTargetPicker(); } catch {}
       }
       if (videoEl?.remote?.prompt) {
@@ -1925,11 +1926,45 @@ function airplayButton(items) {
     });
   }
   apVideo._list = list;
-  const targetSrc = streamUrl(list[0]);
-  if (apVideo.src !== targetSrc) apVideo.src = targetSrc;
   if (apVideo.webkitCurrentPlaybackTargetIsWireless) return showAirRemote(list);
-  try { apVideo.webkitShowPlaybackTargetPicker(); }
+  const targetSrc = streamUrl(list[0]);
+  if (apVideo.src !== targetSrc || apVideo.error) apVideo.src = targetSrc;
+  if (videoReady(apVideo)) return pickTV(apVideo);
+  prepareTV(apVideo, list[0]);
+}
+/* A TV só recebe imagem se o vídeo já estiver carregado quando ela é escolhida
+   (no Mac, o Safari nem abre a lista de TVs antes disso). */
+const videoReady = (v) => !!v && !v.error && v.readyState >= 1 && v.videoWidth > 0;
+function pickTV(v) {
+  try { v.webkitShowPlaybackTargetPicker(); }
   catch { openAirPlayModal(); }
+}
+function prepareTV(v, item) {
+  let ov;
+  const events = ["loadedmetadata", "loadeddata", "resize", "error"];
+  const pickBtn = h("button", { class: "cx-play", type: "button", disabled: true, style: { width: "100%", justifyContent: "center", opacity: ".5" },
+    onclick: () => { pickTV(v); closeOverlay(ov, stop); } }, icon("airplay"), "Preparando o filme…");
+  const stop = () => { clearTimeout(timer); events.forEach((n) => v.removeEventListener(n, check)); heroResume?.(); };
+  const fail = () => { if (ov.isConnected) closeOverlay(ov, () => { stop(); openMirrorModal(); }); };
+  const check = () => {
+    if (v.error) return fail();
+    if (!videoReady(v)) return;
+    clearTimeout(timer);
+    pickBtn.disabled = false;
+    pickBtn.style.opacity = "";
+    pickBtn.replaceChildren(icon("airplay"), "Escolher a TV");
+  };
+  const timer = setTimeout(() => { if (!videoReady(v)) fail(); }, 15000);
+  events.forEach((n) => v.addEventListener(n, check));
+  heroPause?.();
+  ov = overlay(h("div", { class: "fp-caixa" },
+    h("button", { class: "close", "aria-label": "Fechar", onclick: () => closeOverlay(ov, stop) }, icon("close")),
+    h("h3", {}, "Assistir na TV"),
+    h("div", { class: "fp-card" }, h("b", {}, item.title || "Filme"), h("p", {}, "Assim que o filme estiver pronto, toque em Escolher a TV.")),
+    pickBtn), stop);
+  v.preload = "auto";
+  if (v.readyState < 1) v.load();
+  check();
 }
 
 function airplay(gallery, items, shareToken = "") {
