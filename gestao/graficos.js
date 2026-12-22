@@ -1,5 +1,5 @@
 // Gráficos em SVG: cores validadas para daltonismo, valores também em texto e em tabela.
-import { h, curto } from "./nucleo.js?v=6";
+import { h, curto } from "./nucleo.js?v=7";
 export const COR = ["#2f8552", "#3f78b5", "#c98a14", "#8a5bb0", "#c0562f"];
 export const VERDE = COR[0], AZUL = COR[1], OURO = COR[2], FERRO = COR[4];
 const NS = "http://www.w3.org/2000/svg";

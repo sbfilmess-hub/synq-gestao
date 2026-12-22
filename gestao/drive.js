@@ -1,7 +1,7 @@
 // Cada empresa envia para o PRÓPRIO Google Drive. A conexão automática (ponte) existe só para a SB Filmes e nunca é usada por outra empresa.
 // Envio para o Google Drive. Mesmo código do editor da galeria (app.js): pasta do casal, envio em partes, retomada e capa automática.
 import { googleDriveConfig } from "../firebase-config.js";
-import { h, meuToken, sess, cfg, daCasa, salvarCfg } from "./nucleo.js?v=6";
+import { h, meuToken, sess, cfg, daCasa, salvarCfg } from "./nucleo.js?v=7";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const DRIVE_CHUNK = 16 * 1024 * 1024; // 16 MB
@@ -400,13 +400,19 @@ async function queryUploadedOffset(sessionUri, total, token) {
   return null;
 }
 
+export async function lerEspaco(token = driveSession.token) {
+  const r = await fetch("https://www.googleapis.com/drive/v3/about?fields=storageQuota(limit,usage)", { headers: { Authorization: "Bearer " + token } }).catch(() => null);
+  if (r?.ok) { driveSession.quota = (await r.json()).storageQuota || null; saveDriveSession(); }
+}
+
 export async function uploadFileToDrive({ file, coupleName, videoCategory, nameSuffix = "", posterBlob = null, onProgress, signal }) {
   activeUploads += 1;
   let sessionUri = "";
   try {
     const token = await ensureDriveToken(), minha = chave, atual = async () => { if (chaveAtual() !== minha) throw new DOMException("Envio cancelado.", "AbortError"); return daCasa() ? ensureDriveToken() : isDriveConnected() ? driveSession.token : ""; };
-    const livre = Number(driveSession.quota?.limit) - Number(driveSession.quota?.usage);
-    if (livre < file.size) throw new Error(`O Drive ${driveSession.email} tem só ${fmtBytes(livre)} livres e este filme tem ${fmtBytes(file.size)}.`);
+    const sobra = () => Number(driveSession.quota?.limit) - Number(driveSession.quota?.usage); let livre = sobra();
+    if (livre < file.size) { await lerEspaco(token); livre = sobra(); }   // a pessoa pode ter liberado espaço depois de conectar
+    if (livre < file.size) throw new Error(livre <= 0 ? `O Drive ${driveSession.email} está cheio. Apague o que não usa e esvazie a lixeira do Drive, ou troque a conta em Configurações, Google Drive.` : `O Drive ${driveSession.email} tem só ${fmtBytes(livre)} livres e este filme tem ${fmtBytes(file.size)}.`);
     const { videoFolder, pathLabel } = await ensureClientVideoFolder(coupleName, videoCategory);
     const extMatch = (file.name || "").match(/(\.[A-Za-z0-9]{2,5})$/);
     const ext = extMatch ? extMatch[1].toLowerCase() : ".mp4";

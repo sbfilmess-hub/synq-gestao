@@ -1,12 +1,12 @@
 // Galeria de filmes dentro do sistema: ficha, editor, envio ao Drive, prévia e link do cliente.
-import { DEMO, $, h, hoje, dia, norm, cfg, colunas, ehFinal, db, vendidos, salvarReg, trocarTexto, novoId, galeria, contratoDaGaleria, ligarGaleria, tarefasDe, temGaleria, zap, daCasa, salvarCfg } from "./nucleo.js?v=6";
-import { ic, selo, toast, tentar, bt, bi, fechar, janela, perguntar, campo, cp, secao, copiar } from "./ui.js?v=6";
-import { ficha, cab, dado, dados, fonte, verContrato } from "./fichas.js?v=6";
+import { DEMO, $, h, hoje, dia, norm, cfg, colunas, ehFinal, db, vendidos, salvarReg, trocarTexto, novoId, galeria, contratoDaGaleria, ligarGaleria, tarefasDe, temGaleria, zap, daCasa, salvarCfg } from "./nucleo.js?v=7";
+import { ic, selo, toast, tentar, bt, bi, fechar, janela, perguntar, campo, cp, secao, copiar } from "./ui.js?v=7";
+import { ficha, cab, dado, dados, fonte, verContrato } from "./fichas.js?v=7";
 import { googleDriveConfig } from "../firebase-config.js";
-import { estadoDrive, connectGoogleDrive, desligarDrive, loadGisScript, quandoPedir, fmtBytes } from "./drive.js?v=6";
+import { estadoDrive, connectGoogleDrive, desligarDrive, loadGisScript, quandoPedir, fmtBytes } from "./drive.js?v=7";
 
 const TIPOS = ["Filme Completo", "Teaser", "Cerimônia na Íntegra", "Pré-Wedding", "Same Day", "Making Of", "Festa", "Recepção", "Votos", "Trailer"];
-const pasta = () => import("./drive.js?v=6");
+const pasta = () => import("./drive.js?v=7");
 
 /* ---------- links ---------- */
 const seguro = (u) => { u = String(u || "").trim(); return /^https:\/\//i.test(u) || (DEMO && u.startsWith("blob:")) ? u : ""; };
@@ -55,7 +55,7 @@ async function conectar(trocar) {
   toast("Google Drive conectado."); redesenhar();
 }
 let redesenhar = () => {}; export const aoLigarDrive = (f) => (redesenhar = f);
-const falhaDrive = (x) => { console.error(x); toast(x?.code === "plano" ? "O plano está vencido: não dá para gravar." : x?.message || "Não consegui conectar. Tente de novo."); };
+const falhaDrive = (x) => { console.error(x); toast(x?.code === "plano" ? "O plano está vencido ou bloqueado: não dá para gravar." : x?.message || "Não consegui conectar. Tente de novo."); };
 // Janela com o botão do Google. Várias telas podem pedir ao mesmo tempo: todas esperam a mesma resposta.
 let pedido = null;
 export function pedirDrive(trocar = false) {
@@ -68,12 +68,12 @@ export function pedirDrive(trocar = false) {
   }));
 }
 quandoPedir(() => pedirDrive());
-const espaco = (q) => (Number(q?.limit) ? `${fmtBytes(q.limit - q.usage)} livres de ${fmtBytes(q.limit)}` : q ? "Espaço sem limite definido" : "");
+const espaco = (q) => (Number(q?.limit) ? +q.usage >= +q.limit ? `Sem espaço livre: ${fmtBytes(q.usage)} usados de ${fmtBytes(q.limit)}` : `${fmtBytes(q.limit - q.usage)} livres de ${fmtBytes(q.limit)}` : q ? "Espaço sem limite definido" : "");
 export function painelDrive() {
-  const s = drive(), q = s.quota, p = Number(q?.limit) ? q.usage / q.limit * 100 : 0;
+  const s = drive(), q = s.quota, p = Number(q?.limit) ? q.usage / q.limit * 100 : 0, cheio = p >= 100;
   if (daCasa()) return [h("p", { class: "txt" }, "Sua conta conecta sozinha. Os filmes das suas galerias vão para o Drive da SB Filmes."), h("p", { class: "fraco" }, "As empresas assinantes usam o Drive delas e não têm acesso a este.")];
   if (!s.email) return [h("p", { class: "txt" }, "Conecte a conta do Google onde os filmes da sua empresa vão ficar guardados."), h("div", { class: "pe" }, bt("Conectar Google Drive", () => pedirDrive().catch(() => {}), "p", "pasta"))];
-  return [h("div", { class: "linha" }, h("span", {}, s.email, h("small", {}, s.ligado ? espaco(q) || "Conectado" : "Vai pedir uma confirmação no próximo envio")), selo(s.ligado ? "Conectado" : "Precisa confirmar", s.ligado ? "v" : "a")), p ? h("div", { class: "barra1" }, h("i", { style: `width:${Math.min(100, p)}%` })) : null,
+  return [h("div", { class: "linha" }, h("span", {}, s.email, h("small", {}, s.ligado ? espaco(q) || "Conectado" : "Vai pedir uma confirmação no próximo envio")), selo(cheio ? "Cheio" : s.ligado ? "Conectado" : "Precisa confirmar", cheio ? "r" : s.ligado ? "v" : "a")), p ? h("div", { class: "barra1" }, h("i", { style: `width:${Math.min(100, p)}%` + (cheio ? ";background:#b3402e" : "") })) : null, cheio && h("p", { class: "fraco" }, "Para enviar filmes, apague o que não usa e esvazie a lixeira do Drive, ou troque para uma conta com espaço."),
     h("div", { class: "pe" }, !s.ligado && bt("Confirmar agora", () => pedirDrive().catch(() => {}), "p"), s.pasta?.id && h("a", { class: "bt", href: s.pasta.webViewLink || `https://drive.google.com/drive/folders/${s.pasta.id}`, target: "_blank", rel: "noopener" }, "Abrir pasta no Drive"), bt("Trocar conta", () => pedirDrive(true).catch(() => {}), "vai"), bt("Desconectar", async () => { if (await perguntar("Desconectar o Google Drive?", "Os filmes que já estão nas galerias continuam funcionando. Para enviar novos, conecte de novo.", "Desconectar", "x")) tentar(async () => { demoLigado = false; if (DEMO) await salvarCfg({ driveEmail: "" }); else await desligarDrive(); redesenhar(); }, "Google Drive desconectado."); }, "x"))];
 }
 
