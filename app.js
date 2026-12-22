@@ -919,9 +919,14 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
   };
 
   if (src.provider === "file" || src.provider === "drive") {
-    const mediaUrl = src.provider === "drive"
-      ? `https://drive.usercontent.google.com/download?id=${src.id}&export=download&confirm=t`
-      : src.id;
+    // O Drive às vezes recusa um endereço e aceita o outro: alterna entre os dois, com pausa, antes de desistir.
+    const bgUrls = src.provider === "drive"
+      ? [driveStreamUrl(src.id), driveAltUrl(src.id), driveStreamUrl(src.id), driveAltUrl(src.id)]
+      : [src.id];
+    const bgWaits = [0, 400, 8000, 20000];
+    let bgIdx = 0;
+    let bgTimer = null;
+    const mediaUrl = bgUrls[0];
     if (!mediaUrl) return;
     const vid = h("video", {
       class: opts.cinema ? "cx-hero-v" : "hero-frame",
@@ -962,6 +967,18 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
     vid.addEventListener("error", () => {
       if (!alive) return;
       streamFailed = true;
+      if (bgIdx < bgUrls.length - 1) {
+        bgIdx += 1;
+        clearTimeout(bgTimer);
+        bgTimer = setTimeout(() => {
+          if (!alive) return;
+          streamFailed = false;
+          failCount = 0;
+          vid.src = bgUrls[bgIdx];
+          if (start) vid.currentTime = start;
+          ensureFilePlaying();
+        }, bgWaits[bgIdx]);
+      }
       vid.classList.remove("on");
       if (opts.onVideoOff) opts.onVideoOff();
       else poster.style.opacity = "1";
@@ -977,8 +994,9 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
     });
     vid.addEventListener("timeupdate", () => {
       if (!alive || streamFailed || intentionallyPaused) return;
-      if (vid.duration > 4 && vid.currentTime >= vid.duration - 0.35) {
-        vid.currentTime = start || 0;
+      const from = start || 0;
+      if ((vid.duration > 4 && vid.currentTime >= vid.duration - 0.35) || (opts.loopSec && vid.currentTime >= from + opts.loopSec)) {
+        vid.currentTime = from;
       }
     });
     vid.addEventListener("ended", () => {
@@ -1000,7 +1018,7 @@ function startHeroBackground(src, media, poster, soundBtn, start, opts = {}) {
     const unbindWake = bindWakeListeners(ensureFilePlaying, 1500);
     heroPause = () => { intentionallyPaused = true; try { vid.pause(); } catch {} };
     heroResume = () => { intentionallyPaused = false; failCount = 0; ensureFilePlaying(); };
-    heroCleanup = () => { alive = false; unbindWake(); vid.pause(); vid.removeAttribute("src"); vid.load(); };
+    heroCleanup = () => { alive = false; clearTimeout(bgTimer); unbindWake(); vid.pause(); vid.removeAttribute("src"); vid.load(); };
     return;
   }
 
@@ -1356,6 +1374,7 @@ function openPlayer(item, opts = {}) {
         videoEl = null;
         setQPill?.("Drive");
         content.classList.add("leitor-drive");
+        if (!content.requestFullscreen) fsBtn.classList.add("hidden"); // iPhone: usar a tela cheia do próprio leitor
         content.classList.remove("idle");
         wrap.replaceChildren(h("iframe", {
           src: playerEmbed(v), title: item.title || "Filme", allowfullscreen: true,
@@ -1729,10 +1748,10 @@ async function renderAll({ asAdmin = false, tvMode = false } = {}) {
         : h("button", { class: "pill-btn", onclick: () => tvButton("ALL", all.map((v) => ({ ...v, title: `${v.couple} · ${v.title}` }))) }, icon("tv"), "TV"),
       h("div", { class: "hero-bar-right" }, soundBtn,
         asAdmin ? h("a", { class: "pill-btn", href: "#/", style: { height: "48px" } }, "Painel") : null)));
-  // O filme inteiro do Drive nunca vira fundo: gastaria a cota diária de reprodução dele a cada visita.
-  const heroFilm = heroItem ? parseVideo(heroItem.url) : null;
-  const bg = featuredG ? (parseVideo(featuredG.heroBackground || "") || (heroFilm?.provider !== "drive" ? heroFilm : null)) : null;
-  if (bg) startHeroBackground(bg, media, poster, soundBtn, featuredG?.heroStart || 0);
+  const ownBg = featuredG ? parseVideo(featuredG.heroBackground || "") : null;
+  const bg = ownBg || (featuredG && heroItem ? parseVideo(heroItem.url) : null);
+  // sem vídeo de fundo próprio, repete só os primeiros segundos do filme (poupa a cota do Drive)
+  if (bg) startHeroBackground(bg, media, poster, soundBtn, featuredG?.heroStart || 0, { loopSec: ownBg ? 0 : 12 });
 
   // controles: por categoria / por casal + busca
   let mode = "cat";

@@ -1010,3 +1010,24 @@ body, .ed-films, .ed-footer { background: #000; }
 .cx-pl-erro p { margin: 0 auto; max-width: 340px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.72); }
 .cx-pl-erro-bts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
 .cx-pl-erro .cx-pilula { height: 40px; padding: 0 18px; background: #2c2c2e; border: 0; }
+
+/* player no celular: nunca passa da largura da tela; vídeo 16:9 centralizado como no computador */
+.cx-player { grid-template-columns: minmax(0, 1fr); }
+.cx-pl-topo, .cx-pl-stage { min-width: 0; }
+.cx-player .cx-pl-titulo { min-width: 0; }
+@media (max-width: 640px) {
+  .cx-pl-stage { place-items: center; }
+  .cx-player.leitor-drive .cx-pl-box { height: auto; aspect-ratio: 16 / 9; }
+}
+/* celular deitado: vídeo ocupa a tela e a barra fica por cima */
+@media (orientation: landscape) and (max-height: 500px) {
+  .cx-player { grid-template-rows: minmax(0, 1fr); height: 100vh; height: 100dvh; }
+  .cx-player .cx-pl-topo { position: absolute; inset: 0 0 auto; padding: calc(8px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 8px calc(14px + env(safe-area-inset-left)); background: linear-gradient(180deg, rgba(0,0,0,.7), transparent); pointer-events: none; }
+  .cx-player .cx-pl-bts { pointer-events: auto; }
+  .cx-player.idle .cx-pl-bts { pointer-events: none; }
+  .cx-player .cx-pl-stage { padding: 0; place-items: center; grid-template-rows: minmax(0, 1fr); }
+  .cx-player .cx-pl-box { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+  /* no leitor do Drive a barra fica em cima, sem cobrir os botões dele */
+  .cx-player.leitor-drive { grid-template-rows: auto minmax(0, 1fr); }
+  .cx-player.leitor-drive .cx-pl-topo { position: relative; background: #000; }
+}
