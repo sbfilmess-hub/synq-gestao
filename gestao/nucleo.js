@@ -1,4 +1,7 @@
 // Núcleo: formatos, cadastros, banco e automações. Nunca guarde dados de clientes neste repositório.
+import { fecharLink } from "../fechadura.js?v=54";
+// Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
+if (top !== self) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 export const $ = (s, e = document) => e.querySelector(s);
@@ -45,17 +48,17 @@ export const zap = (t) => { let d = String(t || "").replace(/\D/g, ""); if (d.le
 /* ---------- cadastros ---------- */
 export const FORMAS = ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito", "Transferência", "Boleto"];
 export const GRUPOS = ["Não classificada", "Custo direto", "Despesa operacional"];
-export const CORES = ["#4a7fd1", "#c98a14", "#8a5bb0", "#2f8552", "#c0562f", "#b04a78", "#2f8f94", "#66788a"];
+export const CORES = ["#2f54eb", "#c77f0a", "#9a4fd0", "#12937f", "#c8463c", "#b04a78", "#2f8f94", "#8b929d"];
 const PADRAO = { logo: "", assinatura: "", pixChave: "", pixNome: "", pixCidade: "", driveEmail: "", drivePasta: "", passos: true, telefone: "", email: "", metaVendas: 10000, metaOrc: 15, metaContratos: 10, metaConv: 40, ticket: 5000, metaAno: 150000, imposto: 0, impostoFixo: 0, entrega: 120, empresa: "", documento: "",
   tipos: ["Casamento", "Aniversário", "Eventos", "15 Anos", "Corporativo"], origens: ["Instagram", "Facebook", "Google", "Indicação", "WhatsApp", "Site", "Outro"], categorias: ["Equipamento", "Equipe", "Marketing", "Assinaturas", "Transporte", "Impostos"], equipe: [], motivos: ["Preço", "Data ocupada", "Fechou com outro", "Parou de responder", "Desistiu"],
-  etapas: [{ nome: "Follow Up", cor: "#4a7fd1" }, { nome: "Pré-Venda", cor: "#c98a14" }], cadencias: [], tags: [], colunas: [{ nome: "Em espera", cor: "#4a7fd1" }, { nome: "Edição", cor: "#c98a14" }, { nome: "Entregue", cor: "#8a5bb0", final: true }],
+  etapas: [{ nome: "Follow Up", cor: "#2f54eb" }, { nome: "Pré-Venda", cor: "#c77f0a" }], cadencias: [], tags: [], colunas: [{ nome: "Em espera", cor: "#2f54eb" }, { nome: "Edição", cor: "#c77f0a" }, { nome: "Entregue", cor: "#9a4fd0", final: true }],
   msgCobranca: "Olá {cliente}! Passando para lembrar da {parcela}, de {valor}, com vencimento em {vencimento}. Qualquer dúvida, estou à disposição. {empresa}",
   msgForm: "Olá {cliente}! Para darmos andamento ao seu atendimento, preencha seus dados neste link: {link}\n\n{empresa}", msgAssinatura: "Olá {cliente}! O documento {documento} está pronto. Leia e assine por este link: {link}\n\n{empresa}",
   msgGaleria: "Olá {cliente}! Sua galeria está pronta 🎬\n\nToque no link para assistir aos seus filmes:\n{link}{senha}\n\n{empresa}" };
 export const cfg = structuredClone(PADRAO);
 export const colunas = () => cfg.colunas.map((x) => x.nome);
 export const ehFinal = (n) => { const c = cfg.colunas.find((x) => x.nome === n); return !!c?.final; };
-export const funil = () => [["Novo", "Novos Orçamentos", "#66788a"], ...cfg.etapas.map((x) => [x.nome, x.nome, x.cor]), ["Fechado", "Contratos Fechados", "#2f8552"], ["Perdido", "Não Fechados", "#c0392b"]];
+export const funil = () => [["Novo", "Novos Orçamentos", "#8b929d"], ...cfg.etapas.map((x) => [x.nome, x.nome, x.cor]), ["Fechado", "Contratos Fechados", "#12937f"], ["Perdido", "Não Fechados", "#c0392b"]];
 const c = (k, nome, t = "text", x = {}) => ({ k, nome, t, ...x });
 export const ops = (f) => (typeof f.op === "function" ? f.op() : f.op);
 export const E = {
@@ -149,6 +152,8 @@ export const meuToken = async () => (await firebase()).auth.currentUser.getIdTok
 const CG = ["coupleName", "date", "venue", "email", "message", "galleryPassword", "heroBackground", "heroCover", "heroId", "videos"], tk = () => (codigo() + codigo()).slice(0, 32);
 const dadosG = (g) => JSON.parse(JSON.stringify({ ...Object.fromEntries(CG.map((k) => [k, g[k] ?? (k === "videos" ? [] : "")])), videos: (g.videos || []).map((v, i) => ({ ...v, id: v.id || novoId().slice(0, 8), order: i })) }));
 const publica = (id, g) => ({ ...(daCasa() ? { galleryId: id } : { galleryId: `emp_${sess.empresa?.id || "demo"}_${id}`, empresa: sess.empresa?.id || "demo", marca: cfg.empresa }), ...Object.fromEntries(["coupleName", "date", "venue", "message", "heroId", "heroBackground", "heroCover", "galleryPassword"].map((k) => [k, g[k] || ""])), heroStart: g.heroStart || 0, videos: (g.videos || []).map((v, i) => ({ ...Object.fromEntries(["id", "title", "url", "cover", "duration", "download"].map((k) => [k, String(v[k] || "").trim()])), order: v.order ?? i })) });
+// Link com senha vai criptografado. Na demonstração, que fica só neste navegador, não precisa.
+const linkPronto = (id, g) => fecharLink(publica(id, g));
 const ordemG = (L) => [...(L || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), igualG = (a, b) => { const q = (g) => JSON.stringify([...CG.filter((k) => k !== "videos").map((k) => g[k] || ""), ...ordemG(g.videos).map((v) => ["id", "title", "url", "cover", "duration", "download"].map((k) => v[k] || ""))]); return q(a) === q(b); };
 const erroC = () => Object.assign(new Error("conflito"), { code: "conflito" });
 let cofre = {   // demonstração: só na memória
@@ -175,10 +180,11 @@ export const tarefasDe = (ct) => (ct?.numero ? db.producao.filter((x) => x.contr
 // Trabalho entregue na produção, mas sem galeria para o cliente assistir.
 export const semGaleria = () => (temGaleria() ? vendidos().filter((ct) => !galeriaDe(ct) && tarefasDe(ct).some((t) => ehFinal(t.etapa))).sort((a, b) => (b.data || "").localeCompare(a.data || "")) : []);
 
+let esquecer = () => {}; export const aoSair = (f) => (esquecer = f);
 export let conta = {};   // equipe, convites e assinantes
 export async function ligar({ login, recado, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=7")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
+    const d = (await import("./demo.js?v=8")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }];
     conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo() }; E0 = [...E0, e]; return e; }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; } };
@@ -208,7 +214,10 @@ export async function ligar({ login, recado, pronto }) {
       const c = conv ? await F.getDoc(D("convites", conv)).then((x) => x.data(), () => null) : null;
       return login({ convite: conv && (c || "invalido"), entrar: (m, s) => U.signInWithEmailAndPassword(auth, m, s), esqueci: (m) => U.sendPasswordResetEmail(auth, m), cadastrar: async (nome, m, s) => { criando = true; try { const r = await U.createUserWithEmailAndPassword(auth, m, s); await U.updateProfile(r.user, { displayName: nome }); await aceitar(r.user, conv, nome); } finally { criando = false; } await entrar(auth.currentUser); } });
     }
-    const sai = () => U.signOut(auth), falha = (x) => { console.error(x); recado(x?.code === "permission-denied" ? !sess.admin ? "Sua conta está sem acesso a esta empresa. Fale com o responsável pela conta." : "O banco recusou o acesso. Se as regras de segurança novas ainda não foram publicadas no Firebase, publique e recarregue a página." : "Não foi possível carregar. Confira a internet e recarregue a página.", sai); };
+    // Sai sozinho depois de 3 dias sem uso, e leva junto a permissão do Drive e a cópia dos dados que estava na memória.
+    const USO = "gestao-uso-" + u.uid, sai = async () => { esquecer(); try { localStorage.removeItem(USO); } catch {} await U.signOut(auth); };
+    try { const t = +localStorage.getItem(USO); if (t && Date.now() - t > 3 * 864e5) return await sai(); const marca = () => { if (!document.hidden) localStorage.setItem(USO, Date.now()); }; marca(); const vez = setInterval(marca, 6e4); soltar.push(() => clearInterval(vez)); } catch {}
+    const falha = (x) => { console.error(x); recado(x?.code === "permission-denied" ? !sess.admin ? "Sua conta está sem acesso a esta empresa. Fale com o responsável pela conta." : "O banco recusou o acesso. Se as regras de segurança novas ainda não foram publicadas no Firebase, publique e recarregue a página." : "Não foi possível carregar. Confira a internet e recarregue a página.", sai); };
     try {
       sess.admin = (await F.getDoc(D("admins", u.uid))).exists();
       let us = (await F.getDoc(D("usuarios", u.uid))).data();
@@ -224,23 +233,26 @@ export async function ligar({ login, recado, pronto }) {
       enviar = async (ops) => { const b = F.writeBatch(fs); for (const o of ops) { const r = F.doc(col(o.ent), o.reg.id); if (o.apagar) b.delete(r); else b.set(r, o.reg); } await b.commit(); };
       const casa = daCasa(), G = (id) => (casa ? D("galleries", id) : D("empresas", e, "galerias", id)), S = (t) => D("shares", t), V = (t) => D("galleryFavorites", t), agora = F.serverTimestamp;
       cofre = {
-        criar: async (id, t, g) => { const b = F.writeBatch(fs); b.set(G(id), { ...g, shareToken: t, createdAt: agora(), updatedAt: agora() }); b.set(S(t), { ...publica(id, g), createdAt: agora(), updatedAt: agora() }); await b.commit(); },
+        criar: async (id, t, g) => { const b = F.writeBatch(fs), pub = await linkPronto(id, g); b.set(G(id), { ...g, shareToken: t, createdAt: agora(), updatedAt: agora() }); b.set(S(t), { ...pub, createdAt: agora(), updatedAt: agora() }); await b.commit(); },
         mudar: (id, g, antes) => F.runTransaction(fs, async (tr) => {
           const x = (await tr.get(G(id))).data(); if (!x || (antes && !igualG(x, antes))) throw erroC();
-          const t = antes && x.shareToken, existe = t && (await tr.get(S(t))).exists();   // marcar como enviada não mexe na página do cliente
-          tr.update(G(id), antes ? { ...g, updatedAt: agora() } : g); if (t) tr.set(S(t), { ...publica(id, { ...x, ...g }), updatedAt: agora(), ...(existe ? {} : { createdAt: agora() }) }, { merge: true });
+          const t = antes && x.shareToken, existe = t && (await tr.get(S(t))).exists(), pub = t && await linkPronto(id, { ...x, ...g });   // marcar como enviada não mexe na página do cliente
+          tr.update(G(id), antes ? { ...g, updatedAt: agora() } : g); if (t) tr.set(S(t), { ...pub, updatedAt: agora(), ...(existe ? {} : { createdAt: agora() }) }, { merge: true });
         }),
         link: async (g, t) => {
           const x = (await F.getDoc(G(g.id))).data(); if (!x) throw erroC(); const fav = x.shareToken ? await F.getDoc(V(x.shareToken)).then((y) => y.data()?.ids, () => null) : null;
-          const b = F.writeBatch(fs); b.set(S(t), { ...publica(g.id, x), createdAt: agora(), updatedAt: agora() }); b.update(G(g.id), { shareToken: t }); if (x.shareToken) { b.delete(S(x.shareToken)); b.delete(V(x.shareToken)); } await b.commit();
+          const pub = await linkPronto(g.id, x), b = F.writeBatch(fs); b.set(S(t), { ...pub, createdAt: agora(), updatedAt: agora() }); b.update(G(g.id), { shareToken: t }); if (x.shareToken) { b.delete(S(x.shareToken)); b.delete(V(x.shareToken)); } await b.commit();
           if (fav?.length) await F.setDoc(V(t), { ids: fav, updatedAt: agora() }).catch(() => {});
         },
         apagar: async (g) => { const x = (await F.getDoc(G(g.id))).data() || g, b = F.writeBatch(fs); b.delete(G(g.id)); if (x.shareToken) { b.delete(S(x.shareToken)); b.delete(V(x.shareToken)); } if (x.inviteCode) b.delete(D("invites", x.inviteCode)); await b.commit(); },
         marca: async () => { if (casa) return; const L = db.galerias.filter((g) => g.shareToken); for (let i = 0; i < L.length; i += 400) { const b = F.writeBatch(fs); L.slice(i, i + 400).forEach((g) => b.update(S(g.shareToken), { marca: cfg.empresa })); await b.commit(); } },
         favoritos: async (g) => (await F.getDoc(V(g.shareToken))).data()?.ids || [],
+        // Links antigos guardavam a senha em texto aberto. Troca pela versão criptografada, sem mudar nada para o cliente.
+        fechar: async () => { for (const g of db.galerias) if (g.galleryPassword && g.shareToken) { const s = await F.getDoc(S(g.shareToken)); if (s.data()?.galleryPassword) await F.setDoc(S(g.shareToken), { ...await linkPronto(g.id, g), updatedAt: agora() }, { merge: true }); } },
       };
       const vejo = gere() ? ENTS : ["producao", "agenda"];
       await Promise.all([...vejo.map((k) => ouvir(col(k), lista((L) => trocar(k, L)))), ouvir(col("config"), lista((L) => { const g = L.find((x) => x.id === "geral"); if (g) Object.assign(cfg, g); cfg.empresa = g?.empresa || sess.empresa.nome; avisar(); /* nunca a marca de outra empresa */ })), ouvir(col("membros"), lista((L) => { sess.membros = L; avisar(); })), ...(temGaleria() ? [ouvir(casa ? C("galleries") : col("galerias"), lista((L) => trocar("galerias", L)))] : [])]);
+      if (temGaleria() && !vencida()) cofre.fechar().catch((x) => console.error("links", x.code));
       pronto(sai);
     } catch (x) { if (x?.code === "convite") return recado("Este convite já foi usado ou venceu. Peça um novo.", sai); falha(x); }
   };
@@ -262,6 +274,9 @@ export async function pedirDados(o) {
   await salvarReg("orcamentos", { ...o, token, pediuDados: hoje() }, o); return token;
 }
 // Enquanto o sistema estiver aberto, cada resposta do cliente entra sozinha no lugar certo.
+// Só entra o que o formulário pergunta, sempre como texto e com tamanho limitado: o link é público e a resposta pode ter sido forjada.
+const FICHA = ["nome", "documento", "telefone", "email", "nascimento", "instagram", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "data", "local", "pagamento", "obs"];
+const soCampos = (r, L) => Object.fromEntries(L.filter((k) => Object.hasOwn(r || {}, k)).map((k) => { const v = r[k]; return [k, k === "aceite" ? v === true : typeof v !== "string" ? "" : k === "assinatura" ? (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v) ? v.slice(0, 200000) : "") : ["data", "nascimento"].includes(k) ? (/^\d{4}-\d\d-\d\d$/.test(v) ? v : "") : v.slice(0, 2000)]; }));
 const ouvindo = new Map(); let chegou = () => {};
 export const aoChegar = (f) => (chegou = f);
 export function acompanhar() {
@@ -271,6 +286,7 @@ export function acompanhar() {
   for (const [t, ent] of quer) if (!ouvindo.has(t)) { let feito = false; ouvindo.set(t, () => {}); ouvindo.set(t, publicos.ouvir(t, async (p) => {
     if (feito || p?.status !== "respondido") return; const r = db[ent].find((x) => x.token === t); if (!r) return; feito = true;
     try {
+      p = { ...p, resposta: soCampos(p.resposta, ent === "documentos" ? ["nome", "documento", "assinatura", "aceite", "aparelho"] : FICHA) };
       if (ent === "documentos") { if (p.resumo !== await resumoDe(p.texto)) throw new Error("texto alterado"); await salvarReg(ent, { ...r, texto: p.texto, status: "Assinado", assinado: iso(new Date(p.respondido)), assinadoCliente: { ...p.resposta, quando: p.respondido, resumo: p.resumo } }, r); }
       else { const f = p.resposta, et = cfg.etapas.find((x) => norm(x.nome) === "pre-venda")?.nome; await salvarReg(ent, { ...r, ficha: f, token: "", cliente: f.nome || r.cliente, telefone: f.telefone || r.telefone, email: f.email || r.email, data: f.data || r.data, local: f.local || r.local, etapa: et && !["Fechado", "Perdido"].includes(r.etapa) ? et : r.etapa }, r); publicos.apagar(t).catch(() => {}); }
       chegou(ent, r);

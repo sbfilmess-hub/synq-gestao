@@ -1,7 +1,7 @@
 // Formulários e fichas de detalhes.
-import { $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe } from "./nucleo.js?v=7";
-import { ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista } from "./ui.js?v=7";
-import { blocoG, verGaleria, enviarGaleria, formGaleria, filmesDe, situacaoG } from "./galeria.js?v=7";
+import { $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe } from "./nucleo.js?v=8";
+import { ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista } from "./ui.js?v=8";
+import { blocoG, verGaleria, enviarGaleria, formGaleria, filmesDe, situacaoG } from "./galeria.js?v=8";
 
 /* ---------- fichas que se atualizam sozinhas ---------- */
 const abertas = new Set();

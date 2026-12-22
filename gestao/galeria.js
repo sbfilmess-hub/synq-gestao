@@ -1,12 +1,12 @@
 // Galeria de filmes dentro do sistema: ficha, editor, envio ao Drive, prévia e link do cliente.
-import { DEMO, $, h, hoje, dia, norm, cfg, colunas, ehFinal, db, vendidos, salvarReg, trocarTexto, novoId, galeria, contratoDaGaleria, ligarGaleria, tarefasDe, temGaleria, zap, daCasa, salvarCfg } from "./nucleo.js?v=7";
-import { ic, selo, toast, tentar, bt, bi, fechar, janela, perguntar, campo, cp, secao, copiar } from "./ui.js?v=7";
-import { ficha, cab, dado, dados, fonte, verContrato } from "./fichas.js?v=7";
+import { DEMO, $, h, hoje, dia, norm, cfg, colunas, ehFinal, db, vendidos, salvarReg, trocarTexto, novoId, galeria, contratoDaGaleria, ligarGaleria, tarefasDe, temGaleria, zap, daCasa, salvarCfg } from "./nucleo.js?v=8";
+import { ic, selo, toast, tentar, bt, bi, fechar, janela, perguntar, campo, cp, secao, copiar } from "./ui.js?v=8";
+import { ficha, cab, dado, dados, fonte, verContrato } from "./fichas.js?v=8";
 import { googleDriveConfig } from "../firebase-config.js";
-import { estadoDrive, connectGoogleDrive, desligarDrive, loadGisScript, quandoPedir, fmtBytes } from "./drive.js?v=7";
+import { estadoDrive, connectGoogleDrive, desligarDrive, loadGisScript, quandoPedir, fmtBytes } from "./drive.js?v=8";
 
 const TIPOS = ["Filme Completo", "Teaser", "Cerimônia na Íntegra", "Pré-Wedding", "Same Day", "Making Of", "Festa", "Recepção", "Votos", "Trailer"];
-const pasta = () => import("./drive.js?v=7");
+const pasta = () => import("./drive.js?v=8");
 
 /* ---------- links ---------- */
 const seguro = (u) => { u = String(u || "").trim(); return /^https:\/\//i.test(u) || (DEMO && u.startsWith("blob:")) ? u : ""; };
@@ -23,7 +23,7 @@ const emOrdem = (g) => [...(g.videos || [])].sort((a, b) => (a.order ?? 0) - (b.
 export const filmesDe = (g) => emOrdem(g).filter((v) => lerVideo(v.url));
 const destaque = (g) => filmesDe(g).find((v) => v.id === g.heroId) || filmesDe(g)[0];
 export const capaG = (g, w) => foto(g.heroCover, w) || capaV(destaque(g), w);
-const fundo = (u) => (u ? `background-image:url("${u.replace(/["\\\n\r]/g, "")}"),linear-gradient(135deg,#1b3a55,#5f8bb8)` : "");
+const fundo = (u) => (u ? `background-image:url("${u.replace(/["\\\n\r]/g, "")}")` : "");
 const toca = (v) => { const p = lerVideo(v.url); return !p ? "" : p.onde === "Arquivo" ? p.id : `https://www.googleapis.com/drive/v3/files/${p.id}?alt=media&key=${googleDriveConfig.apiKey}`; };
 const baixa = (v) => { const p = lerVideo(v.download || v.url); return p?.onde === "Drive" ? `https://drive.usercontent.google.com/download?id=${p.id}&export=download&confirm=t` : seguro(v.download || v.url); };
 export const linkG = (g) => (g.shareToken ? new URL("../", location.href.split(/[?#]/)[0]).href + (daCasa() ? "" : "filmes.html" + (DEMO ? "?demo=1" : "")) + "#" + g.shareToken : "");
@@ -73,7 +73,7 @@ export function painelDrive() {
   const s = drive(), q = s.quota, p = Number(q?.limit) ? q.usage / q.limit * 100 : 0, cheio = p >= 100;
   if (daCasa()) return [h("p", { class: "txt" }, "Sua conta conecta sozinha. Os filmes das suas galerias vão para o Drive da SB Filmes."), h("p", { class: "fraco" }, "As empresas assinantes usam o Drive delas e não têm acesso a este.")];
   if (!s.email) return [h("p", { class: "txt" }, "Conecte a conta do Google onde os filmes da sua empresa vão ficar guardados."), h("div", { class: "pe" }, bt("Conectar Google Drive", () => pedirDrive().catch(() => {}), "p", "pasta"))];
-  return [h("div", { class: "linha" }, h("span", {}, s.email, h("small", {}, s.ligado ? espaco(q) || "Conectado" : "Vai pedir uma confirmação no próximo envio")), selo(cheio ? "Cheio" : s.ligado ? "Conectado" : "Precisa confirmar", cheio ? "r" : s.ligado ? "v" : "a")), p ? h("div", { class: "barra1" }, h("i", { style: `width:${Math.min(100, p)}%` + (cheio ? ";background:#b3402e" : "") })) : null, cheio && h("p", { class: "fraco" }, "Para enviar filmes, apague o que não usa e esvazie a lixeira do Drive, ou troque para uma conta com espaço."),
+  return [h("div", { class: "linha" }, h("span", {}, s.email, h("small", {}, s.ligado ? espaco(q) || "Conectado" : "Vai pedir uma confirmação no próximo envio")), selo(cheio ? "Cheio" : s.ligado ? "Conectado" : "Precisa confirmar", cheio ? "r" : s.ligado ? "v" : "a")), p ? h("div", { class: "barra1" }, h("i", { style: `width:${Math.min(100, p)}%` + (cheio ? ";background:#b9352b" : "") })) : null, cheio && h("p", { class: "fraco" }, "Para enviar filmes, apague o que não usa e esvazie a lixeira do Drive, ou troque para uma conta com espaço."),
     h("div", { class: "pe" }, !s.ligado && bt("Confirmar agora", () => pedirDrive().catch(() => {}), "p"), s.pasta?.id && h("a", { class: "bt", href: s.pasta.webViewLink || `https://drive.google.com/drive/folders/${s.pasta.id}`, target: "_blank", rel: "noopener" }, "Abrir pasta no Drive"), bt("Trocar conta", () => pedirDrive(true).catch(() => {}), "vai"), bt("Desconectar", async () => { if (await perguntar("Desconectar o Google Drive?", "Os filmes que já estão nas galerias continuam funcionando. Para enviar novos, conecte de novo.", "Desconectar", "x")) tentar(async () => { demoLigado = false; if (DEMO) await salvarCfg({ driveEmail: "" }); else await desligarDrive(); redesenhar(); }, "Google Drive desconectado."); }, "x"))];
 }
 

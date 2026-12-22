@@ -1,7 +1,7 @@
 // Cada empresa envia para o PRÓPRIO Google Drive. A conexão automática (ponte) existe só para a SB Filmes e nunca é usada por outra empresa.
 // Envio para o Google Drive. Mesmo código do editor da galeria (app.js): pasta do casal, envio em partes, retomada e capa automática.
 import { googleDriveConfig } from "../firebase-config.js";
-import { h, meuToken, sess, cfg, daCasa, salvarCfg } from "./nucleo.js?v=7";
+import { h, meuToken, sess, cfg, daCasa, salvarCfg, aoSair } from "./nucleo.js?v=8";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const DRIVE_CHUNK = 16 * 1024 * 1024; // 16 MB
@@ -11,15 +11,19 @@ const driveSession = { ...VAZIA };
 let driveConnectPromise = null, chave = "";
 const folderPromiseCache = new Map();
 // A sessão pertence a uma empresa e a uma pessoa. Ao trocar de conta no sistema, a anterior sai da memória.
+// A permissão das empresas vale só nesta aba e some ao fechar ou sair. A da SB Filmes é dividida com o painel da galeria.
+const cofreD = () => (daCasa() ? localStorage : sessionStorage);
+try { for (const k of Object.keys(localStorage)) if (k.startsWith("gestao-drive-")) localStorage.removeItem(k); } catch {}
+aoSair(() => { try { for (const k of Object.keys(sessionStorage)) if (k.startsWith("gestao-drive-")) sessionStorage.removeItem(k); localStorage.removeItem("sb-drive-session"); } catch {} Object.assign(driveSession, VAZIA); folderPromiseCache.clear(); chave = ""; });
 const chaveAtual = () => (daCasa() ? "sb-drive-session" : `gestao-drive-${sess.empresa?.id}-${sess.uid}`);
 function sessao() {
   const k = chaveAtual(); if (k === chave) return driveSession;
   chave = k; Object.assign(driveSession, VAZIA); folderPromiseCache.clear(); driveConnectPromise = null;
-  try { const x = JSON.parse(localStorage.getItem(k) || "null"); if (x?.token && Date.now() < (x.expiresAt || 0) - 60000) Object.assign(driveSession, x); } catch {}
+  try { const x = JSON.parse(cofreD().getItem(k) || "null"); if (x?.token && Date.now() < (x.expiresAt || 0) - 60000) Object.assign(driveSession, x); } catch {}
   return driveSession;
 }
 function saveDriveSession() {
-  try { if (driveSession.token) localStorage.setItem(chave, JSON.stringify(driveSession)); else localStorage.removeItem(chave); } catch {}
+  try { if (driveSession.token) cofreD().setItem(chave, JSON.stringify(driveSession)); else cofreD().removeItem(chave); } catch {}
 }
 let pedir = () => Promise.reject(new Error("Conecte o Google Drive para enviar."));
 export const quandoPedir = (f) => (pedir = f);   // a tela mostra o botão: o Google só abre a janela depois de um clique

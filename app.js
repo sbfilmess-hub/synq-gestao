@@ -1,4 +1,5 @@
 import { firebaseConfig, googleDriveConfig } from "./firebase-config.js";
+import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=54";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 // filmes.html usa este mesmo código com a marca da empresa assinante. Em index.html, nada muda.
@@ -509,7 +510,7 @@ function directLinkBox(token, email, couple, onRotate) {
 }
 
 function publicShareData(galleryId, d = {}) {
-  return {
+  return fecharLink({
     galleryId,
     coupleName: d.coupleName || "",
     date: d.date || "",
@@ -530,12 +531,12 @@ function publicShareData(galleryId, d = {}) {
       order: v.order ?? i,
     })),
     updatedAt: fb.serverTimestamp(),
-  };
+  }); // com senha, vai criptografado
 }
 
 async function createShareToken(galleryId, galleryData, oldToken = "") {
   const token = randomCode(32);
-  await fb.setDoc(fb.doc(fb.db, "shares", token), { ...publicShareData(galleryId, galleryData), createdAt: fb.serverTimestamp() });
+  await fb.setDoc(fb.doc(fb.db, "shares", token), { ...await publicShareData(galleryId, galleryData), createdAt: fb.serverTimestamp() });
   await fb.updateDoc(fb.doc(fb.db, "galleries", galleryId), { shareToken: token });
   if (oldToken && oldToken !== token) {
     try { await fb.deleteDoc(fb.doc(fb.db, "shares", oldToken)); } catch {}
@@ -685,6 +686,35 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
         h("button", { class: "btn btn-gold", type: "submit" }, "Entrar"));
       return mount(h("div", { class: "cx-gate" }, form));
     }
+  }
+
+  // Galeria com senha: os filmes chegam criptografados e só a senha certa abre.
+  if (data.fechado) {
+    const guarda = "sb-chave-" + uid;
+    let chave = data.chave || "";
+    try { chave = chave || sessionStorage.getItem(guarda) || ""; } catch {}
+    if (chave) try { return renderGallery(uid, asAdmin, tvMode, shareToken, await abrirLink(data, chave)); } catch {}
+    if (tvMode) return renderTVPairing("Esta galeria tem senha. Abra no celular, digite a senha e conecte a TV de novo.");
+    const err = h("div", { class: "error-msg" });
+    const pw = h("input", { type: "password", placeholder: "Digite a senha", autocomplete: "off", required: true });
+    const btn = h("button", { class: "btn btn-gold", type: "submit" }, "Entrar");
+    return mount(h("div", { class: "cx-gate" }, h("form", { class: "login-card", onsubmit: async (e) => {
+        e.preventDefault();
+        err.textContent = ""; btn.disabled = true; btn.textContent = "Abrindo…";
+        try {
+          const nova = await chaveDaSenha(pw.value, data.galleryId || uid), aberta = await abrirLink(data, nova);
+          try { sessionStorage.setItem(guarda, nova); } catch {}
+          renderGallery(uid, asAdmin, tvMode, shareToken, aberta);
+        } catch {
+          err.textContent = "Senha incorreta. Tente novamente.";
+          btn.disabled = false; btn.textContent = "Entrar"; pw.select();
+        }
+      } },
+      h("div", { class: "logo" }, logoTxt()),
+      h("div", { class: "tagline" }, couple),
+      h("p", { class: "note", style: { textAlign: "center", margin: 0 } }, "Esta galeria está protegida por senha."),
+      h("div", { class: "field" }, h("label", {}, "Senha"), pw),
+      err, btn)));
   }
 
   const videos = (data.videos || []).filter((v) => parseVideo(v.url)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -1784,7 +1814,7 @@ function renderTV() {
   tvUnsub = fb.onSnapshot(fb.doc(fb.db, "tvLinks", currentUser.uid), (snap) => {
     const d = snap.exists() ? snap.data() : null;
     const valid = d && d.expires?.toMillis && d.expires.toMillis() > Date.now();
-    const key = valid ? d.gallery : "pair";
+    const key = valid ? d.gallery + (d.chave || "") : "pair";
     if (key === shown) return;
     shown = key;
     stopHero();
@@ -1792,14 +1822,14 @@ function renderTV() {
     cleanupPairCode();
     document.body.classList.add("tv-nav");
     if (d.gallery === "ALL") renderAll({ tvMode: true });
-    else if (d.neutra && d.shareToken) fb.getDoc(fb.doc(fb.db, "shares", d.shareToken)).then((s) => { if (!s.exists()) return renderTVPairing("Esta galeria não está mais disponível."); BRAND = s.data().marca || BRAND; renderGallery(d.gallery, false, true, d.shareToken, s.data()); }, () => renderTVPairing());
+    else if (d.shareToken) fb.getDoc(fb.doc(fb.db, "shares", d.shareToken)).then((s) => { if (!s.exists()) return renderTVPairing("Esta galeria não está mais disponível."); if (s.data().empresa) BRAND = s.data().marca || BRAND; renderGallery(d.gallery, false, true, d.shareToken, { ...s.data(), chave: d.chave || "" }); }, () => renderTVPairing());
     else renderGallery(d.gallery, false, true);
   }, () => renderTVPairing());
 }
 
 async function loadQR() {
   if (window.qrcode) return window.qrcode;
-  await new Promise((res, rej) => document.head.append(h("script", { src: "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js", onload: res, onerror: rej })));
+  await new Promise((res, rej) => document.head.append(h("script", { src: "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js", integrity: "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k", crossorigin: "anonymous", onload: res, onerror: rej })));
   return window.qrcode;
 }
 
@@ -2039,6 +2069,7 @@ async function linkTV(code, gallery, shareToken = "") {
   const payload = { gallery, expires, linkedAt: fb.serverTimestamp() };
   if (shareToken) payload.shareToken = shareToken;
   if (NEUTRA) payload.neutra = true;
+  try { const c = sessionStorage.getItem("sb-chave-" + gallery); if (c) payload.chave = c; } catch {} // a TV só abre uma galeria com senha se quem conectou sabe a senha
   await fb.setDoc(fb.doc(fb.db, "tvLinks", pData.tvUid), payload);
 }
 
@@ -3113,7 +3144,7 @@ async function renderEditor(uid) {
     };
     await fb.updateDoc(fb.doc(fb.db, "galleries", uid), payload);
     if (data.shareToken) {
-      await fb.setDoc(fb.doc(fb.db, "shares", data.shareToken), publicShareData(uid, payload), { merge: true });
+      await fb.setDoc(fb.doc(fb.db, "shares", data.shareToken), await publicShareData(uid, payload), { merge: true });
     }
     data = { ...data, ...payload };
     clearDirty();
@@ -3534,7 +3565,7 @@ async function renderEditor(uid) {
         const newId = randomCode(24);
         const token = randomCode(32);
         await fb.setDoc(fb.doc(fb.db, "galleries", newId), { ...payload, shareToken: token, createdAt: fb.serverTimestamp() });
-        await fb.setDoc(fb.doc(fb.db, "shares", token), { ...publicShareData(newId, payload), createdAt: fb.serverTimestamp() });
+        await fb.setDoc(fb.doc(fb.db, "shares", token), { ...await publicShareData(newId, payload), createdAt: fb.serverTimestamp() });
         credBox.className = "panel";
         credBox.replaceChildren(
           h("h2", {}, "Galeria criada ✓"),
@@ -3546,7 +3577,7 @@ async function renderEditor(uid) {
       } else {
         await fb.updateDoc(fb.doc(fb.db, "galleries", uid), payload);
         if (data.shareToken) {
-          await fb.setDoc(fb.doc(fb.db, "shares", data.shareToken), publicShareData(uid, payload), { merge: true });
+          await fb.setDoc(fb.doc(fb.db, "shares", data.shareToken), await publicShareData(uid, payload), { merge: true });
         }
         data = { ...data, ...payload };
         clearDirty();
