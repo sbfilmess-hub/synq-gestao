@@ -27,7 +27,8 @@ service cloud.firestore {
       return d.get('empresa', '') is string && d.get('empresa', '') != '' && d.empresa != 'sbfilmes'
         && gere(d.empresa) && ativa(d.empresa)
         && d.galleryId is string && d.galleryId.matches('emp_' + d.empresa + '_[A-Za-z0-9]+')
-        && d.keys().hasOnly(['galleryId', 'empresa', 'marca', 'coupleName', 'date', 'venue', 'message', 'heroId', 'heroBackground', 'heroCover', 'heroStart', 'galleryPassword', 'videos', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['galleryId', 'empresa', 'marca', 'coupleName', 'date', 'venue', 'message', 'heroId', 'heroBackground', 'heroCover', 'heroStart', 'galleryPassword', 'videos', 'fechado', 'createdAt', 'updatedAt'])
+        && d.get('galleryPassword', '') == ''   // a senha nunca fica legível no link: com senha, o conteúdo vai criptografado em "fechado"
         && d.marca is string && d.marca.size() <= 120 && d.videos is list && d.videos.size() <= 100;
     }
 
@@ -41,10 +42,11 @@ service cloud.firestore {
       allow delete: if isAdmin() || (shareExists(token) && get(/databases/$(database)/documents/shares/$(token)).data.get('empresa', '') != '' && gere(get(/databases/$(database)/documents/shares/$(token)).data.empresa));
     }
 
-    // Galeria de cada cliente (privada): só dono autenticado, admin ou TV pareada.
+    // Galeria de cada cliente (privada): só dono autenticado, admin ou TV pareada por um deles.
+    // TV ligada por link lê só /shares: aqui ficam o e-mail do casal e a senha.
     // Clientes com link direto leem exclusivamente o documento público em /shares/{token}.
     match /galleries/{uid} {
-      allow get: if signedIn() && (request.auth.uid == uid || isAdmin() || (tvOk() && (tvDoc().gallery == uid || tvDoc().gallery == 'ALL')));
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin() || (tvOk() && !('shareToken' in tvDoc()) && (tvDoc().gallery == uid || tvDoc().gallery == 'ALL')));
       allow list: if isAdmin() || (tvOk() && tvDoc().gallery == 'ALL');
       allow create, update, delete: if isAdmin();
     }
@@ -148,7 +150,13 @@ service cloud.firestore {
       allow update: if resource.data.status == 'aberto' && resource.data.expira > request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resposta', 'respondido'])
         && request.resource.data.status == 'respondido' && request.resource.data.respondido == request.time
-        && request.resource.data.resposta is map && request.resource.data.resposta.size() <= 24
+        && request.resource.data.resposta is map
+        && request.resource.data.resposta.keys().hasOnly(resource.data.tipo == 'assinatura'
+          ? ['nome', 'documento', 'assinatura', 'aceite', 'aparelho']
+          : ['nome', 'documento', 'telefone', 'email', 'nascimento', 'instagram', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'data', 'local', 'pagamento', 'obs'])
+        && (resource.data.tipo != 'assinatura' || (request.resource.data.resposta.aceite == true
+          && request.resource.data.resposta.documento is string && request.resource.data.resposta.documento.size() <= 20
+          && request.resource.data.resposta.assinatura is string && request.resource.data.resposta.assinatura.size() <= 200000))
         && request.resource.data.resposta.nome is string && request.resource.data.resposta.nome.size() >= 2 && request.resource.data.resposta.nome.size() <= 200;
       allow delete: if gere(resource.data.empresa);
     }
