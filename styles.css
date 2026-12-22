@@ -1017,10 +1017,7 @@ body, .ed-films, .ed-footer { background: #000; }
 .cx-pl-topo, .cx-pl-stage { min-width: 0; }
 .cx-player .cx-pl-titulo { min-width: 0; }
 @media (max-width: 640px) {
-  .cx-player:not(.leitor-drive) .cx-pl-bts .cx-pl-list { display: none; }
-  .cx-player .cx-pl-bts .cx-pl-list { width: 40px; min-width: 40px; padding: 0; }
-  /* leitor do Drive usa toda a altura: os controles dele não cabem em uma faixa baixa */
-  .cx-player.leitor-drive .cx-pl-stage { place-items: stretch; }
+  .cx-player .cx-pl-bts .cx-pl-list { display: none; }
 }
 /* celular deitado: vídeo ocupa a tela e a barra fica por cima */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -1030,7 +1027,4 @@ body, .ed-films, .ed-footer { background: #000; }
   .cx-player.idle .cx-pl-bts { pointer-events: none; }
   .cx-player .cx-pl-stage { padding: 0; place-items: center; grid-template-rows: minmax(0, 1fr); }
   .cx-player .cx-pl-box { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
-  /* no leitor do Drive a barra fica em cima, sem cobrir os botões dele */
-  .cx-player.leitor-drive { grid-template-rows: auto minmax(0, 1fr); }
-  .cx-player.leitor-drive .cx-pl-topo { position: relative; background: #000; }
 }

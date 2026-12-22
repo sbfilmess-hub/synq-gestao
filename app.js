@@ -1261,32 +1261,27 @@ function openPlayer(item, opts = {}) {
     videoEl.addEventListener("ended", () => { hideBuf(); persistPos(true); showUpNext(); });
     const wrap = h("div", { style: { position: "relative", width: "100%", height: "100%" } }, videoEl, bufEl);
     if (v.provider === "drive") {
-      // Tenta os endereços do arquivo (e o original, se houver versão leve). Se nenhum abrir — cota do
-      // Drive esgotada, por exemplo — abre sozinho o leitor oficial do Drive, sem mensagem de erro.
+      // Tenta os endereços do arquivo (e o original, se houver versão leve). Nunca troca
+      // para o leitor do Drive: se nenhum abrir, mostra um aviso curto no próprio player.
       const original = parseVideo(item.download);
       const sources = [driveStreamUrl(v.id), driveAltUrl(v.id)];
       if (original?.provider === "drive" && original.id !== v.id) sources.push(driveStreamUrl(original.id));
       let srcIdx = 0;
       let resumeAt = 0;
       let stallTimer = null;
-      const openDriveReader = () => {
-        clearTimeout(stallTimer);
-        persistPos(false);
-        videoEl.removeEventListener("error", nextSource);
-        videoEl.pause(); videoEl.removeAttribute("src"); videoEl.load();
-        videoEl = null;
-        content.classList.add("leitor-drive");
-        // o leitor do Drive já tem qualidade e tela cheia: a barra fica só com o que funciona aqui
-        qBtn.classList.add("hidden");
-        fsBtn.classList.add("hidden");
-        dlBtn?.setAttribute("target", "_blank"); // se o Drive recusar o download, o cliente não sai da galeria
+      let failBox = null;
+      const clearFail = () => { failBox?.remove(); failBox = null; };
+      const showFail = () => {
+        if (failBox) return;
+        hideBuf();
         content.classList.remove("idle");
-        wrap.replaceChildren(h("iframe", {
-          src: playerEmbed(v), title: item.title || "Filme", allowfullscreen: true,
-          referrerpolicy: "strict-origin-when-cross-origin",
-          allow: "autoplay; fullscreen; picture-in-picture; encrypted-media",
-          style: { width: "100%", height: "100%", border: "0" },
-        }));
+        const dlu = downloadUrl(item);
+        failBox = h("div", { class: "cx-pl-erro", role: "alert" },
+          h("b", {}, "O filme não abriu agora"),
+          h("div", { class: "cx-pl-erro-bts" },
+            h("button", { class: "cx-pilula", type: "button", onclick: () => { srcIdx = -1; nextSource(); } }, "Tentar de novo"),
+            dlu ? h("a", { class: "cx-pilula", href: dlu, target: "_blank", rel: "noopener" }, icon("down"), "Baixar filme") : null));
+        wrap.append(failBox);
       };
       // sem resposta em 12 s também conta como falha
       const armStall = () => {
@@ -1297,8 +1292,9 @@ function openPlayer(item, opts = {}) {
         clearTimeout(stallTimer);
         if (!wrap.isConnected || !videoEl) return;
         resumeAt = videoEl.currentTime || resumeAt;
-        if (srcIdx >= sources.length - 1) return openDriveReader();
+        if (srcIdx >= sources.length - 1) return showFail();
         srcIdx += 1;
+        clearFail();
         const t = resumeAt;
         showBuf();
         videoEl.src = sources[srcIdx];
@@ -1307,7 +1303,7 @@ function openPlayer(item, opts = {}) {
         armStall();
       };
       videoEl.addEventListener("error", nextSource);
-      videoEl.addEventListener("loadedmetadata", () => clearTimeout(stallTimer));
+      videoEl.addEventListener("loadedmetadata", () => { clearTimeout(stallTimer); clearFail(); });
       showBuf();
       armStall();
     }
@@ -1402,8 +1398,7 @@ function openPlayer(item, opts = {}) {
     if (window.matchMedia("(hover: hover)").matches) {
       idleTimer = setTimeout(() => {
         const ovs = document.querySelectorAll(".overlay");
-        // no leitor do Drive o mouse não é percebido pela página: a barra (Fechar) fica sempre visível
-        if (ovs[ovs.length - 1] === ov && !nextCard && !content.classList.contains("leitor-drive")) content.classList.add("idle");
+        if (ovs[ovs.length - 1] === ov && !nextCard && !content.querySelector(".cx-pl-erro")) content.classList.add("idle");
       }, 3500);
     }
   };
@@ -1490,7 +1485,7 @@ function openPlayer(item, opts = {}) {
     title: "Assistir na TV",
     "aria-label": "Assistir na TV",
     onclick: async () => {
-      if (content.classList.contains("leitor-drive")) return openMirrorModal(); // arquivo bloqueado: só dá para espelhar
+      if (content.querySelector(".cx-pl-erro")) return toast("Toque em “Tentar de novo” antes de enviar para a TV.");
       if (videoEl && typeof videoEl.webkitShowPlaybackTargetPicker === "function") {
         try { return videoEl.webkitShowPlaybackTargetPicker(); } catch {}
       }
@@ -1891,19 +1886,6 @@ function openAirPlayModal() {
   ov = overlay(d);
 }
 
-function openMirrorModal() {
-  let ov;
-  const hint = IS_IOS
-    ? "Abra a Central de Controle do iPhone, toque em Espelhar Tela e escolha a sua TV. Depois volte aqui, dê play e vire o celular."
-    : (/Macintosh/.test(UA)
-        ? "Abra a Central de Controle do Mac (canto superior direito), clique em Espelhamento de Tela e escolha a sua TV."
-        : "Use a opção de transmitir ou espelhar a tela do seu aparelho e escolha a sua TV.");
-  ov = overlay(h("div", { class: "fp-caixa" },
-    h("button", { class: "close", "aria-label": "Fechar", onclick: () => closeOverlay(ov) }, icon("close")),
-    h("h3", {}, "Assistir na TV"),
-    h("div", { class: "fp-card" }, h("b", {}, "Espelhe a tela"), h("p", {}, hint)),
-    h("button", { class: "fp-close-txt", type: "button", onclick: () => closeOverlay(ov) }, "Fechar")));
-}
 function airplayButton(items) {
   const list = (items || []).filter((it) => streamUrl(it));
   if (!CAN_AIRPLAY || !list.length) return openAirPlayModal();
