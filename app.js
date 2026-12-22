@@ -130,17 +130,6 @@ function driveStreamUrl(id) {
     ? `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${key}`
     : `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
 }
-/* Pergunta ao Drive por que o vídeo não abriu: true = cota de reprodução do arquivo esgotada */
-async function driveQuotaExceeded(id) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
-  try {
-    const res = await fetch(driveStreamUrl(id), { headers: { Range: "bytes=0-" }, signal: ctrl.signal, referrerPolicy: "no-referrer" });
-    if (res.ok) return false;
-    return /quota/i.test(await res.text());
-  } catch { return false; }
-  finally { clearTimeout(timer); ctrl.abort(); }
-}
 const driveAltUrl = (id) => `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
 const coverOf = (item) => normalizeCoverUrl(item?.cover) || autoCover(parseVideo(item?.url));
 function applyCover(el, item, customCover = "", fallbackBg = "") {
@@ -1351,55 +1340,52 @@ function openPlayer(item, opts = {}) {
     videoEl.addEventListener("ended", () => { hideBuf(); persistPos(true); showUpNext(); });
     const wrap = h("div", { style: { position: "relative", width: "100%", height: "100%" } }, videoEl, bufEl);
     if (v.provider === "drive") {
-      // Tenta os outros endereços (e o arquivo original, se houver versão leve). Se nenhum abrir, mostra
-      // aviso com a opção de assistir pelo leitor oficial do Drive (cópia convertida, qualidade menor).
+      // Tenta os endereços do arquivo (e o original, se houver versão leve). Se nenhum abrir — cota do
+      // Drive esgotada, por exemplo — abre sozinho o leitor oficial do Drive, sem mensagem de erro.
       const original = parseVideo(item.download);
       const sources = [driveStreamUrl(v.id), driveAltUrl(v.id)];
-      if (original?.provider === "drive" && original.id !== v.id) sources.push(driveStreamUrl(original.id), driveAltUrl(original.id));
+      if (original?.provider === "drive" && original.id !== v.id) sources.push(driveStreamUrl(original.id));
       let srcIdx = 0;
       let resumeAt = 0;
-      const trySource = (i) => {
-        srcIdx = i;
+      let stallTimer = null;
+      const openDriveReader = () => {
+        clearTimeout(stallTimer);
+        persistPos(false);
+        videoEl.removeEventListener("error", nextSource);
+        videoEl.pause(); videoEl.removeAttribute("src"); videoEl.load();
+        videoEl = null;
+        setQPill?.("Drive");
+        content.classList.add("leitor-drive");
+        content.classList.remove("idle");
+        wrap.replaceChildren(h("iframe", {
+          src: playerEmbed(v), title: item.title || "Filme", allowfullscreen: true,
+          referrerpolicy: "strict-origin-when-cross-origin",
+          allow: "autoplay; fullscreen; picture-in-picture; encrypted-media",
+          style: { width: "100%", height: "100%", border: "0" },
+        }));
+      };
+      // sem resposta em 12 s também conta como falha
+      const armStall = () => {
+        clearTimeout(stallTimer);
+        stallTimer = setTimeout(() => { if (videoEl && videoEl.readyState < 1) nextSource(); }, 12000);
+      };
+      const nextSource = () => {
+        clearTimeout(stallTimer);
+        if (!wrap.isConnected || !videoEl) return;
+        resumeAt = videoEl.currentTime || resumeAt;
+        if (srcIdx >= sources.length - 1) return openDriveReader();
+        srcIdx += 1;
         const t = resumeAt;
-        videoEl.src = sources[i];
+        showBuf();
+        videoEl.src = sources[srcIdx];
         if (t) videoEl.addEventListener("loadedmetadata", () => { if (videoEl) videoEl.currentTime = t; }, { once: true });
         videoEl.play().catch(() => {});
+        armStall();
       };
-      const onErr = async () => {
-        if (!wrap.isConnected || !videoEl) return;
-        hideBuf();
-        resumeAt = videoEl.currentTime || resumeAt;
-        if (srcIdx < sources.length - 1) return trySource(srcIdx + 1);
-        const quota = await driveQuotaExceeded(v.id);
-        if (!wrap.isConnected || wrap.querySelector(".cx-pl-erro")) return;
-        const dlu = quota ? "" : downloadUrl(item);
-        const openDriveReader = () => {
-          persistPos(false);
-          videoEl.removeEventListener("error", onErr);
-          videoEl.pause(); videoEl.removeAttribute("src"); videoEl.load();
-          videoEl = null;
-          setQPill?.("Drive");
-          content.classList.add("leitor-drive");
-          content.classList.remove("idle");
-          wrap.replaceChildren(h("iframe", {
-            src: playerEmbed(v), title: item.title || "Filme", allowfullscreen: true,
-            referrerpolicy: "strict-origin-when-cross-origin",
-            allow: "autoplay; fullscreen; picture-in-picture; encrypted-media",
-            style: { width: "100%", height: "100%", border: "0" },
-          }));
-        };
-        const msgBox = h("div", { class: "cx-pl-erro" },
-          h("b", {}, "Não foi possível carregar o filme agora"),
-          h("p", {}, quota
-            ? "Este filme foi muito assistido hoje e o Google Drive pausou a qualidade máxima por algumas horas. Você ainda pode assistir pelo leitor do Drive."
-            : "Verifique sua conexão e tente de novo. Se continuar, baixe o filme para assistir."),
-          h("div", { class: "cx-pl-erro-bts" },
-            h("button", { class: "cx-pilula", type: "button", onclick: openDriveReader }, icon("play"), "Assistir pelo Drive"),
-            h("button", { class: "cx-pilula", type: "button", onclick: () => { msgBox.remove(); trySource(0); } }, "Tentar de novo"),
-            dlu ? h("a", { class: "cx-pilula", href: dlu, rel: "noopener", download: "" }, icon("down"), "Baixar filme") : null));
-        wrap.append(msgBox);
-      };
-      videoEl.addEventListener("error", onErr);
+      videoEl.addEventListener("error", nextSource);
+      videoEl.addEventListener("loadedmetadata", () => clearTimeout(stallTimer));
+      showBuf();
+      armStall();
     }
     media = wrap;
   } else if (v.provider === "youtube") {
