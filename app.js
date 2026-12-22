@@ -130,6 +130,17 @@ function driveStreamUrl(id) {
     ? `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${key}`
     : `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
 }
+/* Pergunta ao Drive por que o vídeo não abriu: true = cota de reprodução do arquivo esgotada */
+async function driveQuotaExceeded(id) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(driveStreamUrl(id), { headers: { Range: "bytes=0-" }, signal: ctrl.signal, referrerPolicy: "no-referrer" });
+    if (res.ok) return false;
+    return /quota/i.test(await res.text());
+  } catch { return false; }
+  finally { clearTimeout(timer); ctrl.abort(); }
+}
 const driveAltUrl = (id) => `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
 const coverOf = (item) => normalizeCoverUrl(item?.cover) || autoCover(parseVideo(item?.url));
 function applyCover(el, item, customCover = "", fallbackBg = "") {
@@ -1340,28 +1351,51 @@ function openPlayer(item, opts = {}) {
     videoEl.addEventListener("ended", () => { hideBuf(); persistPos(true); showUpNext(); });
     const wrap = h("div", { style: { position: "relative", width: "100%", height: "100%" } }, videoEl, bufEl);
     if (v.provider === "drive") {
-      // Nunca troca para o leitor do Drive: tenta o outro endereço e, se não der, mostra aviso no próprio player.
-      let triedAlt = false;
-      const onErr = () => {
+      // Tenta os outros endereços (e o arquivo original, se houver versão leve). Se nenhum abrir, mostra
+      // aviso com a opção de assistir pelo leitor oficial do Drive (cópia convertida, qualidade menor).
+      const original = parseVideo(item.download);
+      const sources = [driveStreamUrl(v.id), driveAltUrl(v.id)];
+      if (original?.provider === "drive" && original.id !== v.id) sources.push(driveStreamUrl(original.id), driveAltUrl(original.id));
+      let srcIdx = 0;
+      let resumeAt = 0;
+      const trySource = (i) => {
+        srcIdx = i;
+        const t = resumeAt;
+        videoEl.src = sources[i];
+        if (t) videoEl.addEventListener("loadedmetadata", () => { if (videoEl) videoEl.currentTime = t; }, { once: true });
+        videoEl.play().catch(() => {});
+      };
+      const onErr = async () => {
         if (!wrap.isConnected || !videoEl) return;
         hideBuf();
-        if (!triedAlt) {
-          triedAlt = true;
-          const t = videoEl.currentTime || 0;
-          videoEl.src = driveAltUrl(v.id);
-          videoEl.addEventListener("loadedmetadata", () => { if (t) videoEl.currentTime = t; }, { once: true });
-          videoEl.play().catch(() => {});
-          return;
-        }
-        const dlu = downloadUrl(item);
+        resumeAt = videoEl.currentTime || resumeAt;
+        if (srcIdx < sources.length - 1) return trySource(srcIdx + 1);
+        const quota = await driveQuotaExceeded(v.id);
+        if (!wrap.isConnected || wrap.querySelector(".cx-pl-erro")) return;
+        const dlu = quota ? "" : downloadUrl(item);
+        const openDriveReader = () => {
+          persistPos(false);
+          videoEl.removeEventListener("error", onErr);
+          videoEl.pause(); videoEl.removeAttribute("src"); videoEl.load();
+          videoEl = null;
+          setQPill?.("Drive");
+          content.classList.add("leitor-drive");
+          content.classList.remove("idle");
+          wrap.replaceChildren(h("iframe", {
+            src: playerEmbed(v), title: item.title || "Filme", allowfullscreen: true,
+            referrerpolicy: "strict-origin-when-cross-origin",
+            allow: "autoplay; fullscreen; picture-in-picture; encrypted-media",
+            style: { width: "100%", height: "100%", border: "0" },
+          }));
+        };
         const msgBox = h("div", { class: "cx-pl-erro" },
           h("b", {}, "Não foi possível carregar o filme agora"),
-          h("p", {}, "O Google Drive limitou as reproduções deste arquivo por hoje. Tente de novo em algumas horas ou baixe o filme em alta qualidade."),
+          h("p", {}, quota
+            ? "Este filme foi muito assistido hoje e o Google Drive pausou a qualidade máxima por algumas horas. Você ainda pode assistir pelo leitor do Drive."
+            : "Verifique sua conexão e tente de novo. Se continuar, baixe o filme para assistir."),
           h("div", { class: "cx-pl-erro-bts" },
-            h("button", { class: "cx-pilula", type: "button", onclick: () => {
-              msgBox.remove(); triedAlt = false;
-              videoEl.src = driveStreamUrl(v.id); videoEl.load(); videoEl.play().catch(() => {});
-            } }, "Tentar de novo"),
+            h("button", { class: "cx-pilula", type: "button", onclick: openDriveReader }, icon("play"), "Assistir pelo Drive"),
+            h("button", { class: "cx-pilula", type: "button", onclick: () => { msgBox.remove(); trySource(0); } }, "Tentar de novo"),
             dlu ? h("a", { class: "cx-pilula", href: dlu, rel: "noopener", download: "" }, icon("down"), "Baixar filme") : null));
         wrap.append(msgBox);
       };
@@ -1458,7 +1492,8 @@ function openPlayer(item, opts = {}) {
     if (window.matchMedia("(hover: hover)").matches) {
       idleTimer = setTimeout(() => {
         const ovs = document.querySelectorAll(".overlay");
-        if (ovs[ovs.length - 1] === ov && !nextCard) content.classList.add("idle");
+        // no leitor do Drive o mouse não é percebido pela página: a barra (Fechar) fica sempre visível
+        if (ovs[ovs.length - 1] === ov && !nextCard && !content.classList.contains("leitor-drive")) content.classList.add("idle");
       }, 3500);
     }
   };
@@ -1708,7 +1743,9 @@ async function renderAll({ asAdmin = false, tvMode = false } = {}) {
         : h("button", { class: "pill-btn", onclick: () => tvButton("ALL", all.map((v) => ({ ...v, title: `${v.couple} · ${v.title}` }))) }, icon("tv"), "TV"),
       h("div", { class: "hero-bar-right" }, soundBtn,
         asAdmin ? h("a", { class: "pill-btn", href: "#/", style: { height: "48px" } }, "Painel") : null)));
-  const bg = featuredG ? (parseVideo(featuredG.heroBackground || "") || (heroItem ? parseVideo(heroItem.url) : null)) : null;
+  // O filme inteiro do Drive nunca vira fundo: gastaria a cota diária de reprodução dele a cada visita.
+  const heroFilm = heroItem ? parseVideo(heroItem.url) : null;
+  const bg = featuredG ? (parseVideo(featuredG.heroBackground || "") || (heroFilm?.provider !== "drive" ? heroFilm : null)) : null;
   if (bg) startHeroBackground(bg, media, poster, soundBtn, featuredG?.heroStart || 0);
 
   // controles: por categoria / por casal + busca
@@ -2621,7 +2658,7 @@ async function queryUploadedOffset(sessionUri, total, token) {
   return null;
 }
 
-async function uploadFileToDrive({ file, coupleName, videoCategory, posterBlob = null, onProgress, signal }) {
+async function uploadFileToDrive({ file, coupleName, videoCategory, nameSuffix = "", posterBlob = null, onProgress, signal }) {
   activeUploads += 1;
   let sessionUri = "";
   try {
@@ -2629,7 +2666,7 @@ async function uploadFileToDrive({ file, coupleName, videoCategory, posterBlob =
     const { videoFolder, pathLabel } = await ensureClientVideoFolder(coupleName, videoCategory);
     const extMatch = (file.name || "").match(/(\.[A-Za-z0-9]{2,5})$/);
     const ext = extMatch ? extMatch[1].toLowerCase() : ".mp4";
-    const fileName = `${sanitizeDriveName(coupleName, "Casal")} - ${sanitizeDriveName(videoCategory, "Filme")}${ext}`;
+    const fileName = `${sanitizeDriveName(coupleName, "Casal")} - ${sanitizeDriveName(videoCategory, "Filme")}${nameSuffix}${ext}`;
     const mimeType = file.type || "video/mp4";
 
     onProgress?.({ pct: 0, loaded: 0, total: file.size, speedBps: 0, etaSec: 0, pathLabel, stage: "Iniciando envio…" });
@@ -3182,14 +3219,24 @@ async function renderEditor(uid) {
       const statusHint = h("span", { class: "drv-upload-hint" });
       const upBtn = h("button", { class: "btn btn-gold btn-sm", type: "button", onclick: () => fileInput.click() }, icon("upload"), "Subir filme");
 
+      // Versão leve: é a que toca no site; o original fica só para baixar. Poupa a cota do Drive.
+      const lightInput = h("input", { type: "file", accept: "video/mp4,.mp4", class: "hidden" });
+      const lightBtn = h("button", { class: "btn btn-line btn-sm hidden", type: "button", title: "MP4 H.264, até 16 Mbps. Toca no site; o original continua no botão Baixar.", onclick: () => lightInput.click() }, icon("upload"), "Subir versão leve");
+      const hasLight = () => {
+        const u = driveFileIdOf(v.url), d = driveFileIdOf(v.download);
+        return !!(u && d && u !== d);
+      };
+
       const updStatus = () => {
         const p = parseVideo(v.url);
+        lightBtn.classList.toggle("hidden", p?.provider !== "drive");
+        lightBtn.replaceChildren(icon("upload"), hasLight() ? "Trocar versão leve" : "Subir versão leve");
         const durTxt = v.duration ? ` · ${v.duration}` : "";
         if (p) {
           upBtn.replaceChildren(icon("upload"), "Substituir filme");
           statusHint.className = "drv-ready";
           statusHint.textContent = p.provider === "drive"
-            ? `✓ Vídeo pronto no Drive${durTxt} · Assistir e baixar ativos`
+            ? `✓ Vídeo pronto no Drive${durTxt} · ${hasLight() ? "Assiste na versão leve, baixa o original" : "Assistir e baixar ativos"}`
             : `✓ Vídeo vinculado (${{ youtube: "YouTube", vimeo: "Vimeo", file: "Arquivo" }[p.provider] || "Pronto"})${durTxt}`;
         } else {
           upBtn.replaceChildren(icon("upload"), "Subir filme");
@@ -3263,6 +3310,45 @@ async function renderEditor(uid) {
       };
       fileInput.addEventListener("change", () => startUpload(fileInput.files?.[0]));
 
+      const startLightUpload = async (file) => {
+        if (!file) return;
+        const couple = f.coupleName.value.trim();
+        if (!couple) { lightInput.value = ""; return toast("Preencha o nome do casal antes de enviar.", true); }
+        const ctrl = new AbortController();
+        upBtn.disabled = lightBtn.disabled = true;
+        try {
+          const res = await uploadFileToDrive({
+            file,
+            coupleName: couple,
+            videoCategory: (v.title || "").trim() || "Filme",
+            nameSuffix: " (versão leve)",
+            signal: ctrl.signal,
+            onProgress: (p) => renderUploadProgress(progBox, p, p.pct < 100 ? () => ctrl.abort() : null),
+          });
+          const oldLight = hasLight() ? v.url : "";
+          if (!driveFileIdOf(v.download)) v.download = v.url; // mantém o original no botão Baixar
+          v.url = res.viewUrl;
+          updThumb();
+          updStatus();
+          markDirty();
+          if (!isNew) await persistAfterUpload();
+          if (oldLight) driveDeleteFiles([oldLight]).catch(() => {});
+          progBox.className = "hidden";
+          toast(isNew ? "Versão leve enviada! Clique em “Criar cliente” para publicar." : "Versão leve enviada e salva na galeria!");
+        } catch (e) {
+          if (e?.name === "AbortError") { progBox.className = "hidden"; toast("Envio cancelado."); }
+          else {
+            progBox.className = "drv-prog";
+            progBox.replaceChildren(h("div", { class: "drv-prog-err" }, e.message || "Falha ao enviar a versão leve."));
+            toast(e.message || "Falha ao enviar a versão leve.", true);
+          }
+        } finally {
+          upBtn.disabled = lightBtn.disabled = false;
+          lightInput.value = "";
+        }
+      };
+      lightInput.addEventListener("change", () => startLightUpload(lightInput.files?.[0]));
+
       const radio = h("input", { type: "radio", name: "hero", checked: v.id === heroId });
       radio.addEventListener("change", () => { heroId = v.id; markDirty(); drawVideos(); });
 
@@ -3273,6 +3359,8 @@ async function renderEditor(uid) {
           h("div", { class: "drv-upload-row" },
             upBtn,
             fileInput,
+            lightBtn,
+            lightInput,
             statusHint),
           progBox,
           h("div", { class: "video-actions" },
