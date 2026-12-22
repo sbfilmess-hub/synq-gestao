@@ -1,7 +1,7 @@
 // Formulários e fichas de detalhes.
-import { $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe } from "./nucleo.js?v=8";
-import { ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista } from "./ui.js?v=8";
-import { blocoG, verGaleria, enviarGaleria, formGaleria, filmesDe, situacaoG } from "./galeria.js?v=8";
+import { $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe } from "./nucleo.js?v=9";
+import { ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista } from "./ui.js?v=9";
+import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=9";
 
 /* ---------- fichas que se atualizam sozinhas ---------- */
 const abertas = new Set();
@@ -122,8 +122,8 @@ function caminho(ct) {
     doc?.status === "Rascunho" && ["O contrato está pronto. Revise e envie para assinar.", "Revisar e enviar", () => verDoc(doc.id)],
     venc && [`${venc.descricao}, ${brl(venc.valor)}, ${venc.vencimento < h0 ? "venceu em " + dia(venc.vencimento) : "vence hoje"}.`, "Cobrar", () => cobrar(venc)],
     doc?.status === "Enviado" && ["O contrato está com o cliente, esperando a assinatura.", "Lembrar o cliente", () => lembrar(doc)],
-    (passou || tudo) && temGaleria() && !g && [tudo ? "O trabalho está pronto. Monte a galeria com os filmes." : "O evento já aconteceu. Monte a galeria com os filmes.", "Criar galeria", () => formGaleria({}, ct)],
-    g && !envi && (filmesDe(g).length ? ["A galeria está pronta. Envie para o cliente assistir.", "Enviar galeria", () => enviarGaleria(g)] : passou && ["A galeria ainda está sem filmes.", "Adicionar filmes", () => formGaleria(g)]),
+    (passou || tudo) && temGaleria() && !g && [tudo ? "O trabalho está pronto. Monte a galeria do cliente." : "O evento já aconteceu. Monte a galeria do cliente.", "Criar galeria", () => formGaleria({}, ct)],
+    g && !envi && (pronta(g) ? ["A galeria está pronta. Envie para o cliente.", "Enviar galeria", () => enviarGaleria(g)] : passou && ["A galeria ainda está vazia.", "Adicionar arquivos", () => formGaleria(g)]),
     passou && falta && [`Falta concluir “${falta.titulo}” na Produção.`, "Abrir tarefa", () => abrir("producao", falta)],
     tudo && !ab.length && P.length > 0 && ct.status !== "Finalizado" && ["Tudo entregue e pago.", "Marcar como finalizado", () => tentar(() => salvarReg("contratos", { ...ct, status: "Finalizado" }, ct), "Contrato finalizado.")],
   ].find(Boolean), prox = ab[0];

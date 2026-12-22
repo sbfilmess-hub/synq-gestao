@@ -1,7 +1,7 @@
 // Cada empresa envia para o PRÓPRIO Google Drive. A conexão automática (ponte) existe só para a SB Filmes e nunca é usada por outra empresa.
 // Envio para o Google Drive. Mesmo código do editor da galeria (app.js): pasta do casal, envio em partes, retomada e capa automática.
 import { googleDriveConfig } from "../firebase-config.js";
-import { h, meuToken, sess, cfg, daCasa, salvarCfg, aoSair } from "./nucleo.js?v=8";
+import { h, meuToken, sess, cfg, daCasa, salvarCfg, aoSair } from "./nucleo.js?v=9";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const DRIVE_CHUNK = 16 * 1024 * 1024; // 16 MB
@@ -159,10 +159,10 @@ export async function connectGoogleDrive({ trocar = false } = {}) {
       error_callback: (e) => reject(new Error(e?.type === "popup_failed_to_open" ? "O navegador bloqueou a janela do Google. Libere os pop-ups deste site." : "A janela do Google foi fechada antes de terminar.")),
     }).requestAccessToken({ prompt: certa || casa ? "" : "select_account" });
   });
-  if (!google.accounts.oauth2.hasGrantedAllScopes(resp, DRIVE_SCOPE)) throw new Error("Marque a permissão do Google Drive na janela do Google para poder enviar filmes.");
+  if (!google.accounts.oauth2.hasGrantedAllScopes(resp, DRIVE_SCOPE)) throw new Error("Marque a permissão do Google Drive na janela do Google para poder enviar os arquivos.");
   const r = await fetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress),storageQuota(limit,usage)", { headers: { Authorization: "Bearer " + resp.access_token } }), eu = r.ok ? await r.json() : null, email = eu?.user?.emailAddress || "";
   if (!email) throw new Error("O Google não confirmou a conta. Tente de novo.");
-  if (certa && email !== certa) throw new Error(`Esta empresa guarda os filmes no Drive ${certa}. Escolha essa conta, ou troque em Configurações, Google Drive.`);
+  if (certa && email !== certa) throw new Error(`Esta empresa guarda os arquivos no Drive ${certa}. Escolha essa conta, ou troque em Configurações, Google Drive.`);
   if (chaveAtual() !== minha) throw new Error("A conta do sistema mudou. Conecte de novo.");
   Object.assign(driveSession, { ...VAZIA, token: resp.access_token, expiresAt: Date.now() + (Number(resp.expires_in) || 3500) * 1000, email, quota: eu.storageQuota || null });
   folderPromiseCache.clear();
@@ -349,6 +349,27 @@ export async function uploadSmallImageToDrive({ blob, fileName = "capa.jpg", fol
     folderLink: `https://drive.google.com/drive/folders/${folderId}`,
   };
 }
+
+// Uma foto por vez, no tamanho original. O Google limita rajadas: espera e tenta de novo.
+export async function enviarFotoDrive({ arq, pasta, nome, signal }) {
+  const vez = async (f) => {
+    for (let t = 0; ; t++) {
+      signal?.throwIfAborted(); let r = null; try { r = await f(await ensureDriveToken()); } catch (e) { if (e?.name === "AbortError" || navigator.onLine && t > 3) throw e; }
+      if (r?.ok) return r;
+      const j = r ? await r.json().catch(() => null) : null, m = j?.error?.errors?.[0]?.reason || "";
+      if (m === "storageQuotaExceeded") throw Object.assign(new Error(`O Drive ${driveSession.email} ficou cheio. Libere espaço ou troque a conta em Configurações, Google Drive.`), { parar: true });
+      if (r?.status === 401) { driveSession.token = ""; driveSession.expiresAt = 0; saveDriveSession(); }
+      else if (r && !(r.status === 429 || r.status >= 500 || /rateLimit/i.test(m))) throw new Error(j?.error?.message || `O Drive respondeu com o erro ${r.status}.`);
+      if (t > 5) throw new Error("O Google Drive não respondeu. Tente de novo.");
+      await new Promise((ok) => setTimeout(ok, 800 * 2 ** t + Math.random() * 600));
+    }
+  };
+  const f = new FormData(); f.append("metadata", new Blob([JSON.stringify({ name: sanitizeDriveName(nome, "foto.jpg"), parents: [pasta] })], { type: "application/json; charset=UTF-8" })); f.append("file", arq, "foto");
+  const { id } = await (await vez((t) => fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", { method: "POST", headers: { Authorization: "Bearer " + t }, body: f, signal }))).json();
+  await vez((t) => fetch(`https://www.googleapis.com/drive/v3/files/${id}/permissions?fields=id`, { method: "POST", headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ role: "reader", type: "anyone" }), signal }));
+  return id;
+}
+export const livreNoDrive = async () => { await ensureDriveToken(); await lerEspaco(); return Number(driveSession.quota?.limit) ? driveSession.quota.limit - driveSession.quota.usage : Infinity; };
 
 function sendChunkXhr(url, chunk, start, end, total, mimeType, token, signal, onChunkProgress) {
   return new Promise((resolve, reject) => {

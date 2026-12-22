@@ -1,0 +1,16 @@
+/* Identidade SYNQ Gestão: branco e roxo no claro, preto e roxo no escuro. Vale para o sistema e para a galeria do cliente. */
+:root{
+  --ink:#17141f;--ink2:#413c4d;--mut:#6a6478;--lin:#e8e5ee;--lin2:#d8d3e1;--bor:#bdb5cb;--ph:#746e82;--bg0:#faf9fc;--card:#fff;--sub:#f3f0f8;
+  --pri:#6d28d9;--pri2:#5b21b6;--az:#6d28d9;--az2:#5b21b6;--azc:#f3edfe;--azs:rgba(109,40,217,.16);
+  --ok:#17734f;--okc:#e6f4ed;--am:#8a5a00;--amc:#fdf3dc;--bad:#b9352b;--badc:#fdecea;--cora:#c22f45;
+  --g1:#7c3aed;--g2:#12937f;--g3:#c77f0a;--g4:#2b7bd6;--g5:#c8463c;--barra:#cdbaf5;
+  --dica:#1c1826;--dica2:#bdb6cb;--fundo:rgba(23,20,31,.4);--vidro:rgba(255,255,255,.92);
+  --sh:0 1px 2px rgba(23,20,31,.05);--sh2:0 12px 32px -8px rgba(23,20,31,.18),0 2px 6px rgba(23,20,31,.06)}
+@media screen{:root.escuro,:root:not(.cliente):not(.sy){
+  --ink:#f4f2f9;--ink2:#cfc9dc;--mut:#a29bb3;--lin:#262230;--lin2:#3a3447;--bor:#5a5170;--ph:#8d869e;--bg0:#08070b;--card:#121018;--sub:#1e1a28;
+  --pri:#7c3aed;--pri2:#8b4ff5;--az:#b79bfb;--az2:#cbb6fd;--azc:#241940;--azs:rgba(167,139,250,.28);
+  --ok:#62d3a4;--okc:#10291f;--am:#f2c066;--amc:#2f240e;--bad:#ff9288;--badc:#38191a;--cora:#ff7088;
+  --g1:#9b6bf5;--g2:#1f9d80;--g3:#b98117;--g4:#3f86d1;--g5:#d0594d;--barra:#4b3a78;
+  --dica:#2b2539;--dica2:#bdb6cb;--fundo:rgba(0,0,0,.66);--vidro:rgba(18,16,24,.86);
+  --sh:0 1px 2px rgba(0,0,0,.4);--sh2:0 16px 40px -8px rgba(0,0,0,.7),0 0 0 1px #2b2636}}
+.escuro{color-scheme:dark}

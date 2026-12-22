@@ -1,0 +1,28 @@
+/* Grade de fotos, tela cheia e download. Cores vindas da identidade do sistema. */
+.fi{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.fgr{--a:250px;display:flex;flex-wrap:wrap;gap:8px}.fgr::after{content:"";flex:999 1 0}
+.fgr figure{position:relative;flex:calc(var(--p)*100) 1 calc(var(--p)*var(--a));aspect-ratio:var(--p);max-width:calc(var(--p)*var(--a)*1.6);min-width:0;background:var(--sub);border-radius:6px;overflow:hidden;margin:0}
+.fgr figure[hidden]{display:none}
+.fgb{display:block;width:100%;height:100%;padding:0;border:0;background:none;cursor:zoom-in}.fgb img{display:block;width:100%;height:100%;object-fit:cover;transition:opacity .2s}.fgb:hover img{opacity:.92}
+.fgr .ruim::after{content:"Não abriu. Recarregue a página.";position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:12.5px;color:var(--mut);padding:8px;pointer-events:none}.ruim img{opacity:0!important}
+.fgf{position:absolute;right:6px;bottom:6px;width:40px;height:40px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;color:var(--ink);background:var(--vidro);opacity:0;cursor:pointer;transition:opacity .15s,transform .15s}
+.fgr figure:hover .fgf,.fgf:focus-visible,.fgr .on .fgf{opacity:1}.fgf:active{transform:scale(.9)}
+.on>.fgf,.fvb.on{color:var(--cora)}.on>.fgf .fi,.fvb.on .fi{fill:currentColor}
+.fgr figure.on{outline:2px solid var(--az);outline-offset:1px}
+@media(hover:none){.fgf{opacity:1;background:var(--vidro)}}
+@media(max-width:760px){.fgr{--a:150px;gap:5px}.fgr figure{border-radius:4px}}
+
+.fv{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--card);color:var(--ink);overflow:hidden;font:400 14px/1.4 "Geist",system-ui,sans-serif}
+.fv[open]{display:flex;flex-direction:column}
+.fvt{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px 20px;border-bottom:1px solid var(--lin)}
+.fvt>div{display:flex;gap:8px;flex:none}.fvn{min-width:0;display:grid}.fvn b{font-weight:600;white-space:nowrap}.fvn small{font-size:12.5px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fvb{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--lin2);border-radius:8px;background:var(--card);color:var(--ink);font:500 14px "Geist",system-ui,sans-serif;text-decoration:none;cursor:pointer}.fvb:hover{background:var(--sub)}.fvb.so{padding:0 10px}
+.fvp{flex:1;min-height:0;display:flex;padding:20px 76px;overflow:hidden;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.fvp img{margin:auto;max-width:100%;max-height:100%;width:calc((100dvh - 110px)*var(--p));aspect-ratio:var(--p);object-fit:contain;cursor:zoom-in}
+.fvp.z{overflow:auto;touch-action:auto;padding:0}.fvp.z img{max-width:none;max-height:none;width:200vw;cursor:zoom-out}
+.fvs{position:absolute;top:50%;width:44px;height:44px;margin-top:-10px;display:grid;place-items:center;border:1px solid var(--lin2);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}.fvs.e{left:16px}.fvs.d{right:16px}.fvs:hover{background:var(--sub)}.fvs:disabled{visibility:hidden}
+.fv :focus-visible{outline:2px solid var(--az);outline-offset:2px}
+@media(max-width:760px){.fvp{padding:0}.fvb span{display:none}.fvb{padding:0 10px}.fvs{top:auto;bottom:calc(16px + env(safe-area-inset-bottom));margin:0}.fvp{padding-bottom:calc(76px + env(safe-area-inset-bottom))}}
+
+.fbx{display:grid;gap:10px}.fbx p{margin:0}.fbo{display:grid;gap:2px;text-align:left;padding:14px 16px;border:1px solid var(--lin2);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}.fbo:hover{border-color:var(--az)}.fbo b{font-weight:600}.fbo small,.fbn{font-size:13px;color:var(--mut)}
+.fbb{height:6px;border-radius:6px;background:var(--lin);overflow:hidden}.fbb i{display:block;height:100%;width:0;background:var(--az);transition:width .2s}.fbl{display:flex;flex-wrap:wrap;gap:8px}.fbl:empty{display:none}.fbx>button:last-child:not(.fbo){justify-self:start}

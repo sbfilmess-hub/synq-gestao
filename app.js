@@ -1,5 +1,6 @@
 import { firebaseConfig, googleDriveConfig } from "./firebase-config.js";
-import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=54";
+import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=55";
+import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=55";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 // filmes.html usa este mesmo código com a marca da empresa assinante. Em index.html, nada muda.
@@ -14,8 +15,21 @@ let fb = null;          // { auth, db, fns... }
 let currentUser = null;
 let isAdmin = false;
 
+// Páginas do cliente usam a identidade do sistema, clara ou escura. A TV e o painel antigo continuam escuros.
+function tema(claro) {
+  document.documentElement.classList.toggle("cliente", claro);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", claro && !window.temaEscuro?.() ? "#ffffff" : "#08070b");
+}
+
+function botaoTema() {
+  const b = h("button", { class: "cx-redondo", onclick: () => { window.trocarTema?.(); pinta(); } }), pinta = () => { const e = !!window.temaEscuro?.(); b.title = e ? "Usar modo claro" : "Usar modo escuro"; b.setAttribute("aria-label", b.title); b.replaceChildren(icon(e ? "sol" : "lua")); };
+  pinta(); return b;
+}
+
 /* ===================== utilidades ===================== */
 const ICONS = {
+  lua: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M20 14.200A8 8 0 019.800 4 8 8 0 1020 14.200z"/></svg>',
+  sol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
   info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.5" stroke-linecap="round"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -363,6 +377,7 @@ function inviteBox(link, email, couple) {
 }
 
 async function renderInvite(code) {
+  tema(true);
   document.title = `${BRAND} · Criar senha`;
   stopHero();
   const box = h("div", { class: "login-card" }, h("div", { class: "logo" }, logoTxt()), h("div", { class: "spinner" }));
@@ -432,15 +447,17 @@ async function renderInvite(code) {
 }
 
 function renderPrivateHome() {
+  tema(true);
   document.title = `${BRAND}`;
-  mount(h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
+  mount(h("div", { class: "center-msg" }, h("div", {},
     h("div", { class: "boot-logo" }, logoTxt()),
-    h("p", { style: { letterSpacing: ".08em", textTransform: "uppercase", fontSize: "12px", color: "#b9a07c" } }, "Entrega privada de filmes"),
+    h("h2", {}, NEUTRA ? "Entrega privada de fotos e filmes" : "Entrega privada de filmes"),
     h("p", {}, NEUTRA ? "Use o link exclusivo que você recebeu para acessar sua galeria." : "Use o link exclusivo enviado pela SB Filmes para acessar sua galeria."),
     h("a", { class: "cx-rodape-link", href: "#tv", style: { marginTop: "10px" } }, "Abrir na TV"))));
 }
 
 function renderLogin() {
+  tema(true);
   document.title = `${BRAND} · Administração`;
   const err = h("div", { class: "error-msg" });
   const email = h("input", { type: "email", id: "email", autocomplete: "username", required: true, placeholder: "seuemail@exemplo.com" });
@@ -521,6 +538,7 @@ function publicShareData(galleryId, d = {}) {
     heroCover: d.heroCover || "",
     heroStart: d.heroStart || 0,
     galleryPassword: d.galleryPassword || "",
+    fotos: d.fotos || "", escolha: Number(d.escolha) || 0, semBaixar: !!d.semBaixar,
     videos: (d.videos || []).map((v, i) => ({
       id: v.id || "",
       title: (v.title || "").trim(),
@@ -545,12 +563,13 @@ async function createShareToken(galleryId, galleryData, oldToken = "") {
 }
 
 async function renderDirectGallery(token) {
+  tema(true);
   document.title = `${BRAND} · Galeria`;
   mount(h("div", { class: "cx-loading" }, h("span", {}, "Abrindo a galeria…")));
   try {
     const snap = DEMO_G ? demoShare(token) : await fb.getDoc(fb.doc(fb.db, "shares", token));
     if (!snap.exists() || !snap.data()?.galleryId) {
-      return mount(h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
+      return mount(h("div", { class: "center-msg" }, h("div", {},
         h("div", { class: "boot-logo" }, logoTxt()),
         h("h2", {}, "Galeria não encontrada"),
         h("p", {}, NEUTRA ? "Este link não está mais ativo ou foi substituído por um novo. Peça o endereço atualizado a quem enviou." : "Este link não está mais ativo ou foi substituído por um novo. Fale com a SB Filmes para receber o endereço atualizado."))));
@@ -563,7 +582,7 @@ async function renderDirectGallery(token) {
     // Link direto é sempre isolado como visão do cliente (nunca exibe barra/links de admin)
     return renderGallery(galleryId, false, false, token, shareData);
   } catch (e) {
-    return mount(h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
+    return mount(h("div", { class: "center-msg" }, h("div", {},
       h("h2", {}, "Não foi possível abrir a galeria"),
       h("p", {}, authError(e)),
       h("button", { class: "btn btn-gold", type: "button", onclick: () => renderDirectGallery(token) }, "Tentar novamente"))));
@@ -585,15 +604,14 @@ async function loadFavorites(galleryId, shareToken) {
   }
   return new Set(ids);
 }
-async function saveFavorites(galleryId, shareToken, favSet) {
+// Grava só o que mudou: o casal pode escolher junto, cada um no seu celular.
+async function saveFavorites(galleryId, shareToken, favSet, id) {
   if (DEMO_G) shareToken = "";
-  const ids = [...favSet].slice(0, 200);
-  try { localStorage.setItem("sb-favs-" + galleryId, JSON.stringify(ids)); } catch {}
-  if (shareToken) {
-    try {
-      await fb.setDoc(fb.doc(fb.db, "galleryFavorites", shareToken), { ids, updatedAt: fb.serverTimestamp() });
-    } catch {}
-  }
+  try { localStorage.setItem("sb-favs-" + galleryId, JSON.stringify([...favSet])); } catch {}
+  if (!shareToken) return;
+  try {
+    await fb.setDoc(fb.doc(fb.db, "galleryFavorites", shareToken), { ids: favSet.has(id) ? fb.arrayUnion(id) : fb.arrayRemove(id), updatedAt: fb.serverTimestamp() }, { merge: true });
+  } catch (e) { console.error(e); toast("Não consegui salvar sua escolha. Confira a internet e tente de novo.", true); }
 }
 
 function fmtTime(sec) {
@@ -638,6 +656,7 @@ let heroResume = null;
 function stopHero() { if (heroCleanup) { heroCleanup(); heroCleanup = null; } heroPause = null; heroResume = null; }
 
 async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", preloadedData = null) {
+  tema(!tvMode);
   mount(h("div", { class: "cx-loading" }, h("span", {}, "Abrindo a galeria…")));
   let data = preloadedData;
   if (!data) {
@@ -645,18 +664,18 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
       const snap = await fb.getDoc(fb.doc(fb.db, "galleries", uid));
       if (!snap.exists()) {
         if (tvMode) return renderTVPairing("Esta galeria não está mais disponível.");
-        return mount(asAdmin ? topbar(currentUser.email) : null, h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
+        return mount(asAdmin ? topbar(currentUser.email) : null, h("div", { class: "center-msg" }, h("div", {},
           h("h2", {}, "Sua galeria está sendo preparada"),
-          h("p", {}, "Assim que seus filmes estiverem prontos, eles aparecerão aqui. Qualquer dúvida, fale com a SB Filmes."))));
+          h("p", {}, "Assim que ela ficar pronta, tudo aparece aqui. Qualquer dúvida, fale com a SB Filmes."))));
       }
       data = snap.data();
     } catch (e) {
-      return mount(asAdmin ? topbar(currentUser.email) : null, h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
+      return mount(asAdmin ? topbar(currentUser.email) : null, h("div", { class: "center-msg" }, h("div", {},
         h("h2", {}, "Não foi possível abrir a galeria"), h("p", {}, authError(e)))));
     }
   }
 
-  const couple = data.coupleName || "Nosso filme";
+  const couple = data.coupleName || "Nossa galeria";
   document.title = `${couple} — ${BRAND}`;
   const effectiveToken = shareToken || data.shareToken || "";
 
@@ -720,6 +739,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
   const videos = (data.videos || []).filter((v) => parseVideo(v.url)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const heroItem = videos.find((v) => v.id === data.heroId) || videos[0];
   const heroIdx = heroItem ? Math.max(0, videos.indexOf(heroItem)) : 0;
+  const fotos = lerFotos(data.fotos, DEMO_G);
   const favs = await loadFavorites(uid, effectiveToken);
 
   const bar = asAdmin ? h("div", { class: "ed-admin" },
@@ -733,7 +753,8 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
   const heroSection = h("header", { class: "cx-hero" });
   const bgWrap = h("div", { class: "cx-hero-bg" });
   const poster = h("div", { class: "cx-hero-poster" });
-  applyCover(poster, heroItem, data.heroCover, "radial-gradient(ellipse at 50% 40%, #3a2f24, #000 70%)");
+  applyCover(poster, heroItem, data.heroCover, tvMode ? "#15171c" : "");
+  if (fotos[0] && !data.heroCover && !coverOf(heroItem)) poster.style.backgroundImage = `url("${urlFoto(fotos[0], 2560)}")`;
   bgWrap.append(poster);
 
   const topo = h("div", { class: "cx-topo" },
@@ -741,21 +762,23 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
     h("div", { class: "cx-acoes" },
       tvMode
         ? h("button", { class: "cx-pilula cx-tv-btn", onclick: disconnectTV }, icon("tv"), "Desconectar")
-        : h("button", { class: "cx-pilula cx-tv-btn", title: "Enviar para TV via AirPlay", "aria-label": "Enviar para TV via AirPlay", onclick: () => airplayButton([heroItem, ...videos.filter((x) => x !== heroItem)].filter(Boolean)) }, icon("airplay"), "AirPlay"),
+        : !videos.length ? null : h("button", { class: "cx-pilula cx-tv-btn", title: "Enviar para TV via AirPlay", "aria-label": "Enviar para TV via AirPlay", onclick: () => airplayButton([heroItem, ...videos.filter((x) => x !== heroItem)].filter(Boolean)) }, icon("airplay"), "AirPlay"),
       soundBtn,
-      hasAnyDownload && !tvMode ? h("button", { class: "cx-redondo", title: "Baixar", "aria-label": "Baixar", onclick: () => openDownloadModal(videos) }, icon("down")) : null,
-      !tvMode ? h("button", { class: "cx-redondo", title: "Compartilhar", "aria-label": "Compartilhar", onclick: () => shareGallery(heroItem, effectiveToken) }, icon("share")) : null));
+      !tvMode ? botaoTema() : null,
+      hasAnyDownload && !tvMode ? h("button", { class: "cx-redondo", title: "Baixar filmes", "aria-label": "Baixar filmes", onclick: () => openDownloadModal(videos) }, icon("down")) : null,
+      !tvMode ? h("button", { class: "cx-redondo", title: "Compartilhar", "aria-label": "Compartilhar", onclick: () => shareGallery(heroItem, effectiveToken, fotos.length > 0) }, icon("share")) : null));
 
   const subParts = [formatDate(data.date), data.venue].filter(Boolean);
-  const metaText = videos.length > 1 ? `${videos.length} filmes` : "";
-  const playLabel = videos.length > 1 ? "Assistir tudo" : "Ver";
+  const metaText = tvMode && videos.length > 1 ? `${videos.length} filmes` : "";
+  const playLabel = videos.length > 1 ? "Assistir tudo" : tvMode ? "Ver" : "Assistir";
   const heroTxt = h("div", { class: "cx-txt" },
     h("h1", { class: "cx-titulo" }, couple),
     subParts.length ? h("p", { class: "cx-sub" }, subParts.join(" · ")) : null,
     metaText ? h("p", { class: "cx-meta" }, metaText) : null,
-    heroItem ? h("button", { class: "cx-play", onclick: () => openPlayer(heroItem, { tvMode, playlist: videos, index: heroIdx, shareToken: effectiveToken, galleryId: uid }) }, icon("play"), playLabel) : null);
+    heroItem ? h("button", { class: "cx-play", onclick: () => openPlayer(heroItem, { tvMode, playlist: videos, index: heroIdx, shareToken: effectiveToken, galleryId: uid }) }, icon("play"), playLabel) : null,
+    fotos.length ? h("button", { class: heroItem ? "cx-play vaz" : "cx-play", onclick: () => (tvMode ? abreFoto(fotos, fotos[0]) : document.querySelector("#fotos")?.scrollIntoView({ behavior: "smooth" })) }, heroItem ? `Ver ${fotos.length} ${fotos.length === 1 ? "foto" : "fotos"}` : "Ver fotos") : null);
 
-  const stage = h("div", { class: "cx-hero-stage" }, bgWrap, h("div", { class: "cx-veu" }), topo, heroTxt);
+  const stage = h("div", { class: "cx-hero-stage" }, bgWrap, tvMode ? [h("div", { class: "cx-veu" }), topo, heroTxt] : null);
 
   // ----- fila de cards na base do hero (com progresso e filtro de favoritos)
   let showOnlyFavs = false;
@@ -763,8 +786,9 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
   const filterBar = h("div", { class: "cx-filter-bar hidden" });
   const canHover = window.matchMedia("(hover: hover)").matches;
 
+  const favV = () => videos.filter((v) => favs.has(v.id)).length;
   const updateFilterBar = () => {
-    if (tvMode || videos.length < 2 || favs.size === 0) {
+    if (tvMode || videos.length < 2 || !favV()) {
       filterBar.classList.add("hidden");
       showOnlyFavs = false;
       fila.querySelectorAll(".cx-card").forEach((c) => c.classList.remove("hidden"));
@@ -780,7 +804,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
       class: "cx-chip" + (showOnlyFavs ? " on" : ""),
       type: "button",
       onclick: () => { showOnlyFavs = true; applyFilter(); }
-    }, icon("heartFill"), `Favoritos (${favs.size})`);
+    }, icon("heartFill"), `Favoritos (${favV()})`);
     filterBar.replaceChildren(bAll, bFav);
   };
   const applyFilter = () => {
@@ -793,6 +817,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
   videos.forEach((it, idx) => {
     const imgEl = h("div", { class: "cx-card-img" });
     applyCover(imgEl, it);
+    if (fotos.length && !coverOf(it)) imgEl.style.backgroundImage = `url("${urlFoto(fotos[(idx * 2 + 3) % fotos.length], 800)}")`;
     const vInfo = parseVideo(it.url);
     const isFav = favs.has(it.id);
 
@@ -816,7 +841,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
         favBtn.setAttribute("aria-label", on ? "Remover dos favoritos" : "Favoritar filme");
         favBtn.title = favBtn.getAttribute("aria-label");
         applyFilter();
-        await saveFavorites(uid, effectiveToken, favs);
+        await saveFavorites(uid, effectiveToken, favs, it.id);
       }
     }, icon(isFav ? "heartFill" : "heart")) : null;
 
@@ -862,12 +887,41 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
     ? h("div", { class: "cx-fila-cx" },
         filterBar,
         h("div", { class: "cx-fila-wrap" },
-          videos.length > 3 ? h("button", { class: "cx-seta left", "aria-label": "Anterior", onclick: () => scrollFila(-1) }, icon("left")) : null,
+          tvMode && videos.length > 3 ? h("button", { class: "cx-seta left", "aria-label": "Anterior", onclick: () => scrollFila(-1) }, icon("left")) : null,
           fila,
-          videos.length > 3 ? h("button", { class: "cx-seta right", "aria-label": "Próximo", onclick: () => scrollFila(1) }, icon("right")) : null))
-    : h("div", { class: "cx-fila-cx" }, h("div", { class: "cx-empty" }, "Seus filmes estão sendo finalizados com carinho. Volte em breve."));
+          tvMode && videos.length > 3 ? h("button", { class: "cx-seta right", "aria-label": "Próximo", onclick: () => scrollFila(1) }, icon("right")) : null))
+    : fotos.length ? null : h("div", { class: "cx-fila-cx" }, h("div", { class: "cx-empty" }, "Sua galeria está sendo finalizada com carinho. Volte em breve."));
 
-  heroSection.append(stage, filaWrap);
+  // ----- fotos: grade, tela cheia, escolha e download
+  const limite = Number(data.escolha) || 0, escolhidas = () => fotos.filter((f) => favs.has(f.k));
+  let grade = null, soEscolhidas = false;
+  const abreFoto = (L, f) => abrirFoto(L, Math.max(0, L.indexOf(f)), { fav: favs, marcar: tvMode ? null : marcaFoto, baixar: !data.semBaixar && !tvMode, historia: true, aoAbrir: () => heroPause?.(), aoFechar: () => { heroResume?.(); pintaFotos(); } });
+  const marcaFoto = async (f) => {
+    if (!favs.has(f.k) && limite && escolhidas().length >= limite) return toast(`Você já escolheu ${limite} fotos. Tire uma para trocar.`);
+    favs.has(f.k) ? favs.delete(f.k) : favs.add(f.k);
+    grade.pinta(f.k); contaFotos(); await saveFavorites(uid, effectiveToken, favs, f.k);
+  };
+  const filtroF = h("div", { class: "cl-abas" }), contaF = h("p", { class: "cl-dica" });
+  const contaFotos = () => {
+    const n = escolhidas().length;
+    const aba = (t, on, f) => h("button", { type: "button", class: on ? "on" : "", "aria-pressed": String(on), onclick: f }, t);
+    filtroF.replaceChildren(aba(`Todas (${fotos.length})`, !soEscolhidas, () => { soEscolhidas = false; pintaFotos(); }), aba(`Escolhidas (${n})`, soEscolhidas, () => { soEscolhidas = true; pintaFotos(); }));
+    contaF.textContent = limite ? (n >= limite ? `Tudo certo: você escolheu as ${limite} fotos. A escolha já está salva.` : `Toque no coração para escolher ${limite} fotos. ${n ? `Faltam ${limite - n}.` : "A escolha é salva sozinha."}`) : soEscolhidas && !n ? "Nenhuma foto escolhida ainda. Toque no coração das suas favoritas." : "Toque no coração para guardar suas favoritas. A escolha é salva sozinha.";
+  };
+  const pintaFotos = () => { contaFotos(); grade?.so(soEscolhidas ? (k) => favs.has(k) : null); };
+  const baixaFotos = () => {
+    let ov; const L = soEscolhidas && escolhidas().length ? escolhidas() : fotos, p = painelBaixar(L, couple + (L === fotos ? "" : " escolhidas"), { classe: "cx-dl-btn", principal: "cx-play" });
+    ov = overlay(h("div", { class: "cx-dl-modal" }, h("button", { class: "close", "aria-label": "Fechar", onclick: () => closeOverlay(ov, ov._onClose) }, icon("close")), h("h3", {}, L === fotos ? "Baixar as fotos" : "Baixar as escolhidas"), p.el), p.parar);
+  };
+  let fotosSec = null;
+  if (fotos.length && !tvMode) {
+    grade = gradeFotos(fotos, { fav: favs, marcar: marcaFoto, ver: (f) => abreFoto(soEscolhidas ? escolhidas() : fotos, f) });
+    fotosSec = h("section", { class: "cl-sec", id: "fotos" }, h("div", { class: "cl-cab" }, h("h2", {}, "Fotos"), data.semBaixar ? null : h("button", { class: "cx-pilula", onclick: baixaFotos }, icon("down"), "Baixar fotos")), filtroF, contaF, grade.el);
+    contaFotos();
+  }
+
+  heroSection.append(stage);
+  if (tvMode && filaWrap) heroSection.append(filaWrap);
 
   const msg = data.message ? h("section", { class: "cx-msg" },
     h("div", { class: "cx-msg-lbl" }, "Para vocês"),
@@ -881,7 +935,12 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
       NEUTRA || tvMode || isStandalone() ? null : h("button", { class: "cx-rodape-link", onclick: installApp }, "Adicionar à tela inicial"),
       canLogout ? h("button", { class: "cx-rodape-link", onclick: () => fb.signOut(fb.auth) }, "Sair") : null));
 
-  mount(bar, heroSection, msg, footer);
+  if (tvMode) mount(bar, heroSection, msg, footer);
+  else {
+    const temCapa = parseBackground(data.heroBackground) || data.heroCover || coverOf(heroItem) || fotos[0];
+    mount(bar, h("div", { class: "cli" }, topo, temCapa ? heroSection : null, heroTxt,
+      filaWrap ? h("section", { class: "cl-sec" }, videos.length ? h("div", { class: "cl-cab" }, h("h2", {}, videos.length === 1 ? "Filme" : "Filmes")) : null, filaWrap) : null, fotosSec, msg, footer));
+  }
 
   // fade-in cinematográfico (.pronta) + vídeo de fundo
   const markReady = () => heroSection.classList.add("pronta");
@@ -1616,9 +1675,9 @@ function castButton(v, getMedia) {
   return null;
 }
 
-async function shareGallery(item, shareToken = "") {
+async function shareGallery(item, shareToken = "", fotos = false) {
   const url = shareToken ? SHARE_URL(shareToken) : location.origin + location.pathname;
-  const data = { title: BRAND, text: `Assista ${item?.title ? "ao " + item.title : "ao nosso filme"} na galeria ${BRAND}`, url };
+  const data = { title: BRAND, text: fotos ? `Veja nossa galeria, por ${BRAND}` : `Assista ${item?.title ? "ao " + item.title : "ao nosso filme"} na galeria ${BRAND}`, url };
   try {
     if (navigator.share) { await navigator.share(data); return; }
   } catch (e) { if (e?.name === "AbortError") return; }
@@ -1689,6 +1748,7 @@ function categoryOf(title) {
 }
 
 async function renderAll({ asAdmin = false, tvMode = false } = {}) {
+  tema(false);
   mount(h("div", { class: "boot" }, h("div", { class: "spinner" })));
   let galleries = [];
   try {
@@ -1795,6 +1855,7 @@ const TV_URL = () => location.origin + location.pathname + "#tv";
 const PAIR_URL = (code) => location.origin + location.pathname + "#/parear/" + code;
 
 async function startTV() {
+  tema(false);
   document.title = `${BRAND} · TV`;
   mount(h("div", { class: "boot" }, h("div", { class: "boot-logo" }, logoTxt()), h("div", { class: "spinner" })));
   try { await fb.signInAnonymously(fb.auth); }
@@ -1807,6 +1868,7 @@ async function startTV() {
 }
 
 function renderTV() {
+  tema(false);
   stopTV();
   document.title = `${BRAND} · TV`;
   mount(h("div", { class: "boot" }, h("div", { class: "boot-logo" }, logoTxt()), h("div", { class: "spinner" })));
@@ -1834,6 +1896,7 @@ async function loadQR() {
 }
 
 async function renderTVPairing(note) {
+  tema(false);
   document.title = `${BRAND} · TV`;
   let code = "";
   const expires = fb.Timestamp.fromMillis(Date.now() + 15 * 60 * 1000);
@@ -2123,18 +2186,18 @@ async function pairFromLink(code) {
       try { last = JSON.parse(localStorage.getItem(LAST_GALLERY_KEY) || "null"); } catch {}
       if (last?.token && last?.galleryId) { targetGallery = last.galleryId; token = last.token; }
       else {
-        return mount(h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
+        return mount(h("div", { class: "center-msg" }, h("div", {},
           h("h2", {}, "Abra sua galeria primeiro"),
           h("p", {}, "Para conectar esta TV, abra o link exclusivo da sua galeria no celular e toque no botão TV."))));
       }
     }
     await linkTV(code, targetGallery, token);
-    mount(h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
+    mount(h("div", { class: "center-msg" }, h("div", {},
       h("h2", {}, "TV conectada ✓"),
       h("p", {}, isAdmin ? "A galeria completa já está abrindo na TV." : "Sua galeria já está abrindo na TV. Use as setas e o OK do controle para navegar."),
       h("a", { class: "cx-play", href: token ? "#" + token : "#/", style: { textDecoration: "none" } }, "Voltar"))));
   } catch (e) {
-    mount(h("div", { class: "center-msg", style: { background: "#000" } }, h("div", {},
+    mount(h("div", { class: "center-msg" }, h("div", {},
       h("h2", {}, "Não foi possível conectar"),
       h("p", {}, e.message?.startsWith("Código") ? e.message : authError(e)),
       h("a", { class: "btn btn-line", href: "#/", style: { textDecoration: "none" } }, "Voltar"))));
@@ -2886,6 +2949,7 @@ function createDriveStatusBar({ coupleName = "", compact = false, onOrganizeAll 
 
 /* ===================== admin: lista ===================== */
 async function renderAdmin() {
+  tema(false);
   document.title = `${BRAND} · Administração`;
   const statsBox = h("div", { class: "adm-stats" });
   const filtersBox = h("div", { class: "adm-filters" });
@@ -3051,6 +3115,7 @@ async function renderAdmin() {
 const uidGen = () => Math.random().toString(36).slice(2, 10);
 
 async function renderEditor(uid) {
+  tema(false);
   const isNew = !uid;
   let data = { coupleName: "", date: "", venue: "", message: "", email: "", videos: [], heroId: "", heroBackground: "", heroCover: "", galleryPassword: "", shareToken: "" };
   if (!isNew) {
@@ -3144,7 +3209,7 @@ async function renderEditor(uid) {
     };
     await fb.updateDoc(fb.doc(fb.db, "galleries", uid), payload);
     if (data.shareToken) {
-      await fb.setDoc(fb.doc(fb.db, "shares", data.shareToken), await publicShareData(uid, payload), { merge: true });
+      await fb.setDoc(fb.doc(fb.db, "shares", data.shareToken), await publicShareData(uid, { ...data, ...payload }), { merge: true });
     }
     data = { ...data, ...payload };
     clearDirty();
@@ -3577,7 +3642,7 @@ async function renderEditor(uid) {
       } else {
         await fb.updateDoc(fb.doc(fb.db, "galleries", uid), payload);
         if (data.shareToken) {
-          await fb.setDoc(fb.doc(fb.db, "shares", data.shareToken), await publicShareData(uid, payload), { merge: true });
+          await fb.setDoc(fb.doc(fb.db, "shares", data.shareToken), await publicShareData(uid, { ...data, ...payload }), { merge: true });
         }
         data = { ...data, ...payload };
         clearDirty();
