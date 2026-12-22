@@ -238,6 +238,8 @@ function route() {
     if (page === "parear" && id) return pairFromLink(id);
     return renderPrivateHome();
   }
+  // navegador que já foi usado como TV: o link do painel abre o login, não o QR code
+  if (currentUser.isAnonymous && page === "admin") return renderLogin();
   if (currentUser.isAnonymous) return renderTV();
   if (page === "parear" && id) return pairFromLink(id);
   if (isAdmin) {
