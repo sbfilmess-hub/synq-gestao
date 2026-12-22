@@ -137,6 +137,17 @@ function driveStreamUrl(id) {
     ? `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${key}`
     : `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
 }
+/* Motivo da falha, para o aviso do player: pede só 1 byte do arquivo e lê a resposta do Google. */
+async function driveFailCode(id, mediaError) {
+  try {
+    const r = await fetch(driveStreamUrl(id), { headers: { Range: "bytes=0-0" }, referrerPolicy: "strict-origin-when-cross-origin" });
+    if (r.ok) { r.body?.cancel?.(); return mediaError === 4 || mediaError === 3 ? "FORMATO" : "INTERNET"; }
+    const why = await r.json().then((j) => j?.error?.errors?.[0]?.reason || "").catch(() => "");
+    if (/quota|limit/i.test(why)) return "COTA";
+    if (r.status === 404 || /notFound|permission/i.test(why)) return "ACESSO";
+    return "DRIVE " + r.status;
+  } catch { return "REDE"; }
+}
 const driveAltUrl = (id) => `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
 const coverOf = (item) => normalizeCoverUrl(item?.cover) || autoCover(parseVideo(item?.url));
 function applyCover(el, item, customCover = "", fallbackBg = "") {
@@ -1269,43 +1280,67 @@ function openPlayer(item, opts = {}) {
       const sources = [driveStreamUrl(v.id), driveAltUrl(v.id)];
       if (original?.provider === "drive" && original.id !== v.id) sources.push(driveStreamUrl(original.id));
       let srcIdx = 0;
+      let fails = 0;        // falhas seguidas; zera quando o filme volta a andar
       let resumeAt = 0;
       let stallTimer = null;
+      let retryTimer = null;
       let failBox = null;
+      const alive = () => wrap.isConnected && !!videoEl;
       const clearFail = () => { failBox?.remove(); failBox = null; };
       const showFail = () => {
         if (failBox) return;
         hideBuf();
         content.classList.remove("idle");
         const dlu = downloadUrl(item);
+        const code = h("small", { class: "cx-pl-cod" });
         failBox = h("div", { class: "cx-pl-erro", role: "alert" },
           h("b", {}, "O filme não abriu agora"),
           h("div", { class: "cx-pl-erro-bts" },
-            h("button", { class: "cx-pilula", type: "button", onclick: () => { srcIdx = -1; nextSource(); } }, "Tentar de novo"),
-            dlu ? h("a", { class: "cx-pilula", href: dlu, target: "_blank", rel: "noopener" }, icon("down"), "Baixar filme") : null));
+            h("button", { class: "cx-pilula", type: "button", onclick: () => { fails = 0; srcIdx = -1; load(); } }, "Tentar de novo"),
+            dlu ? h("a", { class: "cx-pilula", href: dlu, target: "_blank", rel: "noopener" }, icon("down"), "Baixar filme") : null),
+          code);
         wrap.append(failBox);
+        driveFailCode(v.id, videoEl?.error?.code).then((c) => { code.textContent = "Código: " + c; });
       };
-      // sem resposta em 12 s também conta como falha
-      const armStall = () => {
-        clearTimeout(stallTimer);
-        stallTimer = setTimeout(() => { if (videoEl && videoEl.readyState < 1) nextSource(); }, 12000);
-      };
-      const nextSource = () => {
-        clearTimeout(stallTimer);
-        if (!wrap.isConnected || !videoEl) return;
-        resumeAt = videoEl.currentTime || resumeAt;
-        if (srcIdx >= sources.length - 1) return showFail();
-        srcIdx += 1;
+      const load = () => {
+        clearTimeout(retryTimer);
+        if (!alive()) return;
+        srcIdx = (srcIdx + 1) % sources.length;
         clearFail();
-        const t = resumeAt;
         showBuf();
         videoEl.src = sources[srcIdx];
-        if (t) videoEl.addEventListener("loadedmetadata", () => { if (videoEl) videoEl.currentTime = t; }, { once: true });
         videoEl.play().catch(() => {});
         armStall();
       };
-      videoEl.addEventListener("error", nextSource);
-      videoEl.addEventListener("loadedmetadata", () => { clearTimeout(stallTimer); clearFail(); });
+      // Internet lenta não é erro: só troca de endereço se ficar 30 s sem receber nada.
+      const armStall = () => {
+        clearTimeout(stallTimer);
+        stallTimer = setTimeout(() => {
+          if (!alive() || videoEl.readyState >= 1) return;
+          if (videoEl.networkState !== HTMLMediaElement.NETWORK_LOADING) return hideBuf(); // o celular espera o toque no play
+          onFail();
+        }, 30000);
+      };
+      const onFail = () => {
+        clearTimeout(stallTimer);
+        if (!alive() || failBox) return;
+        resumeAt = videoEl.currentTime || resumeAt;
+        fails += 1;
+        if (fails > sources.length) return showFail();
+        showBuf();
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(load, fails === 1 ? 0 : 1500);
+      };
+      videoEl.addEventListener("error", onFail);
+      videoEl.addEventListener("progress", () => { if (videoEl && videoEl.readyState < 1 && !failBox) armStall(); });
+      videoEl.addEventListener("loadedmetadata", () => {
+        clearTimeout(stallTimer);
+        clearFail();
+        if (resumeAt && videoEl) videoEl.currentTime = resumeAt;
+      });
+      videoEl.addEventListener("timeupdate", () => {
+        if (videoEl && fails && videoEl.currentTime > resumeAt + 3) { fails = 0; resumeAt = 0; }
+      });
       showBuf();
       armStall();
     }

@@ -1010,6 +1010,7 @@ body, .ed-films, .ed-footer { background: #000; }
 .cx-pl-erro b { font-size: 17px; font-weight: 600; }
 .cx-pl-erro p { margin: 0 auto; max-width: 340px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.72); }
 .cx-pl-erro-bts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+.cx-pl-cod { min-height: 16px; font-size: 11px; letter-spacing: .06em; color: rgba(255,255,255,.45); }
 .cx-pl-erro .cx-pilula { height: 40px; padding: 0 18px; background: #2c2c2e; border: 0; }
 
 /* player no celular: nunca passa da largura da tela; vídeo 16:9 centralizado como no computador */
