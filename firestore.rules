@@ -27,9 +27,10 @@ service cloud.firestore {
       return d.get('empresa', '') is string && d.get('empresa', '') != '' && d.empresa != 'sbfilmes'
         && gere(d.empresa) && ativa(d.empresa)
         && d.galleryId is string && d.galleryId.matches('emp_' + d.empresa + '_[A-Za-z0-9]+')
-        && d.keys().hasOnly(['galleryId', 'empresa', 'marca', 'coupleName', 'date', 'venue', 'message', 'heroId', 'heroBackground', 'heroCover', 'heroStart', 'galleryPassword', 'videos', 'fechado', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['galleryId', 'empresa', 'marca', 'coupleName', 'date', 'venue', 'message', 'heroId', 'heroBackground', 'heroCover', 'heroStart', 'galleryPassword', 'videos', 'fotos', 'escolha', 'semBaixar', 'fechado', 'createdAt', 'updatedAt'])
         && d.get('galleryPassword', '') == ''   // a senha nunca fica legível no link: com senha, o conteúdo vai criptografado em "fechado"
-        && d.marca is string && d.marca.size() <= 120 && d.videos is list && d.videos.size() <= 100;
+        && d.marca is string && d.marca.size() <= 120 && d.videos is list && d.videos.size() <= 100
+        && d.get('fotos', '') is string && d.get('fotos', '').size() <= 600000 && d.get('escolha', 0) is number && d.get('semBaixar', false) is bool;
     }
 
     // Favoritos dos filmes salvos por galeria (apenas para tokens ativos, schema estrito).
@@ -38,7 +39,7 @@ service cloud.firestore {
       allow create, update: if shareExists(token)
         && request.resource.data.keys().hasOnly(['ids', 'updatedAt'])
         && request.resource.data.ids is list
-        && request.resource.data.ids.size() <= 200;
+        && request.resource.data.ids.size() <= 3100;
       allow delete: if isAdmin() || (shareExists(token) && get(/databases/$(database)/documents/shares/$(token)).data.get('empresa', '') != '' && gere(get(/databases/$(database)/documents/shares/$(token)).data.empresa));
     }
 
