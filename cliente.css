@@ -112,6 +112,7 @@ html:not(.cliente) .cx-hero .cx-play{background:var(--pri);color:#fff;border-rad
 .cliente .cx-topo.sobre{background:none}.cliente .cli .cx-topo.sobre :is(.cx-logo-txt,.cx-pilula,.cx-redondo){color:#fff}.cliente .cli .cx-topo.sobre :is(.cx-pilula,.cx-redondo):hover{background:rgba(255,255,255,.16)}.cliente .cx-topo.sobre :focus-visible,.cliente .cx-hero :focus-visible{outline-color:#fff}
 .com-capa .cx-hero{margin-top:calc(var(--tp)*-1)}
 .cliente .cx-hero-stage{height:100svh;min-height:340px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;background:#0d0917}.cliente .cx-hero,.cliente .cx-hero-bg{background:#0d0917}
+.cliente .cx-hero-poster{opacity:1;transition:none}
 .cl-veu{position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(10,7,16,.5),rgba(10,7,16,0) 170px),linear-gradient(0deg,rgba(10,7,16,.78),rgba(10,7,16,.42) 26%,rgba(10,7,16,0) 58%)}
 .cliente .cx-txt{position:relative;width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;padding:clamp(40px,6vw,96px) var(--m) 0}
 .cliente .cx-hero .cx-txt{margin:0;padding-bottom:calc(clamp(28px,3.4vw,52px) + env(safe-area-inset-bottom));padding-top:0}

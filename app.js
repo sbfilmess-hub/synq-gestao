@@ -205,6 +205,17 @@ function applyCover(el, item, customCover = "", fallbackBg = "") {
   }
 }
 
+// Espera a capa chegar com a tela clara de "Abrindo a galeria…": montar antes deixava a galeria preta até a foto carregar.
+// Foto do Drive ganha por baixo uma versão pequena, que chega primeiro. Passado o limite, a galeria abre do mesmo jeito.
+function capaChegou(el, limite = 2500) {
+  const u = el.style.backgroundImage.match(/^url\(["']?(.+?)["']?\)$/)?.[1];
+  if (!u) return Promise.resolve();
+  const leve = /^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+=w2560$/.test(u) ? u.replace(/2560$/, "640") : "";
+  if (leve) el.style.backgroundImage = `${bgUrl(u)}, ${bgUrl(leve)}`;
+  const vem = (x) => { const i = new Image(); i.src = x; return i.decode(); };
+  return Promise.race([Promise.any([u, leve].filter(Boolean).map(vem)).catch(() => {}), new Promise((ok) => setTimeout(ok, limite))]);
+}
+
 function playerEmbed(v) {
   if (v.provider === "youtube")
     return `https://www.youtube.com/embed/${v.id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&vq=hd2160`;
@@ -985,6 +996,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
   else {
     const temCapa = parseBackground(data.heroBackground) || data.heroCover || coverOf(heroItem) || fotos[0];
     if (temCapa) stage.append(h("div", { class: "cl-veu" }), heroTxt);
+    if (temCapa && !PREVIA) { const veio = location.hash; await capaChegou(poster); if (location.hash !== veio) return; }
     mount(bar, h("div", { class: "cli" + (temCapa ? " com-capa" : "") }, topo, temCapa ? heroSection : heroTxt, msg,
       filaWrap ? h("section", { class: "cl-sec" }, videos.length ? h("div", { class: "cl-cab" }, h("h2", {}, videos.length === 1 ? "Filme" : "Filmes")) : null, filaWrap) : null, fotosSec, footer));
     // O topo fica transparente sobre a capa e ganha fundo quando ela sai da tela.
