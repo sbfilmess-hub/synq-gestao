@@ -1,5 +1,5 @@
 // Núcleo: formatos, cadastros, banco e automações. Nunca guarde dados de clientes neste repositório.
-import { fecharLink } from "../fechadura.js?v=58";
+import { fecharLink } from "../fechadura.js?v=59";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
 if (top !== self) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
@@ -49,7 +49,7 @@ export const zap = (t) => { let d = String(t || "").replace(/\D/g, ""); if (d.le
 export const FORMAS = ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito", "Transferência", "Boleto"];
 export const GRUPOS = ["Não classificada", "Custo direto", "Despesa operacional"];
 export const CORES = ["#7c3aed", "#c77f0a", "#2b7bd6", "#12937f", "#c8463c", "#b04a78", "#2f8f94", "#8b929d"];
-const PADRAO = { perfil: "ambos", logo: "", assinatura: "", pixChave: "", pixNome: "", pixCidade: "", fotosContrato: [], endereco: "", cidade: "", representante: "", representanteDoc: "", driveEmail: "", drivePasta: "", passos: true, telefone: "", email: "", metaVendas: 10000, metaOrc: 15, metaContratos: 10, metaConv: 40, ticket: 5000, metaAno: 150000, imposto: 0, impostoFixo: 0, entrega: 120, empresa: "", documento: "",
+const PADRAO = { perfil: "ambos", logo: "", assinatura: "", pixChave: "", pixNome: "", pixCidade: "", copiaEm: "", copiaAuto: true, fotosContrato: [], endereco: "", cidade: "", representante: "", representanteDoc: "", driveEmail: "", drivePasta: "", passos: true, telefone: "", email: "", metaVendas: 10000, metaOrc: 15, metaContratos: 10, metaConv: 40, ticket: 5000, metaAno: 150000, imposto: 0, impostoFixo: 0, entrega: 120, empresa: "", documento: "",
   tipos: ["Casamento", "Ensaio", "Aniversário", "Eventos", "15 Anos", "Corporativo"], origens: ["Instagram", "Facebook", "Google", "Indicação", "WhatsApp", "Site", "Outro"], categorias: ["Equipamento", "Equipe", "Marketing", "Assinaturas", "Transporte", "Impostos"], equipe: [], motivos: ["Preço", "Data ocupada", "Fechou com outro", "Parou de responder", "Desistiu"],
   etapas: [{ nome: "Follow Up", cor: "#7c3aed" }, { nome: "Pré-Venda", cor: "#c77f0a" }], cadencias: [], tags: [], colunas: [{ nome: "Em espera", cor: "#7c3aed" }, { nome: "Edição", cor: "#c77f0a" }, { nome: "Entregue", cor: "#2b7bd6", final: true }],
   msgCobranca: "Olá {cliente}! Passando para lembrar da {parcela}, de {valor}, com vencimento em {vencimento}. Qualquer dúvida, estou à disposição. {empresa}",
@@ -199,10 +199,12 @@ const saidas = []; const esquecer = () => saidas.forEach((f) => { try { f(); } c
 export let conta = {};   // equipe, convites e assinantes
 export async function ligar({ login, recado, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=14")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
+    const d = (await import("./demo.js?v=15")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }];
     conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo() }; E0 = [...E0, e]; return e; }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; } };
+    let ap = [], ver = !q.has("semconfirmar"); const certo = (c) => { if (c !== "123456") throw { code: "auth/invalid-verification-code" }; };   // na demonstração, o código é 123456
+    conta.duas = { lista: () => ap, verificado: () => ver, confirmarEmail: async () => {}, recarregar: async () => { ver = true; }, iniciar: async (s, pedir) => { if (ap.length) certo(await pedir()); return { chave: "DEMONSTRACAONAOUSAR234567", url: "otpauth://totp/demonstracao", confirmar: async (c, nome) => { certo(c); ap = [...ap, { uid: novoId(), nome, desde: hoje() }]; } }; }, desligar: async (u, s, pedir) => { certo(await pedir()); ap = ap.filter((x) => x.uid !== u); } };
     return pronto(null);
   }
   const { auth, U, F, fs } = await firebase(), D = (...p) => F.doc(fs, ...p), C = (...p) => F.collection(fs, ...p), T = (d) => F.Timestamp.fromDate(new Date(d + "T23:59:59")), conv = new URLSearchParams(location.search).get("convite");
@@ -217,6 +219,17 @@ export async function ligar({ login, recado, pronto }) {
     reconvidar: async (e) => { const c = await convite(e.id, e.nome, "dono"); await F.updateDoc(D("empresas", e.id), { convite: c }); return c; },
     redefinir: (m) => U.sendPasswordResetEmail(auth, m),
   };
+  // Verificação em duas etapas: o servidor só libera a entrada com o código certo. Com mais de um aparelho, vale o código de qualquer um.
+  const doisPassos = async (x, pedir) => {
+    if (x?.code !== "auth/multi-factor-auth-required") throw x; const r = U.getMultiFactorResolver(auth, x), T2 = r.hints.filter((k) => k.factorId === U.TotpMultiFactorGenerator.FACTOR_ID), c = await pedir(); let ult = x;
+    for (const k of T2) try { return await r.resolveSignIn(U.TotpMultiFactorGenerator.assertionForSignIn(k.uid, c)); } catch (y) { ult = y; if (y.code !== "auth/invalid-verification-code") break; } throw ult;
+  };
+  const provar = async (senha, pedir) => { const u = auth.currentUser; await U.reauthenticateWithCredential(u, U.EmailAuthProvider.credential(u.email, senha)).catch((x) => doisPassos(x, pedir)); return u; };
+  conta.duas = {
+    lista: () => U.multiFactor(auth.currentUser).enrolledFactors.map((k) => ({ uid: k.uid, nome: k.displayName, desde: k.enrollmentTime ? iso(new Date(k.enrollmentTime)) : "" })), verificado: () => auth.currentUser.emailVerified, confirmarEmail: () => U.sendEmailVerification(auth.currentUser), recarregar: async () => { await auth.currentUser.reload(); await auth.currentUser.getIdToken(true); },
+    iniciar: async (senha, pedir) => { const u = await provar(senha, pedir), s = await U.TotpMultiFactorGenerator.generateSecret(await U.multiFactor(u).getSession()); return { chave: s.secretKey, url: s.generateQrCodeUrl(u.email, "SYNQ Gestão"), confirmar: (c, nome) => U.multiFactor(u).enroll(U.TotpMultiFactorGenerator.assertionForEnrollment(s, c), nome) }; },
+    desligar: async (id, senha, pedir) => { const u = await provar(senha, pedir); await U.multiFactor(u).unenroll(id); },
+  };
   const aceitar = async (u, cod, nome) => {
     const c = (await F.getDoc(D("convites", cod))).data(); if (!c) throw Object.assign(new Error("convite"), { code: "convite" });
     const b = F.writeBatch(fs); b.set(D("empresas", c.empresa, "membros", u.uid), { nome: nome || u.displayName || u.email, email: u.email, papel: c.papel, convite: cod, entrou: hoje() }); b.update(D("convites", cod), { usado: u.uid }); b.set(D("usuarios", u.uid), { empresa: c.empresa }); await b.commit();
@@ -227,7 +240,7 @@ export async function ligar({ login, recado, pronto }) {
     soltar.forEach((f) => f()); soltar = []; for (const k in bruto) { bruto[k] = []; db[k] = []; } for (const k in cfg) delete cfg[k]; Object.assign(cfg, structuredClone(PADRAO), { id: "geral" });
     if (!u || u.isAnonymous) {
       const c = conv ? await F.getDoc(D("convites", conv)).then((x) => x.data(), () => null) : null;
-      return login({ convite: conv && (c || "invalido"), entrar: (m, s) => U.signInWithEmailAndPassword(auth, m, s), esqueci: (m) => U.sendPasswordResetEmail(auth, m), cadastrar: async (nome, m, s) => { criando = true; try { const r = await U.createUserWithEmailAndPassword(auth, m, s); await U.updateProfile(r.user, { displayName: nome }); await aceitar(r.user, conv, nome); } finally { criando = false; } await entrar(auth.currentUser); } });
+      return login({ convite: conv && (c || "invalido"), entrar: (m, s, pedir) => U.signInWithEmailAndPassword(auth, m, s).catch((x) => doisPassos(x, pedir)), esqueci: (m) => U.sendPasswordResetEmail(auth, m), cadastrar: async (nome, m, s) => { criando = true; try { const r = await U.createUserWithEmailAndPassword(auth, m, s); await U.updateProfile(r.user, { displayName: nome }); await aceitar(r.user, conv, nome); } finally { criando = false; } await entrar(auth.currentUser); } });
     }
     // Sai sozinho depois de 3 dias sem uso, e leva junto a permissão do Drive e a cópia dos dados que estava na memória.
     const USO = "gestao-uso-" + u.uid, sai = async () => { esquecer(); try { localStorage.removeItem(USO); } catch {} await U.signOut(auth); };

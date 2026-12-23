@@ -1,7 +1,7 @@
 // Cada empresa envia para o PRÓPRIO Google Drive. A conexão automática (ponte) existe só para a SB Filmes e nunca é usada por outra empresa.
 // Envio para o Google Drive. Mesmo código do editor da galeria (app.js): pasta do casal, envio em partes, retomada e capa automática.
 import { googleDriveConfig } from "../firebase-config.js";
-import { h, meuToken, sess, cfg, daCasa, salvarCfg, aoSair } from "./nucleo.js?v=14";
+import { h, meuToken, sess, cfg, daCasa, salvarCfg, aoSair } from "./nucleo.js?v=15";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const DRIVE_CHUNK = 16 * 1024 * 1024; // 16 MB
@@ -577,4 +577,25 @@ export async function origemDoDrive(id) {
   const url = `https://www.googleapis.com/drive/v3/files/${id}`, buscar = async (u, o = {}) => { const h = new Headers(o.headers); h.set("Authorization", "Bearer " + await ensureDriveToken()); return fetch(u, { ...o, headers: h }); };
   const r = await buscar(url + "?fields=size"); if (!r.ok) throw new Error(r.status === 404 ? "A conta do Drive conectada não é a dona deste arquivo. Envie o filme de novo por aqui para criar a versão leve." : `O Drive não deixou ler o arquivo (${r.status}). Tente de novo mais tarde.`);
   return { url: url + "?alt=media", bytes: +(await r.json()).size || 0, buscar };
+}
+
+/* ---------- cópias de segurança ---------- */
+// Pasta própria, fora da pasta das galerias e sem link público. Cada cópia leva a marca da empresa: o sistema só mexe no que tem essa marca.
+const DRV = "https://www.googleapis.com/drive/v3/files", marcaCopia = () => `appProperties has { key='synqCopia' and value='${escapeDriveQuery(sess.empresa?.id || "")}' } and trashed = false`;
+export const driveQuieto = async () => isDriveConnected() || !!(await autoConnectDrive());   // nunca abre janela
+const listar = async (q, campos, n = 100) => (await (await driveApiFetch(`${DRV}?q=${encodeURIComponent(q)}&fields=files(${campos})&orderBy=createdTime%20desc&pageSize=${n}`)).json()).files || [];
+async function pastaCopias() {
+  const p = (await listar(`${marcaCopia()} and mimeType = 'application/vnd.google-apps.folder'`, "id,shared", 1))[0]; if (p?.shared) throw new Error("A pasta de cópias está compartilhada no Google Drive. Deixe-a privada antes de guardar os dados dos clientes nela.");
+  return p?.id || (await (await driveApiFetch(`${DRV}?fields=id`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: sanitizeDriveName(`Cópias de segurança ${cfg.empresa}`), mimeType: "application/vnd.google-apps.folder", parents: ["root"], appProperties: { synqCopia: sess.empresa.id } }) })).json()).id;
+}
+export const listarCopias = async () => { await ensureDriveToken(); return (await listar(`${marcaCopia()} and mimeType = 'application/json'`, "id,name,size,createdTime")).map((x) => ({ id: x.id, em: x.createdTime, tam: +x.size || 0 })); };
+export const lerCopia = async (id) => (await driveApiFetch(`${DRV}/${encodeURIComponent(id)}?alt=media`)).text();
+export async function guardarCopia(nome, texto, manter = 30) {
+  const minha = chaveAtual(), pasta = await pastaCopias(), f = new FormData();
+  f.append("metadata", new Blob([JSON.stringify({ name: nome, mimeType: "application/json", parents: [pasta], appProperties: { synqCopia: sess.empresa.id } })], { type: "application/json; charset=UTF-8" })); f.append("file", new Blob([texto], { type: "application/json" }), nome);
+  if (chaveAtual() !== minha) throw new Error("A conta do sistema mudou.");
+  const r = await (await driveApiFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,size", { method: "POST", body: f })).json();
+  if (!r?.id || +r.size !== new Blob([texto]).size) throw new Error("O Google não confirmou a cópia inteira.");
+  // Só depois de confirmar a nova: as mais antigas vão para a lixeira do Drive, de onde ainda dá para recuperar por 30 dias.
+  for (const x of (await listarCopias()).slice(manter)) await driveApiFetch(`${DRV}/${x.id}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }).catch((e) => console.error("cópia antiga", e.message));
 }

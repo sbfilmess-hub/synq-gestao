@@ -1,6 +1,6 @@
 import { firebaseConfig, googleDriveConfig } from "./firebase-config.js";
-import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=58";
-import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=58";
+import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=59";
+import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=59";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 // filmes.html usa este mesmo código com a marca da empresa assinante. Em index.html, nada muda.
@@ -255,6 +255,7 @@ function authError(e) {
   if (c.includes("weak-password") || c.includes("password-does-not-meet")) return "A senha precisa ter pelo menos 8 caracteres.";
   if (c.includes("invalid-email")) return "E-mail inválido.";
   if (c.includes("network")) return "Sem conexão. Verifique sua internet.";
+  if (/verification-code|code-expired|totp/.test(c)) return "Código incorreto ou vencido. Entre de novo e use o código que está na tela agora.";
   if (c.includes("permission-denied")) return "Sem permissão para essa ação.";
   return "Algo deu errado. Tente novamente.";
 }
@@ -476,9 +477,17 @@ function renderLogin() {
   const email = h("input", { type: "email", id: "email", autocomplete: "username", required: true, placeholder: "seuemail@exemplo.com" });
   const pass = h("input", { type: "password", id: "pass", autocomplete: "current-password", required: true, placeholder: "••••••••" });
   const btn = h("button", { class: "btn btn-gold", type: "submit" }, "Entrar");
+  // Conta com verificação em duas etapas: a senha já foi aceita e falta o código do aplicativo autenticador.
+  const segundoPasso = async (ex) => {
+    if (ex?.code !== "auth/multi-factor-auth-required") throw ex;
+    const r = fb.getMultiFactorResolver(fb.auth, ex), G = fb.TotpMultiFactorGenerator;
+    const c = await new Promise((ok) => { const k = h("input", { type: "text", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "7", required: true, placeholder: "000000" }), f = h("form", { class: "login-card", onsubmit: (e) => { e.preventDefault(); f.replaceWith(form); ok(k.value.replace(/\D/g, "")); } }, h("div", { class: "logo" }, logoTxt()), h("div", { class: "tagline" }, "Verificação em duas etapas"), h("div", { class: "field" }, h("label", {}, "Código do aplicativo autenticador"), k), h("button", { class: "btn btn-gold", type: "submit" }, "Entrar")); form.replaceWith(f); k.focus(); });
+    let ult = ex; for (const x of r.hints.filter((y) => y.factorId === G.FACTOR_ID)) try { return await r.resolveSignIn(G.assertionForSignIn(x.uid, c)); } catch (y) { ult = y; if (y.code !== "auth/invalid-verification-code") break; }
+    throw ult;
+  };
   const form = h("form", { class: "login-card", onsubmit: async (e) => {
       e.preventDefault(); err.textContent = ""; btn.disabled = true; btn.textContent = "Entrando…";
-      try { await fb.signInWithEmailAndPassword(fb.auth, email.value.trim(), pass.value); }
+      try { await fb.signInWithEmailAndPassword(fb.auth, email.value.trim(), pass.value).catch(segundoPasso); }
       catch (ex) { err.textContent = authError(ex); btn.disabled = false; btn.textContent = "Entrar"; }
     } },
     h("div", { class: "logo" }, logoTxt()),
