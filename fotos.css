@@ -26,3 +26,4 @@
 
 .fbx{display:grid;gap:10px}.fbx p{margin:0}.fbo{display:grid;gap:2px;text-align:left;padding:14px 16px;border:1px solid var(--lin2);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}.fbo:hover{border-color:var(--az)}.fbo b{font-weight:600}.fbo small,.fbn{font-size:13px;color:var(--mut)}
 .fbb{height:6px;border-radius:6px;background:var(--lin);overflow:hidden}.fbb i{display:block;height:100%;width:0;background:var(--az);transition:width .2s}.fbl{display:flex;flex-wrap:wrap;gap:8px}.fbl:empty{display:none}.fbx>button:last-child:not(.fbo){justify-self:start}
+.fvb span.sempre{display:inline}

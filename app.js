@@ -1,6 +1,6 @@
 import { firebaseConfig, googleDriveConfig } from "./firebase-config.js";
-import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=59";
-import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=59";
+import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=60";
+import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=60";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 // filmes.html usa este mesmo código com a marca da empresa assinante. Em index.html, nada muda.
@@ -14,6 +14,7 @@ const app = document.getElementById("app");
 let fb = null;          // { auth, db, fns... }
 let currentUser = null;
 let isAdmin = false;
+let revisao = null;     // pedido de alteração aberto pelo link próprio do cliente (alteracao.js); sem ele, nada muda na galeria
 
 // Páginas do cliente usam a identidade do sistema, clara ou escura. A TV e o painel antigo continuam escuros.
 function tema(claro) {
@@ -273,11 +274,12 @@ function route() {
   stopHero();
   stopTV();
   closeAllOverlays();
+  revisao?.sair(); revisao = null;
   const hash = location.hash.replace(/^#\/?/, "");
   const [page, id] = hash.split("/");
   if (page === "convite" && id) return renderInvite(id);
   if (page === "g" && id) return renderDirectGallery(id);
-  if (page && !RESERVED_ROUTES.has(page)) return renderDirectGallery(page);
+  if (page && !RESERVED_ROUTES.has(page)) return renderDirectGallery(page, id);
   if (NEUTRA && !["tv", "parear"].includes(page) && !IS_RECEIVER && (page === "admin" || !currentUser?.isAnonymous)) return renderPrivateHome(); // sem painel nesta página
   if (!currentUser) {
     if (page === "admin") return renderLogin();
@@ -584,7 +586,7 @@ async function createShareToken(galleryId, galleryData, oldToken = "") {
   return token;
 }
 
-async function renderDirectGallery(token) {
+async function renderDirectGallery(token, pedido = "") {
   tema(true);
   document.title = `${BRAND} · Galeria`;
   mount(h("div", { class: "cx-loading" }, h("span", {}, "Abrindo a galeria…")));
@@ -601,13 +603,19 @@ async function renderDirectGallery(token) {
     if (!!shareData.empresa !== NEUTRA) return location.replace((shareData.empresa ? "filmes.html" : "./") + "#" + token); // cada galeria abre na página da própria marca
     if (NEUTRA) BRAND = shareData.marca || "Galeria";
     try { localStorage.setItem(LAST_GALLERY_KEY, JSON.stringify({ token, galleryId })); } catch {}
+    if (pedido) try {
+      const m = await import("./alteracao.js?v=60"), veio = location.hash;
+      const r = await m.abrirRevisao(pedido, { h, toast, fmtTime, fb, demo: DEMO_G });
+      if (location.hash === veio) { revisao?.sair(); revisao = r; }
+      if (!r) toast("O pedido de alterações não está mais disponível. A galeria continua normal.");
+    } catch (e) { console.error(e); toast("Não consegui abrir o pedido de alterações. Recarregue a página.", true); }
     // Link direto é sempre isolado como visão do cliente (nunca exibe barra/links de admin)
     return renderGallery(galleryId, false, false, token, shareData);
   } catch (e) {
     return mount(h("div", { class: "center-msg" }, h("div", {},
       h("h2", {}, "Não foi possível abrir a galeria"),
       h("p", {}, authError(e)),
-      h("button", { class: "btn btn-gold", type: "button", onclick: () => renderDirectGallery(token) }, "Tentar novamente"))));
+      h("button", { class: "btn btn-gold", type: "button", onclick: () => renderDirectGallery(token, pedido) }, "Tentar novamente"))));
   }
 }
 
@@ -917,7 +925,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
   // ----- fotos: grade, tela cheia, escolha e download
   const limite = Number(data.escolha) || 0, escolhidas = () => fotos.filter((f) => favs.has(f.k));
   let grade = null, soEscolhidas = false;
-  const abreFoto = (L, f) => abrirFoto(L, Math.max(0, L.indexOf(f)), { fav: favs, marcar: tvMode ? null : marcaFoto, baixar: !data.semBaixar && !tvMode, historia: true, aoAbrir: () => heroPause?.(), aoFechar: () => { heroResume?.(); pintaFotos(); } });
+  const abreFoto = (L, f) => abrirFoto(L, Math.max(0, L.indexOf(f)), { fav: favs, marcar: tvMode ? null : marcaFoto, baixar: !data.semBaixar && !tvMode, comentar: tvMode ? null : revisao?.foto, historia: true, aoAbrir: () => heroPause?.(), aoFechar: () => { heroResume?.(); pintaFotos(); } });
   const marcaFoto = async (f) => {
     if (!favs.has(f.k) && limite && escolhidas().length >= limite) return toast(`Você já escolheu ${limite} fotos. Tire uma para trocar.`);
     favs.has(f.k) ? favs.delete(f.k) : favs.add(f.k);
@@ -963,6 +971,8 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
     mount(bar, h("div", { class: "cli" }, topo, temCapa ? heroSection : null, heroTxt,
       filaWrap ? h("section", { class: "cl-sec" }, videos.length ? h("div", { class: "cl-cab" }, h("h2", {}, videos.length === 1 ? "Filme" : "Filmes")) : null, filaWrap) : null, fotosSec, msg, footer));
   }
+
+  if (!tvMode && !asAdmin) revisao?.montar();
 
   // fade-in cinematográfico (.pronta) + vídeo de fundo
   const markReady = () => heroSection.classList.add("pronta");
@@ -1682,6 +1692,15 @@ function openPlayer(item, opts = {}) {
   const actions = tvMode
     ? h("div", { class: "cx-pl-bts" }, playlistBtn, fsBtn, closeBtn)
     : h("div", { class: "cx-pl-bts" },
+        revisao?.botao(item, () => getTime().t, (toca) => { // pausa para comentar (e diz se estava tocando) ou continua
+          try {
+            if (toca) return void (videoEl ? videoEl.play().catch(() => {}) : ytPlayer?.playVideo?.());
+            clearNext();
+            const tocava = videoEl ? !videoEl.paused && !videoEl.ended : ytPlayer?.getPlayerState?.() === 1;
+            videoEl ? videoEl.pause() : ytPlayer?.pauseVideo?.();
+            return tocava;
+          } catch {}
+        }),
         playlistBtn,
         showQualityBtn ? qBtn : null,
         tvOrAirplayBtn,

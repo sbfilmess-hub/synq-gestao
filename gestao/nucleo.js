@@ -1,5 +1,5 @@
 // Núcleo: formatos, cadastros, banco e automações. Nunca guarde dados de clientes neste repositório.
-import { fecharLink } from "../fechadura.js?v=59";
+import { fecharLink } from "../fechadura.js?v=60";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
 if (top !== self) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
@@ -54,6 +54,8 @@ const PADRAO = { perfil: "ambos", logo: "", assinatura: "", pixChave: "", pixNom
   etapas: [{ nome: "Follow Up", cor: "#7c3aed" }, { nome: "Pré-Venda", cor: "#c77f0a" }], cadencias: [], tags: [], colunas: [{ nome: "Em espera", cor: "#7c3aed" }, { nome: "Edição", cor: "#c77f0a" }, { nome: "Entregue", cor: "#2b7bd6", final: true }],
   msgCobranca: "Olá {cliente}! Passando para lembrar da {parcela}, de {valor}, com vencimento em {vencimento}. Qualquer dúvida, estou à disposição. {empresa}",
   msgForm: "Olá {cliente}! Para darmos andamento ao seu atendimento, preencha seus dados neste link: {link}\n\n{empresa}", msgAssinatura: "Olá {cliente}! O documento {documento} está pronto. Leia e assine por este link: {link}\n\n{empresa}",
+  msgPortal: "Olá {cliente}! Esta é a sua área do cliente, com contrato, parcelas, andamento e galeria em um link só: {link}\n\nEle é só seu: guarde e não compartilhe.\n\n{empresa}", msgAlteracao: "Olá {cliente}! Assista com calma e veja se quer mudar algo. Pause no momento exato e toque em Comentar. No fim, envie tudo em um pedido só, ou aprove: {link}\n\n{empresa}", msgNova: "Olá {cliente}! A nova versão está pronta. Assista e aprove por este link: {link}\n\n{empresa}",
+  msgAvaliacao: "Olá {cliente}! Foi uma alegria fazer parte desse momento. Pode contar como foi a sua experiência? Leva 1 minuto: {link}\n\n{empresa}", linkGoogle: "",
   msgGaleria: "Olá {cliente}! Sua galeria está pronta.\n\nToque no link para abrir:\n{link}{senha}\n\n{empresa}" };
 export const cfg = structuredClone(PADRAO);
 // As cores de fábrica antigas eram azul e violeta: quem não escolheu outra passa para o roxo da identidade.
@@ -139,8 +141,10 @@ export let publicos = {
   ler: async (t) => lerP()[t] || null,
   responder: async (t, resposta) => { const p = lerP(); if (p[t]?.status !== "aberto") throw new Error("fechado"); Object.assign(p[t], { status: "respondido", resposta, respondido: new Date().toISOString() }); localStorage.setItem(CH, JSON.stringify(p)); },
   ouvir: (t, f) => { const v = () => f(lerP()[t] || null); addEventListener("storage", v); v(); return () => removeEventListener("storage", v); },
-  apagar: async (t) => { const p = lerP(); delete p[t]; localStorage.setItem(CH, JSON.stringify(p)); },
+  apagar: async (t) => { const p = lerP(); delete p[t]; localStorage.setItem(CH, JSON.stringify(p)); }, renovar: async (t, expira) => { const p = lerP(); if (p[t]) { p[t].expira = expira; localStorage.setItem(CH, JSON.stringify(p)); } },
 };
+// Área do cliente: uma cópia só com o que ele pode ver, atualizada pela empresa. Ver portal.js.
+export let portais = { gravar: async (t, d) => { const p = lerP(); p["area-" + t] = { ...d, atualizado: new Date().toISOString() }; localStorage.setItem(CH, JSON.stringify(p)); }, ler: async (t) => lerP()["area-" + t] || null, apagar: async (t) => publicos.apagar("area-" + t) };
 let base;
 const firebase = () => (base ??= (async () => {
   const [A, U, F, conf] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-firestore.js"), import("../firebase-config.js")]);
@@ -149,11 +153,14 @@ const firebase = () => (base ??= (async () => {
   publicos = {
     criar: (t, d) => F.setDoc(P(t), { ...d, status: "aberto", expira: F.Timestamp.fromDate(new Date(d.expira)) }), ler: async (t) => limpa(await F.getDoc(P(t))),
     responder: (t, resposta) => F.updateDoc(P(t), { status: "respondido", resposta, respondido: F.serverTimestamp() }),
-    ouvir: (t, f) => F.onSnapshot(P(t), (s) => s.metadata.hasPendingWrites || f(limpa(s)), (x) => console.error("link", x.code)), apagar: (t) => F.deleteDoc(P(t)),
+    ouvir: (t, f) => F.onSnapshot(P(t), (s) => s.metadata.hasPendingWrites || f(limpa(s)), (x) => console.error("link", x.code)), apagar: (t) => F.deleteDoc(P(t)), renovar: (t, expira) => F.updateDoc(P(t), { expira: F.Timestamp.fromDate(new Date(expira)) }),
   };
+  const A1 = (t) => F.doc(fs, "portais", t);
+  portais = { gravar: (t, d) => F.setDoc(A1(t), { ...d, expira: F.Timestamp.fromDate(new Date(d.expira)), atualizado: F.serverTimestamp() }), ler: async (t) => { const s = await F.getDoc(A1(t)); if (!s.exists()) return null; const x = s.data(); return { ...x, expira: data(x.expira), atualizado: data(x.atualizado) }; }, apagar: (t) => F.deleteDoc(A1(t)) };
   return { auth: U.getAuth(app), U, F, fs };
 })());
 export const abrirPublico = async (t) => { if (!DEMO) await firebase(); return publicos.ler(t); };
+export const abrirPortal = async (t) => { if (!DEMO) await firebase(); return portais.ler(t); };
 
 /* ---------- galeria de filmes ---------- */
 // Mesmo formato do site da galeria: /galleries é o cadastro e /shares é a cópia que o link do cliente abre. Os dois são gravados juntos.
@@ -199,7 +206,7 @@ const saidas = []; const esquecer = () => saidas.forEach((f) => { try { f(); } c
 export let conta = {};   // equipe, convites e assinantes
 export async function ligar({ login, recado, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=15")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
+    const d = (await import("./demo.js?v=16")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }];
     conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo() }; E0 = [...E0, e]; return e; }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; } };
@@ -294,7 +301,7 @@ export async function ligar({ login, recado, pronto }) {
 
 /* ---------- assinatura online e formulário do cliente ---------- */
 export const resumoDe = async (t) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))), (x) => x.toString(16).padStart(2, "0")).join("");
-const marcaPub = () => ({ empresa: sess.empresa.id, nomeEmpresa: cfg.empresa, logo: cfg.logo || "" }), em30 = () => new Date(Date.now() + 30 * 864e5).toISOString();
+const marcaPub = () => ({ empresa: sess.empresa.id, nomeEmpresa: cfg.empresa, logo: cfg.logo || "" }), emDias = (n) => new Date(Date.now() + n * 864e5).toISOString(), em30 = () => emDias(30);
 export async function pedirAssinatura(x) {
   const token = codigo(), resumo = await resumoDe(x.texto);
   await publicos.criar(token, { ...marcaPub(), tipo: "assinatura", titulo: x.titulo, texto: x.texto, resumo, cliente: x.cliente || "", contratada: cfg.assinatura || "", fotos: (cfg.fotosContrato || []).slice(0, 4), documento: cfg.documento || "", expira: em30() });
@@ -306,6 +313,34 @@ export async function pedirDados(o) {
   await publicos.criar(token, { ...marcaPub(), tipo: "formulario", titulo: "Dados para o contrato", cliente: o.cliente, inicial: { nome: o.cliente, telefone: o.telefone || "", email: o.email || "", data: o.data || "", local: o.local || "" }, expira: em30() });
   await salvarReg("orcamentos", { ...o, token, pediuDados: hoje() }, o); return token;
 }
+// Pedido de alteração: a empresa libera, o cliente comenta na galeria e envia uma vez. Um pedido novo guarda o anterior no histórico.
+const respondida = (r) => r?.status === "alterar" || r?.status === "aprovado";
+export async function pedirRevisao(ct, soAprovar = false) {
+  const token = codigo(), a = ct.revisao, rodada = (a?.rodada || 0) + (a && !respondida(a) ? 0 : 1);
+  await publicos.criar(token, { empresa: sess.empresa.id, nomeEmpresa: cfg.empresa, tipo: "alteracao", titulo: "Pedido de alterações", cliente: ct.cliente, soAprovar, rodada, expira: emDias(180) });
+  await salvarReg("contratos", { ...ct, revisao: { token, status: "aberto", em: hoje(), rodada, soAprovar }, revisoes: [...(ct.revisoes || []), ...(respondida(a) ? [a] : [])] }, ct);
+  if (a?.status === "aberto") publicos.apagar(a.token).catch(() => {}); return token;
+}
+export async function fecharRevisao(ct) { const r = { ...ct }, L = ct.revisoes || []; r.revisao = L.at(-1) || null; r.revisoes = L.slice(0, -1); await salvarReg("contratos", r, ct); publicos.apagar(ct.revisao.token).catch(() => {}); }
+export async function pedirAvaliacao(ct) {
+  const token = codigo(); await publicos.criar(token, { ...marcaPub(), tipo: "avaliacao", titulo: "Sua avaliação", cliente: ct.cliente, tipos: cfg.tipos, google: linkGoogle(cfg.linkGoogle), expira: emDias(180) });
+  const velho = ct.avalia?.token; await salvarReg("contratos", { ...ct, avalia: { token, em: hoje() } }, ct); if (velho) publicos.apagar(velho).catch(() => {}); return token;
+}
+// Só aceita endereço do próprio Google: o link aparece na página do cliente.
+export function linkGoogle(u) { try { const x = new URL(String(u || "").trim()); return x.protocol === "https:" && /(^|\.)(google\.com|google\.com\.br|goo\.gl|g\.page)$/.test(x.hostname) ? x.href : ""; } catch { return ""; } }
+export const diaDe = (s) => dia(/T/.test(s || "") ? iso(new Date(s)) : s);   // hora do banco vem em UTC: mostra o dia daqui
+export const tempo = (s) => { s = Math.floor(s); const h1 = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${h1 ? h1 + ":" + String(m).padStart(2, "0") : m}:${String(s % 60).padStart(2, "0")}`; };
+const txt1 = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+const lerItens = (L) => (Array.isArray(L) ? L : []).slice(0, 200).map((x) => ({ v: txt1(x?.v, 80), n: txt1(x?.n, 200), t: Number.isFinite(x?.t) && x.t >= 0 ? Math.floor(x.t) : -1, x: txt1(x?.x, 1000) })).filter((x) => x.x);
+export const nomeItem = (x) => [x.n, x.t >= 0 && tempo(x.t)].filter(Boolean).join(" · ");
+async function chegouRevisao(ct, t, p) {
+  const r = p.resposta || {}, ok = r.decisao === "aprovado", itens = ok ? [] : lerItens(r.itens), obs = ok ? "" : txt1(r.obs, 5000), feito = "Não", S = [...itens.map((x) => ({ nome: `${nomeItem(x)}: ${x.x}`, feito })), ...(obs ? [{ nome: "Geral: " + obs, feito }] : [])];
+  await salvarReg("contratos", { ...ct, revisao: { ...ct.revisao, status: ok ? "aprovado" : "alterar", itens, obs, nome: txt1(r.nome, 200), quando: p.respondido } }, ct, ok ? [] : [tarefa(ct, { id: "alt" + t, titulo: `Alterações · ${ct.titulo || ct.cliente}`, prioridade: "Alta", vencimento: somaDias(hoje(), 15), subtarefas: S })]);   // mesmo id: dois aparelhos abertos não duplicam
+}
+async function chegouAvaliacao(ct, t, p) {
+  const r = p.resposta || {}, ind = (Array.isArray(r.indicacoes) ? r.indicacoes : []).slice(0, 3).map((x) => ({ nome: txt1(x?.nome, 200), telefone: txt1(x?.telefone, 30), tipo: cfg.tipos.includes(x?.tipo) ? x.tipo : "" })).filter((x) => x.nome && x.telefone);
+  await salvarReg("contratos", { ...ct, avaliacao: { nota: Math.min(5, Math.max(1, Math.round(Number(r.nota)) || 1)), texto: txt1(r.texto, 3000), publicar: r.publicar === true, nome: txt1(r.nome, 200), quando: p.respondido, indicacoes: ind.length } }, ct, ind.map((x, i) => op("orcamentos", { id: `ind${t}${i}`, cliente: x.nome, telefone: x.telefone, email: "", tipo: x.tipo, origem: cfg.origens.find((o) => norm(o).startsWith("indica")) || "Indicação", etapa: "Novo", numero: numeroNovo("ORC-", "orcamentos"), valor: 0, criado: hoje(), desde: hoje(), feitas: 0, obs: `Indicação de ${ct.cliente}.` })));
+}
 // Enquanto o sistema estiver aberto, cada resposta do cliente entra sozinha no lugar certo.
 // Só entra o que o formulário pergunta, sempre como texto e com tamanho limitado: o link é público e a resposta pode ter sido forjada.
 const FICHA = ["nome", "documento", "telefone", "email", "nascimento", "instagram", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "data", "local", "pagamento", "obs"];
@@ -314,11 +349,12 @@ const ouvindo = new Map(); let chegou = () => {};
 export const aoChegar = (f) => (chegou = f);
 export function acompanhar() {
   if (!gere()) return;
-  const quer = new Map([...db.documentos.filter((x) => x.token && x.status === "Enviado").map((x) => [x.token, "documentos"]), ...db.orcamentos.filter((x) => x.token && !x.ficha).map((x) => [x.token, "orcamentos"])]);
+  const quer = new Map([...db.documentos.filter((x) => x.token && x.status === "Enviado").map((x) => [x.token, "documentos"]), ...db.orcamentos.filter((x) => x.token && !x.ficha).map((x) => [x.token, "orcamentos"]), ...vendidos().filter((x) => x.revisao?.status === "aberto").map((x) => [x.revisao.token, "revisao"]), ...vendidos().filter((x) => x.avalia?.token && !x.avaliacao).map((x) => [x.avalia.token, "avalia"])]);
   for (const [t, solta] of ouvindo) if (!quer.has(t)) { solta(); ouvindo.delete(t); }
   for (const [t, ent] of quer) if (!ouvindo.has(t)) { let feito = false; ouvindo.set(t, () => {}); ouvindo.set(t, publicos.ouvir(t, async (p) => {
-    if (feito || p?.status !== "respondido") return; const r = db[ent].find((x) => x.token === t); if (!r) return; feito = true;
+    if (feito || p?.status !== "respondido") return; const doCt = ent === "revisao" || ent === "avalia", r = doCt ? db.contratos.find((x) => x[ent]?.token === t) : db[ent].find((x) => x.token === t); if (!r) return; feito = true;
     try {
+      if (doCt) { await (ent === "revisao" ? chegouRevisao : chegouAvaliacao)(r, t, p); return chegou(ent, db.contratos.find((x) => x.id === r.id) || r, p.resposta); }
       p = { ...p, resposta: soCampos(p.resposta, ent === "documentos" ? ["nome", "documento", "assinatura", "aceite", "aparelho"] : FICHA) };
       if (ent === "documentos") { if (p.resumo !== await resumoDe(p.texto)) throw new Error("texto alterado"); await salvarReg(ent, { ...r, texto: p.texto, status: "Assinado", assinado: iso(new Date(p.respondido)), assinadoCliente: { ...p.resposta, quando: p.respondido, resumo: p.resumo } }, r); }
       else { const f = p.resposta, et = cfg.etapas.find((x) => norm(x.nome) === "pre-venda")?.nome; await salvarReg(ent, { ...r, ficha: f, token: "", cliente: f.nome || r.cliente, telefone: f.telefone || r.telefone, email: f.email || r.email, data: f.data || r.data, local: f.local || r.local, etapa: et && !["Fechado", "Perdido"].includes(r.etapa) ? et : r.etapa }, r); publicos.apagar(t).catch(() => {}); }

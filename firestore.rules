@@ -142,10 +142,10 @@ service cloud.firestore {
     // Links enviados ao cliente: assinatura e formulário. Só abre quem tem o código; ninguém lista.
     match /publicos/{token} {
       allow get: if resource == null || gere(resource.data.empresa)
-        || (resource.data.expira > request.time && (resource.data.status == 'aberto' || resource.data.tipo == 'assinatura'));
+        || (resource.data.expira > request.time && (resource.data.status == 'aberto' || resource.data.tipo in ['assinatura', 'alteracao', 'avaliacao']));
       allow list: if false;
       allow create: if token.size() >= 24 && gere(request.resource.data.empresa) && ativa(request.resource.data.empresa)
-        && request.resource.data.status == 'aberto' && request.resource.data.tipo in ['assinatura', 'formulario']
+        && request.resource.data.status == 'aberto' && request.resource.data.tipo in ['assinatura', 'formulario', 'alteracao', 'avaliacao']
         && request.resource.data.expira is timestamp && !('resposta' in request.resource.data);
       // O cliente responde uma única vez e não muda mais nada.
       allow update: if resource.data.status == 'aberto' && resource.data.expira > request.time
@@ -154,12 +154,44 @@ service cloud.firestore {
         && request.resource.data.resposta is map
         && request.resource.data.resposta.keys().hasOnly(resource.data.tipo == 'assinatura'
           ? ['nome', 'documento', 'assinatura', 'aceite', 'aparelho']
+          : resource.data.tipo == 'alteracao' ? ['nome', 'decisao', 'itens', 'obs']
+          : resource.data.tipo == 'avaliacao' ? ['nome', 'nota', 'texto', 'publicar', 'indicacoes']
           : ['nome', 'documento', 'telefone', 'email', 'nascimento', 'instagram', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'data', 'local', 'pagamento', 'obs'])
         && (resource.data.tipo != 'assinatura' || (request.resource.data.resposta.aceite == true
           && request.resource.data.resposta.documento is string && request.resource.data.resposta.documento.size() <= 20
           && request.resource.data.resposta.assinatura is string && request.resource.data.resposta.assinatura.size() <= 200000))
+        && (resource.data.tipo != 'alteracao' || alteracaoCerta(resource.data, request.resource.data.resposta))
+        && (resource.data.tipo != 'avaliacao' || avaliacaoCerta(request.resource.data.resposta))
         && request.resource.data.resposta.nome is string && request.resource.data.resposta.nome.size() >= 2 && request.resource.data.resposta.nome.size() <= 200;
+      // O contrato assinado segue disponível para o cliente enquanto a área dele valer. A empresa só muda o prazo.
+      allow update: if resource.data.tipo == 'assinatura' && gere(resource.data.empresa) && ativa(resource.data.empresa)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['expira'])
+        && request.resource.data.expira is timestamp && request.resource.data.expira < request.time + duration.value(3660, 'd');
       allow delete: if gere(resource.data.empresa);
+    }
+    function alteracaoCerta(d, r) {
+      return r.decisao in ['aprovado', 'alterar'] && (r.decisao == 'aprovado' || !d.soAprovar)
+        && r.itens is list && r.itens.size() <= 200 && r.obs is string && r.obs.size() <= 5000
+        && (r.decisao == 'alterar' || (r.itens.size() == 0 && r.obs == ''));
+    }
+    function avaliacaoCerta(r) {
+      return r.nota is int && r.nota >= 1 && r.nota <= 5 && r.texto is string && r.texto.size() <= 3000
+        && r.publicar is bool && r.indicacoes is list && r.indicacoes.size() <= 3;
+    }
+
+    // Área do cliente: cópia feita pela empresa só com o que o cliente pode ver. O cliente lê com o código e não grava nada.
+    match /portais/{token} {
+      allow get: if resource == null || resource.data.expira > request.time || gere(resource.data.empresa);
+      allow list: if false;
+      allow create: if token.size() >= 24 && portalCerto(request.resource.data);
+      allow update: if resource.data.empresa == request.resource.data.empresa && portalCerto(request.resource.data);
+      allow delete: if resource == null || gere(resource.data.empresa);
+    }
+    function portalCerto(d) {
+      return d.empresa is string && gere(d.empresa) && ativa(d.empresa)
+        && d.keys().hasOnly(['empresa', 'nomeEmpresa', 'logo', 'recebe', 'contato', 'cliente', 'titulo', 'tipo', 'data', 'hora', 'local', 'numero', 'fechado', 'entrega', 'perfil', 'fim', 'edicao', 'docs', 'parcelas', 'gal', 'rev', 'aval', 'expira', 'atualizado'])
+        && d.nomeEmpresa is string && d.nomeEmpresa.size() <= 200 && d.docs is list && d.parcelas is list && d.parcelas.size() <= 150
+        && d.expira is timestamp && d.expira < request.time + duration.value(3660, 'd');
     }
 
     match /{document=**} {

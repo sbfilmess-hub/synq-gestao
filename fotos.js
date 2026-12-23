@@ -36,11 +36,11 @@ export function gradeFotos(L, { fav, marcar, ver, rotulo = "Escolher" }) {
 }
 
 /* ---------- tela cheia ---------- */
-export function abrirFoto(L, i, { fav, marcar, baixar = true, historia = false, aoAbrir, aoFechar } = {}) {
+export function abrirFoto(L, i, { fav, marcar, comentar, baixar = true, historia = false, aoAbrir, aoFechar } = {}) {
   let vez = 0, fim = false, zoom = false; const n = el("span", { class: "fvn" }), img = el("img", { alt: "", draggable: "false" }), palco = el("div", { class: "fvp" }, img);
   const cor = marcar && el("button", { class: "fvb", type: "button", onclick: async () => { await marcar(L[i]); pinta(); } }, ic("coracao"), el("span", {}, "Escolher")), dl = baixar && el("a", { class: "fvb", rel: "noopener", download: "", "aria-label": "Baixar esta foto" }, ic("baixar"), el("span", {}, "Baixar"));
   const ant = el("button", { class: "fvs e", type: "button", "aria-label": "Foto anterior", onclick: () => vai(-1) }, ic("esq")), pro = el("button", { class: "fvs d", type: "button", "aria-label": "Próxima foto", onclick: () => vai(1) }, ic("dir"));
-  const d = el("dialog", { class: "fv", "aria-label": "Foto em tela cheia" }, el("div", { class: "fvt" }, n, el("div", {}, cor, dl, el("button", { class: "fvb so", type: "button", "aria-label": "Fechar", onclick: () => sai() }, ic("fechar")))), palco, ant, pro);
+  const d = el("dialog", { class: "fv", "aria-label": "Foto em tela cheia" }, el("div", { class: "fvt" }, n, el("div", {}, comentar && el("button", { class: "fvb", type: "button", onclick: () => comentar(L[i]) }, el("span", { class: "sempre" }, "Comentar")), cor, dl, el("button", { class: "fvb so", type: "button", "aria-label": "Fechar", onclick: () => sai() }, ic("fechar")))), palco, ant, pro);
   const pinta = () => { const f = L[i], on = !!fav?.has(f.k); n.replaceChildren(el("b", {}, `${i + 1} de ${L.length}`), el("small", {}, f.nome)); if (cor) { cor.classList.toggle("on", on); cor.setAttribute("aria-pressed", on); cor.lastChild.textContent = on ? "Escolhida" : "Escolher"; } if (dl) { dl.href = baixaFoto(f); dl.setAttribute("download", f.nome); } ant.disabled = !i; pro.disabled = i === L.length - 1; };
   const grande = (f) => urlFoto(f, Math.min(2560, Math.max(1200, Math.ceil(Math.max(innerWidth, innerHeight) * Math.min(2, devicePixelRatio || 1) / 400) * 400)));
   const mostra = () => { const f = L[i], v = ++vez; zoom = false; palco.classList.remove("z"); img.style.cssText = `--p:${f.w / f.h}`; img.alt = f.nome; img.src = urlFoto(f, 800); const b = new Image(); b.onload = () => v === vez && (img.src = b.src); b.src = grande(f); for (const x of [L[i + 1], L[i - 1]]) if (x) new Image().src = grande(x); pinta(); };

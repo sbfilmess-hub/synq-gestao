@@ -1,0 +1,84 @@
+// O que o cliente vê: a área dele (tudo em um link) e a página de avaliação.
+import { $, h, brl, hoje, dias, qr, dia, diaDe, zap, DEMO, linkDe, abrirPortal, abrirPublico, linkGoogle } from "./nucleo.js?v=16";
+import { ic, toast, campo, cp, copiar, bt, janela } from "./ui.js?v=16";
+const certo = (k) => /^[\w-]{8,64}$/.test(k || ""), COD = /^[A-Za-z0-9]{24,64}$/, vivo = async (k) => { try { return COD.test(k) ? await abrirPublico(k) : null; } catch { return null; } };
+
+// Uma linha grande de toque: ícone, nome, situação e seta. Com "abre", o conteúdo aparece logo abaixo.
+const opcao = (i, t, s, u, fora) => h("a", { class: "op", href: u, ...(fora ? { target: "_blank", rel: "noopener noreferrer" } : {}) }, ic(i), h("span", {}, h("b", {}, t), h("small", {}, s)), ic("dir"));
+const abre = (i, t, s, ...k) => h("details", { class: "op1" }, h("summary", { class: "op" }, ic(i), h("span", {}, h("b", {}, t), h("small", {}, s)), ic("baixo")), h("div", {}, k));
+
+function pagar(x, p, zapE) {
+  const q = h("div", { class: "qr1" }, "Gerando o QR code…"); qr(x.x).then((u) => q.replaceChildren(h("img", { src: u, alt: "QR code do Pix" }))).catch(() => q.remove());
+  janela("Pagar com Pix", h("div", { class: "pix1" }, h("p", { class: "valor1" }, h("b", {}, brl(x.r)), h("small", {}, x.n)), bt("Copiar código Pix", () => copiar(x.x, "Código copiado. Agora cole no app do seu banco."), "p grandao", "copiar"),
+    h("ol", {}, h("li", {}, "Copie o código."), h("li", {}, "No app do banco, escolha Pix copia e cola."), h("li", {}, `Confira se quem recebe é ${p.recebe || p.nomeEmpresa} e pague.`)), q,
+    zapE && h("a", { class: "bt grandao", href: zapE + "?text=" + encodeURIComponent(`Olá! Paguei ${x.n}, de ${brl(x.r)}. Segue o comprovante.`), target: "_blank", rel: "noopener noreferrer" }, ic("zap"), "Enviar comprovante")));
+}
+
+export async function areaDoCliente(token, { aviso }) {
+  const some = () => aviso(null, "Este link não está mais disponível", "Ele pode ter vencido ou sido trocado. Peça um novo para a empresa."); let p;
+  try { p = COD.test(token) ? await abrirPortal(token) : null; } catch (x) { console.error(x); return navigator.onLine ? some() : aviso(null, "Sem internet", "Confira a conexão e abra de novo."); }
+  if (!p || new Date(p.expira) < new Date()) return some();
+  document.title = p.nomeEmpresa + " · Área do cliente";
+  // A cópia só muda quando a empresa abre o sistema. O que o próprio cliente acabou de fazer é conferido aqui.
+  await Promise.all([...p.docs.filter((x) => x.s === "assinar").map(async (x) => { const v = await vivo(x.k); if (v?.status === "respondido") Object.assign(x, { s: "assinado", d: v.respondido }); else if (!v || new Date(v.expira) < new Date()) x.k = ""; }), p.rev?.s === "aberto" && vivo(p.rev.k).then((v) => { if (v?.status === "respondido") p.rev.s = v.resposta?.decisao === "aprovado" ? "aprovado" : "alterar"; else if (!v) p.rev = null; }), p.aval?.s === "aberta" && vivo(p.aval.k).then((v) => { if (!v) p.aval = null; else if (v.status === "respondido") p.aval.s = "feita"; })]);
+
+  const h0 = hoje(), passou = p.data && p.data < h0, r = p.rev, revAberta = p.gal && r?.s === "aberto" && COD.test(r.k), zapE = zap(p.contato);
+  const assinar = p.docs.find((x) => x.s === "assinar"), P = p.parcelas, ab = P.filter((x) => !x.p), prox = ab[0], atraso = prox?.v && prox.v < h0;
+  const linkDoc = (x) => linkDe(`publico.html?t=${encodeURIComponent(x.k)}&de=${token}`), galeria = p.gal && certo(p.gal.t) && new URL("../", location.href.split(/[?#]/)[0]).href + (p.gal.casa ? "" : "filmes.html" + (DEMO ? "?demo=1" : "")) + "#" + p.gal.t;
+  const foto = p.perfil === "foto", filme = p.perfil === "filme", oque = foto ? "Suas fotos" : filme ? "Seu filme" : "Suas fotos e seu filme", pronto = p.edicao.ok || !!galeria, falta = p.data ? dias(h0, p.data) : -1;
+
+  // Andamento: cinco momentos, um deles é o atual.
+  const F = [
+    ["Contrato", assinar ? "Falta a sua assinatura" : p.docs.length ? "Assinado" : "Fechado", !assinar],
+    [p.tipo || "Evento", p.data ? dia(p.data) + (p.hora && !passou ? " às " + p.hora : "") : "Data a definir", passou || pronto],
+    ["Edição", pronto ? "Concluída" : passou ? [p.edicao.etapa, p.entrega && p.entrega >= h0 && "previsão até " + dia(p.entrega)].filter(Boolean).join(", ") || "Em andamento" : "Começa depois do evento", pronto],
+    ["Galeria", galeria ? "No ar" : "Você recebe por aqui", !!galeria],
+    ...(r && galeria ? [["Aprovação", { aberto: "Esperando você", alterar: "Fazendo suas alterações" + (r.prazo ? ", até " + dia(r.prazo) : ""), aprovado: "Aprovado" }[r.s], r.s === "aprovado"]] : []),
+  ], n = F.filter((x) => x[2]).length, atual = F.find((x) => !x[2]);
+
+  // Uma coisa por vez: o primeiro item é o destaque, os outros ficam logo abaixo.
+  const fazer = [
+    assinar?.k && { t: "Assine o seu contrato", s: "Leia e assine com o dedo, aqui mesmo.", b: "Ler e assinar", u: linkDoc(assinar) },
+    atraso && prox.x && { t: `${prox.n} venceu em ${dia(prox.v)}`, s: `${brl(prox.r)}. Se já pagou, desconsidere.`, b: "Pagar com Pix", f: () => pagar(prox, p, zapE) },
+    revAberta && { t: r.so ? "A nova versão está pronta" : `${oque} para você conferir`, s: r.so ? "Assista e aprove para a entrega final." : "Se quiser mudar algo, comente. Se gostou, aprove.", b: r.so ? "Ver e aprovar" : "Ver agora", u: galeria + "/" + r.k },
+    prox?.x && !atraso && dias(h0, prox.v) <= 7 && { t: `${prox.n} vence ${prox.v === h0 ? "hoje" : "em " + dia(prox.v)}`, s: brl(prox.r), b: "Pagar com Pix", f: () => pagar(prox, p, zapE) },
+    p.aval?.s === "aberta" && COD.test(p.aval.k) && { t: "Conte como foi", s: "Sua opinião em 1 minuto.", b: "Avaliar", u: linkDe(`publico.html?t=${p.aval.k}&de=${token}`) },
+  ].filter(Boolean), [um, ...resto] = fazer;
+  const calma = galeria ? [r?.s === "alterar" ? "Estamos fazendo as suas alterações" : `${oque} ${filme ? "está no ar" : "estão no ar"}`, r?.s === "alterar" ? "Avisamos quando a nova versão estiver pronta." : "Assista, baixe e compartilhe quando quiser.", r?.s === "alterar" ? null : galeria] : passou ? ["Estamos cuidando de tudo", p.entrega && p.entrega >= h0 ? `Previsão de entrega até ${dia(p.entrega)}.` : `${oque} ${filme ? "está" : "estão"} em edição.`] : falta >= 0 ? [falta ? `Falta${falta > 1 ? "m" : ""} ${falta} dia${falta > 1 ? "s" : ""}` : "É hoje!", falta ? "Está tudo certo por aqui." : "Aproveite cada minuto."] : ["Está tudo certo por aqui", "Não há nada para você fazer agora."];
+  const acao = (x, c) => (x.u ? h("a", { class: "bt " + c, href: x.u }, x.b) : bt(x.b, x.f, c));
+
+  const capa = /^(https:|data:image\/)/.test(p.gal?.capa || "") && h("img", { class: "acapa", src: p.gal.capa, alt: "", referrerpolicy: "no-referrer" }); if (capa) capa.addEventListener("error", () => capa.remove());
+  const linhaP = (x) => h("div", { class: "pg" }, h("span", {}, h("b", {}, brl(x.r)), h("small", { class: !x.p && x.v < h0 ? "tarde" : "" }, `${x.n} · ${x.p ? "paga" : x.v === h0 ? "vence hoje" : (x.v < h0 ? "venceu em " : "vence em ") + dia(x.v)}`)), x.p ? h("i", { class: "feito" }, ic("ok")) : x.x && (x === prox || x.v < h0) && bt("Pagar", () => pagar(x, p, zapE)));
+  const pagas = P.filter((x) => x.p), sDoc = (x) => (x.s === "assinado" ? "Assinado em " + diaDe(x.d) : x.k ? "Esperando a sua assinatura" : "Peça um novo link para assinar"), docs = p.docs.filter((x) => COD.test(x.k));
+
+  $("#app").replaceChildren(h("div", { class: "meu" },
+    h("header", {}, /^data:image\/(png|jpeg|webp);base64,/.test(p.logo || "") ? h("img", { class: "logo1", src: p.logo, alt: p.nomeEmpresa }) : h("b", {}, p.nomeEmpresa)),
+    h("main", {}, capa, h("h1", {}, p.cliente), h("p", { class: "quando" }, [p.tipo, dia(p.data), p.local].filter(Boolean).join(" · ")),
+      um ? h("section", { class: "agora1" }, h("h2", {}, um.t), h("p", {}, um.s), acao(um, "p grandao")) : h("section", { class: "agora1 calma" }, h("h2", {}, calma[0]), h("p", {}, calma[1]), calma[2] && h("a", { class: "bt p grandao", href: calma[2] }, "Abrir galeria")),
+      resto.length > 0 && h("section", { class: "depois" }, h("h3", {}, "Depois"), resto.map((x) => h("div", { class: "pg" }, h("span", {}, h("b", {}, x.t), h("small", {}, x.s)), acao(x, "")))),
+      h("details", { class: "passos1" }, h("summary", {}, h("span", {}, h("b", {}, atual ? atual[0] : "Tudo concluído"), h("small", {}, atual ? atual[1] : "Obrigado pela confiança.")), h("small", {}, `${n} de ${F.length}`), ic("baixo"), h("span", { class: "trilho", "aria-hidden": "true" }, F.map((x) => h("i", { class: x[2] ? "ok" : x === atual ? "vez" : "" })))),
+        h("ol", { class: "andar" }, F.map((x) => h("li", { class: x[2] ? "ok" : x === atual ? "vez" : "" }, h("i", { "aria-hidden": "true" }, x[2] ? ic("ok") : ""), h("div", {}, h("b", {}, x[0]), h("small", {}, x[1])))))),
+      h("nav", { "aria-label": "Sua área" },
+        galeria && opcao("galerias", "Galeria", p.gal.senha ? "Abre com a sua senha" : "Assistir, baixar e compartilhar", galeria),
+        P.length > 0 && abre("parcelas", "Pagamentos", ab.length ? `Falta ${brl(ab.reduce((a, x) => a + x.r, 0))}` : "Tudo pago", ab.map(linhaP), pagas.length > 0 && ab.length > 0 ? h("details", { class: "pagas" }, h("summary", {}, `Ver ${pagas.length} ${pagas.length === 1 ? "paga" : "pagas"}`), pagas.map(linhaP)) : pagas.map(linhaP)),
+        p.docs.length === 1 && docs.length === 1 ? opcao("contratos", "Contrato", sDoc(docs[0]), linkDoc(docs[0])) : p.docs.length > 0 && abre("contratos", p.docs.length > 1 ? "Contratos" : "Contrato", p.docs.length > 1 ? `${p.docs.length} documentos` : sDoc(p.docs[0]), p.docs.map((x) => h("div", { class: "pg" }, h("span", {}, h("b", {}, x.t), h("small", {}, sDoc(x))), COD.test(x.k) && h("a", { class: "bt", href: linkDoc(x) }, x.s === "assinado" ? "Ver" : "Assinar")))),
+        zapE && opcao("zap", "Falar com a gente", p.nomeEmpresa, zapE, true)),
+      h("footer", {}, "Este link é só seu. Não compartilhe."))));
+}
+
+export function avaliacao(p, token, { pagina, enviar }) {
+  document.title = p.titulo; const g = linkGoogle(p.google);
+  const obrigado = () => { const t = p.resposta?.texto; pagina(p, h("section", { class: "bloco fimp" }, h("div", { class: "certo1" }, ic("ok")), h("h1", {}, "Obrigado!"), h("p", {}, `${p.nomeEmpresa} já recebeu a sua avaliação.`), g && [h("p", { class: "fraco" }, "Se quiser, conte também no Google. Ajuda outras pessoas a escolher."), h("a", { class: "bt p", href: g, target: "_blank", rel: "noopener noreferrer", onclick: () => { if (t) copiar(t, "Texto copiado. É só colar no Google."); } }, "Avaliar no Google")])); };
+  if (p.status !== "aberto") return obrigado();
+  const nome = campo({ ob: 1 }, p.cliente), txt = campo({ t: "area" }), pub = h("input", { type: "checkbox" }), b = h("button", { class: "bt p grandao" }, "Enviar avaliação"), I = [], cx = h("div", {}); nome.in.maxLength = 200; txt.in.maxLength = 3000; txt.in.rows = 5;
+  const N = ["Ruim", "Regular", "Bom", "Muito bom", "Excelente"], est = h("fieldset", { class: "estrelas" }, h("legend", {}, "Sua nota *"), [5, 4, 3, 2, 1].map((n) => [h("input", { type: "radio", name: "nota", id: "n" + n, value: n, required: true }), h("label", { for: "n" + n, title: N[n - 1] }, h("span", {}, `${n} de 5, ${N[n - 1]}`), "★")]));
+  const sabe = h("input", { type: "checkbox" }), aceite = h("label", { class: "marca1", hidden: true }, sabe, "Essas pessoas sabem e concordam em receber o contato."), mais = bt("Indicar alguém", () => { const n = campo({}), t = campo({ t: "tel" }), q = campo({ t: "sel", op: ["", ...(Array.isArray(p.tipos) ? p.tipos : [])] }); n.in.maxLength = 200; I.push([n, t, q]); cx.append(h("div", { class: "campos amigo" }, cp("Nome", n), cp("WhatsApp com DDD", t), cp("O que a pessoa procura", q))); aceite.hidden = false; mais.lastChild.data = "Indicar mais uma pessoa"; if (I.length === 3) mais.hidden = true; n.in.focus(); }, "", "mais");
+  pagina(p, h("form", { class: "bloco", onsubmit: async (e) => {
+    e.preventDefault(); const A = I.map(([n, t, q]) => ({ nome: n.ler(), telefone: t.ler(), tipo: q.ler() || "" })).filter((x) => x.nome || x.telefone);
+    if (A.some((x) => !x.nome || String(x.telefone).replace(/\D/g, "").length < 10)) return toast("Complete o nome e o telefone com DDD de quem você indicou.");
+    if (A.length && !sabe.checked) return toast("Confirme que as pessoas indicadas concordam com o contato.");
+    const r = { nome: nome.ler(), nota: Number(est.querySelector("input:checked").value), texto: txt.ler() || "", publicar: pub.checked, indicacoes: A };
+    if (await enviar(b, () => import("./nucleo.js?v=16").then((m) => m.publicos.responder(token, r)))) { p = { ...p, status: "respondido", resposta: r }; obrigado(); scrollTo(0, 0); }
+  } }, h("h1", {}, "Como foi a sua experiência?"), h("p", { class: "fraco" }, `${p.nomeEmpresa} quer saber a sua opinião. Leva 1 minuto.`), est, h("div", { class: "campos" }, cp("Conte como foi", txt, 1), cp("Seu nome *", nome, 1)), h("label", { class: "marca1" }, pub, `${p.nomeEmpresa} pode publicar meu texto e meu nome no site e nas redes sociais.`),
+    h("section", {}, h("h3", {}, "Conhece alguém que vai precisar?"), h("p", { class: "fraco" }, `Se quiser, indique até 3 pessoas. Os contatos vão só para ${p.nomeEmpresa}.`), cx, mais, aceite), b));
+}
