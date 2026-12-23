@@ -1,9 +1,9 @@
 // Área do cliente, pedido de alteração e avaliação, do lado da empresa.
-import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, comVisual, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, mostra, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, proximoContato, aoSair } from "./nucleo.js?v=28";
-import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=28";
-import { linkG, pronta, situacaoG, capaG, filmesDe } from "./galeria.js?v=28";
-import { verPedido } from "./pedido.js?v=28";
-import { fonte, enviarLink, verContrato, abrir } from "./fichas.js?v=28";
+import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, comVisual, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, mostra, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, proximoContato, aoSair } from "./nucleo.js?v=29";
+import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=29";
+import { linkG, pronta, situacaoG, capaG, filmesDe } from "./galeria.js?v=29";
+import { verPedido } from "./pedido.js?v=29";
+import { fonte, enviarLink, verContrato, abrir } from "./fichas.js?v=29";
 
 export const ehAlteracao = (t) => String(t.id).startsWith("alt");
 const linkArea = (ct) => linkDe("publico.html?c=" + ct.portal);

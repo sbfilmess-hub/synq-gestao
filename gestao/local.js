@@ -44,6 +44,7 @@ export function sincronia({ F, loja, ocupado = () => false, agora = Date.now, fo
 const abrir = () => new Promise((ok, no) => { const r = indexedDB.open("gestao-copia", 1); r.onupgradeneeded = () => r.result.createObjectStore("c"); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error || new Error("copia")); });
 const usar = async (modo, f) => { const b = await abrir(); try { return await new Promise((ok, no) => { const t = b.transaction("c", modo), r = f(t.objectStore("c")); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); } finally { b.close(); } };
 export const novaChave = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+export const temCopia = () => usar("readonly", (s) => s.count()).then((n) => n > 0, () => false);
 export const limparCopia = () => usar("readwrite", (s) => s.clear()).catch(() => {});
 export async function lojaLocal(dono, chave) {
   const K = await crypto.subtle.importKey("raw", Uint8Array.from(atob(chave), (c) => c.charCodeAt(0)), "AES-GCM", false, ["encrypt", "decrypt"]), ad = (n) => new TextEncoder().encode(dono + "|" + n);

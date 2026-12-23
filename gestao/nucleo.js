@@ -1,13 +1,13 @@
 // Núcleo: formatos, cadastros, banco e automações. Nunca guarde dados de clientes neste repositório.
-import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=28";
-import { fecharLink } from "../fechadura.js?v=65";
-import { lerVisual, mudouVisual } from "../visual.js?v=65";
+import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=29";
+import { fecharLink } from "../fechadura.js?v=66";
+import { lerVisual, mudouVisual } from "../visual.js?v=66";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
 // Única exceção: a prévia de "Sua marca", na página pública com dados de exemplo, quando a moldura é a do próprio sistema.
 const nossa = () => { try { return parent === top && parent.location.origin === location.origin && /\/publico(\.html)?$/.test(location.pathname) && /[?&]demo=1&previa=(contrato|area)$/.test(location.search); } catch { return false; } };
 if (top !== self && !nossa()) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
-import { sincronia, lojaLocal, novaChave, limparCopia } from "./local.js?v=28";
+import { sincronia, lojaLocal, novaChave, limparCopia, temCopia } from "./local.js?v=29";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 export const $ = (s, e = document) => e.querySelector(s);
 export const h = (tag, at = {}, ...kids) => {
@@ -203,7 +203,8 @@ const firebase = () => (base ??= (async () => {
   };
   const A1 = (t) => F.doc(fs, "portais", t);
   portais = { gravar: (t, d) => F.setDoc(A1(t), { ...d, expira: F.Timestamp.fromDate(new Date(d.expira)), atualizado: F.serverTimestamp() }), ler: async (t) => { const s = await F.getDoc(A1(t)); if (!s.exists()) return null; const x = s.data(); return { ...x, expira: data(x.expira), atualizado: data(x.atualizado) }; }, apagar: (t) => F.deleteDoc(A1(t)) };
-  return { auth: U.getAuth(app), U, F, fs };
+  // getAuth, no iPhone e no Safari, carrega uma janela escondida do Google antes de liberar o login. Ela só serve para "entrar com Google", que não usamos.
+  return { auth: U.initializeAuth(app, { persistence: [U.indexedDBLocalPersistence, U.browserLocalPersistence, U.browserSessionPersistence] }), U, F, fs };
 })());
 export const abrirPublico = async (t) => { if (!DEMO) await firebase(); return publicos.ler(t); };
 export const abrirPortal = async (t) => { if (!DEMO) await firebase(); return portais.ler(t); };
@@ -259,12 +260,12 @@ export let conta = {};   // equipe, convites e assinantes
 const DIAS_TESTE = 365;   // validade de quem se cadastra sozinho; o painel de assinantes muda caso a caso
 export async function ligar({ login, recado, confirmar, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=28")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
+    const d = (await import("./demo.js?v=29")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
-    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=28"), import("./fichas.js?v=28"), import("./nucleo.js?v=28"), import("./portal.js?v=28")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
+    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=29"), import("./fichas.js?v=29"), import("./nucleo.js?v=29"), import("./portal.js?v=29")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
     if (!gere()) for (const k in bruto) if (k !== "producao" && k !== "agenda") bruto[k] = db[k] = [];   // como no sistema real: quem é da produção não recebe o resto
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365), criado: somaDias(hoje(), -400) }], N0 = [], aberto = true;
-    if (sess.admin && !zero) { const x = (await import("./demo.js?v=28")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
+    if (sess.admin && !zero) { const x = (await import("./demo.js?v=29")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
     conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo(), criado: hoje() }; E0 = [...E0, e]; return e; }, negocio: async () => structuredClone(N0), negociar: async (ops, emp) => { for (const o of ops) { N0 = N0.filter((y) => y.id !== o.id); if (!o.apagar) N0.push({ ...semId(o.reg), id: o.id }); } if (emp) await conta.mudarEmpresa(emp.id, emp); }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; }, cadastroAberto: async () => aberto, abrirCadastro: async (x) => { aberto = x; } };
     let ap = [], ver = !q.has("semconfirmar"); const certo = (c) => { if (c !== "123456") throw { code: "auth/invalid-verification-code" }; };   // na demonstração, o código é 123456
     conta.duas = { lista: () => ap, verificado: () => ver, confirmarEmail: async () => {}, recarregar: async () => { ver = true; }, iniciar: async (s, pedir) => { if (ap.length) certo(await pedir()); return { chave: "DEMONSTRACAONAOUSAR234567", url: "otpauth://totp/demonstracao", confirmar: async (c, nome) => { certo(c); ap = [...ap, { uid: novoId(), nome, desde: hoje() }]; } }; }, desligar: async (u, s, pedir) => { certo(await pedir()); ap = ap.filter((x) => x.uid !== u); } };
@@ -368,8 +369,8 @@ export async function ligar({ login, recado, confirmar, pronto }) {
     try { const t = +localStorage.getItem(USO); if (t && Date.now() - t > 3 * 864e5) return await sai(); const marca = () => { if (!document.hidden) localStorage.setItem(USO, Date.now()); }; marca(); const vez = setInterval(marca, 6e4); soltar.push(() => clearInterval(vez)); } catch {}
     const falha = (x) => { console.error(x); recado(x?.code === "resource-exhausted" ? "O limite diário do sistema foi atingido. Seus dados estão guardados e o acesso volta sozinho em algumas horas." : x?.code === "permission-denied" ? !sess.admin ? "Sua conta está sem acesso a esta empresa. Fale com o responsável pela conta." : "O banco recusou o acesso. Se as regras de segurança novas ainda não foram publicadas no Firebase, publique e recarregue a página." : "Não foi possível carregar. Confira a internet e recarregue a página.", sai); };
     try {
-      sess.admin = (await F.getDoc(D("admins", u.uid))).exists();
-      let us = (await F.getDoc(D("usuarios", u.uid))).data();
+      // O que não depende um do outro é pedido junto: no celular, cada espera em fila custa caro.
+      const [adm, us0] = await Promise.all([F.getDoc(D("admins", u.uid)), F.getDoc(D("usuarios", u.uid))]); sess.admin = adm.exists(); let us = us0.data();
       if (!us && conv) { await aceitar(u, conv); us = (await F.getDoc(D("usuarios", u.uid))).data(); }
       if (!us && sess.admin) { const b = F.writeBatch(fs); b.set(D("empresas", "sbfilmes"), { nome: "SB Filmes", status: "ativa", validade: T("2099-12-31"), criado: hoje() }); b.set(D("empresas", "sbfilmes", "membros", u.uid), { nome: u.displayName || "SB Filmes", email: u.email, papel: "dono", entrou: hoje() }); b.set(D("usuarios", u.uid), { empresa: "sbfilmes" }); await b.commit(); us = { empresa: "sbfilmes" }; }
       if (!us) return await semEmpresa(u, sai);
@@ -377,9 +378,9 @@ export async function ligar({ login, recado, confirmar, pronto }) {
       const e = us.empresa, col = (k) => C("empresas", e, k); let fim = false;
       const ouvir = (q, f) => new Promise((ok, no) => soltar.push(F.onSnapshot(q, (s) => { f(s); ok(); }, (x) => { no(x); if (!fim) falha(x); })));
       const lista = (f) => (s) => f(s.docs.map((x) => ({ ...x.data(), id: x.id })));
-      await ouvir(D("empresas", e, "membros", u.uid), (s) => { const m = s.data(); if (!m) { fim = true; soltar.forEach((f) => f()); soltar = []; limparCopia(); return recado("Seu acesso a esta empresa foi encerrado.", sai); } const mudou = sess.uid === u.uid && sess.papel !== m.papel; Object.assign(sess, { uid: u.uid, nome: m.nome, email: u.email, papel: m.papel }); if (mudou) location.reload(); });
-      if (fim) return;
-      await ouvir(D("empresas", e), (s) => { sess.empresa = dataDe({ ...s.data(), id: e }); avisar(); });
+      const acesso = [ouvir(D("empresas", e, "membros", u.uid), (s) => { const m = s.data(); if (!m) { fim = true; soltar.forEach((f) => f()); soltar = []; limparCopia(); return recado("Seu acesso a esta empresa foi encerrado.", sai); } const mudou = sess.uid === u.uid && sess.papel !== m.papel; Object.assign(sess, { uid: u.uid, nome: m.nome, email: u.email, papel: m.papel }); if (mudou) location.reload(); }),
+        ouvir(D("empresas", e), (s) => { sess.empresa = dataDe({ ...s.data(), id: e }); avisar(); })];
+      const negou = (await Promise.allSettled(acesso)).find((x) => x.status === "rejected"); if (fim) return; if (negou) throw negou.reason;
       // Toda gravação leva a data de agora: é por ela que os outros aparelhos descobrem o que mudou.
       const emDia = (r) => (Math.abs(Date.now() - Date.parse(r.mudou)) < 36e5 ? r : { ...r, mudou: new Date().toISOString() });
       enviar = async (ops) => { const b = F.writeBatch(fs); for (const o of ops) { const r = F.doc(col(o.ent), o.reg.id); if (o.apagar) b.delete(r); else b.set(r, o.ent === "config" ? o.reg : emDia(o.reg)); if (o.ent === "config") b.set(F.doc(col("config"), "producao"), paraProducao(o.reg)); } await b.commit(); for (const o of ops) if (o.apagar) sinc?.tirar(o.ent, o.reg.id); setTimeout(() => sinc?.gravou(), 0); };
@@ -410,8 +411,13 @@ export async function ligar({ login, recado, confirmar, pronto }) {
         }))
         : ouvir(F.doc(col("config"), "producao"), (d) => { const p = d.data(); if (p) Object.assign(cfg, p, { id: "geral" }); cfg.empresa = p?.empresa || sess.empresa.nome; avisar(); });
       if (gere()) try {
-        await config; if (!chave && !vencida()) { const R = F.doc(col("config"), "copia"); chave = await F.runTransaction(fs, async (tr) => { const x = (await tr.get(R)).data(); if (x?.chave) return x.chave; const nova = novaChave(); tr.set(R, { id: "copia", chave: nova }); return nova; }); }
-        if (chave) { const loja = await lojaLocal(e + "|" + u.uid, chave); if (fim || auth.currentUser?.uid !== u.uid) return; const s = sinc = sincronia({ F, loja, ocupado: () => salvando > 0 }); soltar.push(s.parar); }
+        const abreLoja = async () => { await config; if (!chave && !vencida()) { const R = F.doc(col("config"), "copia"); chave = await F.runTransaction(fs, async (tr) => { const x = (await tr.get(R)).data(); if (x?.chave) return x.chave; const nova = novaChave(); tr.set(R, { id: "copia", chave: nova }); return nova; }); } return chave ? lojaLocal(e + "|" + u.uid, chave) : null; };
+        let loja = null;
+        if (await temCopia()) { loja = await abreLoja(); if (fim || auth.currentUser?.uid !== u.uid) return; }
+        else {   // logo depois do login não há cópia para abrir: lê os dados já, sem esperar a chave, que só serve para guardar
+          const L = abreLoja(); L.catch((x) => console.error("cópia local", x?.code || x)); loja = { ler: async () => null, gravar: async (n, v) => { const l = await L; if (l && !fim && auth.currentUser?.uid === u.uid) await l.gravar(n, v); } };
+        }
+        if (loja) { const s = sinc = sincronia({ F, loja, ocupado: () => salvando > 0 }); soltar.push(s.parar); }
       } catch (x) { if (fim) return; console.error("cópia local", x?.code || x); sinc = null; }
       const seguir = (k) => (sinc ? sinc.ouvir(k, col(k), (L) => trocar(k, L), (x) => { if (!fim) falha(x); }) : ouvir(col(k), lista((L) => trocar(k, L))));
       await Promise.all([config, ...vejo.map(seguir), ouvir(col("membros"), lista((L) => { sess.membros = L; avisar(); })), ...(contaGaleria() ? [ouvir(casa ? C("galleries") : col("galerias"), lista((L) => trocar("galerias", L)))] : [])]);

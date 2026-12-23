@@ -1,20 +1,20 @@
-import { ligarAvisos, painelAvisos, abrirAvisosApp, convite } from "./avisos.js?v=28";
-import { RAMOS, LISTA, TELAS } from "./ramos.js?v=28";
-import { BASES } from "./contratos.js?v=28";
-import { baixarPdf, imprimirDoc } from "./pdf.js?v=28";
-import { DEMO, $, h, iso, brl, curto, hoje, dia, MESES, MESL, norm, soma, somaDias, somaMeses, dias, E, ENTS, cfg, colunas, ehFinal, funil, db, lixeira, aoMudar, gravar, salvarCfg, ligar, receitas, despesas, vendidos, despesasDe, itensDe, deve, contratosDe, situacao, salvarReg, restaurar, apagarDeVez, varios, semTarefa, sincronizar, proximoContato, novo as op, lerCSV, novosDe, sess, PAPEIS, gere, vencida, equipe, estado, conta as K, linkDe, acompanhar, aoChegar, googleAgenda, arquivoAgenda, chavePix, linkGoogle, temGaleria, contratoDaGaleria, semGaleria, galeriaParecida, ligarGaleria, tarefasDe, galeria, faz, coisas, PERFIS, aoSair, trocarRamos, mostra } from "./nucleo.js?v=28";
-import { VERDE, AZUL, FERRO, barrasH, barrasV, rosca, faisca, linhas, tabelaDe, esconde } from "./graficos.js?v=28";
-import { mudouVisual } from "../visual.js?v=65";
-import { camposLocal, docCerto, erroEm, menu, parado, ic, toast, tentar, bt, bi, bz, linkSite, selo, fechar, janela, perguntar, num2, campo, cp, copiar, lerImagem, lerFotoLeve } from "./ui.js?v=28";
-import { editarModelo, atualizarFichas, abrir, ver, verContrato, verDoc, pagar, cobrar, seloP, excluir, virar, perder, moverOrc, iniciais, gerarDoc, modelos, criarBase, criarIlustrado, faltamIlustrados, modelosAntigos, renovarModelos, verModelo, seloDoc, lembrar, gerirColunas, gerirEtapas, gerirTags, gerirCadencias, formularioDe, linkDoc, enviarLink, minhaAssinatura, formContrato } from "./fichas.js?v=28";
-import { ligarSuporte, telaSuporte, atualizarSuporte, novas, sup, irPara } from "./suporte.js?v=28";
-import { verPedido } from "./pedido.js?v=28";
-import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=28";
-import { agendarPortais, avisosCliente, telaAvaliacoes } from "./portal.js?v=28";
-import { abrirAjuda, escrever } from "./ajuda.js?v=28";
-import { abrirSeguranca, campoCodigo, limpo, erro2 } from "./seguranca.js?v=28";
-import { painelCopia, copiaSozinha, copiarAgora, copiaAtrasada, baixarCopia, aoCopiar } from "./copia.js?v=28";
-import { podeG, minhaG, ligadoG, estadoG, conectarG, desligarG, sincronizarG, agendarG, aoSincronizar, confirmarG } from "./gcal.js?v=28";
+import { ligarAvisos, painelAvisos, abrirAvisosApp, convite } from "./avisos.js?v=29";
+import { RAMOS, LISTA, TELAS } from "./ramos.js?v=29";
+import { BASES } from "./contratos.js?v=29";
+import { baixarPdf, imprimirDoc } from "./pdf.js?v=29";
+import { DEMO, $, h, iso, brl, curto, hoje, dia, MESES, MESL, norm, soma, somaDias, somaMeses, dias, E, ENTS, cfg, colunas, ehFinal, funil, db, lixeira, aoMudar, gravar, salvarCfg, ligar, receitas, despesas, vendidos, despesasDe, itensDe, deve, contratosDe, situacao, salvarReg, restaurar, apagarDeVez, varios, semTarefa, sincronizar, proximoContato, novo as op, lerCSV, novosDe, sess, PAPEIS, gere, vencida, equipe, estado, conta as K, linkDe, acompanhar, aoChegar, googleAgenda, arquivoAgenda, chavePix, linkGoogle, temGaleria, contratoDaGaleria, semGaleria, galeriaParecida, ligarGaleria, tarefasDe, galeria, faz, coisas, PERFIS, aoSair, trocarRamos, mostra } from "./nucleo.js?v=29";
+import { VERDE, AZUL, FERRO, barrasH, barrasV, rosca, faisca, linhas, tabelaDe, esconde } from "./graficos.js?v=29";
+import { mudouVisual } from "../visual.js?v=66";
+import { camposLocal, docCerto, erroEm, menu, parado, ic, toast, tentar, bt, bi, bz, linkSite, selo, fechar, janela, perguntar, num2, campo, cp, copiar, lerImagem, lerFotoLeve } from "./ui.js?v=29";
+import { editarModelo, atualizarFichas, abrir, ver, verContrato, verDoc, pagar, cobrar, seloP, excluir, virar, perder, moverOrc, iniciais, gerarDoc, modelos, criarBase, criarIlustrado, faltamIlustrados, modelosAntigos, renovarModelos, verModelo, seloDoc, lembrar, gerirColunas, gerirEtapas, gerirTags, gerirCadencias, formularioDe, linkDoc, enviarLink, minhaAssinatura, formContrato } from "./fichas.js?v=29";
+import { ligarSuporte, telaSuporte, atualizarSuporte, novas, sup, irPara } from "./suporte.js?v=29";
+import { verPedido } from "./pedido.js?v=29";
+import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=29";
+import { agendarPortais, avisosCliente, telaAvaliacoes } from "./portal.js?v=29";
+import { abrirAjuda, escrever } from "./ajuda.js?v=29";
+import { abrirSeguranca, campoCodigo, limpo, erro2 } from "./seguranca.js?v=29";
+import { painelCopia, copiaSozinha, copiarAgora, copiaAtrasada, baixarCopia, aoCopiar } from "./copia.js?v=29";
+import { podeG, minhaG, ligadoG, estadoG, conectarG, desligarG, sincronizarG, agendarG, aoSincronizar, confirmarG } from "./gcal.js?v=29";
 
 /* ---------- período ---------- */
 let per = "mes", busca = "", tela = "", vista = {}, filtros = {}, ordem = {}, mesAg = hoje().slice(0, 7), diaAg = hoje(), anoFunil = +hoje().slice(0, 4), previsto = false, abaP = "Todas", preOrc = false, marcados = new Set();
@@ -331,13 +331,13 @@ function ajustes() {
 let MARCA = null, marcaCx = null;
 function telaMarca() {
   // A tela se refaz sozinha quando chega um dado novo. O que a pessoa está escolhendo não pode sumir por isso.
-  if (marcaCx?.isConnected && marcaCx.querySelector(".mc1")) return marcaCx; const cx = marcaCx = h("div", { class: "mc0" }, h("p", { class: "carrega" }, h("i"), "Abrindo…")); (MARCA ||= import("./marca.js?v=28")).then((m) => cx.isConnected !== undefined && cx.replaceChildren(m.painelMarca(fotosCtr)), (x) => { console.error(x); MARCA = null; cx.replaceChildren(h("p", { class: "fraco" }, "Não consegui abrir. Confira a internet e tente de novo.")); }); return cx; }
+  if (marcaCx?.isConnected && marcaCx.querySelector(".mc1")) return marcaCx; const cx = marcaCx = h("div", { class: "mc0" }, h("p", { class: "carrega" }, h("i"), "Abrindo…")); (MARCA ||= import("./marca.js?v=29")).then((m) => cx.isConnected !== undefined && cx.replaceChildren(m.painelMarca(fotosCtr)), (x) => { console.error(x); MARCA = null; cx.replaceChildren(h("p", { class: "fraco" }, "Não consegui abrir. Confira a internet e tente de novo.")); }); return cx; }
 /* ---------- assinantes: só para quem administra a plataforma ---------- */
 // O painel só é baixado por quem administra.
 let NEG = null, negIndo = false;
 const csv = (nome, L) => { const q = (v) => { v = String(v ?? ""); if (/^[=+\-@\t]/.test(v) && !/^[+-]?[\d\s().,-]+$/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }; baixar(`${nome}-${hoje()}.csv`, "\ufeff" + L.map((l) => l.map(q).join(";")).join("\r\n"), "text/csv"); };
 function assinantes() {
-  if (!NEG) { if (!negIndo) { negIndo = true; import("./assinantes.js?v=28").then((m) => { NEG = m; aoSair(m.esquecerNegocio); }, (x) => { console.error(x); toast("Não consegui abrir o painel. Confira a internet.", "erro"); }).finally(() => { negIndo = false; if (NEG) desenhar(); }); } return [topo("coroa", "Assinantes", "Carregando…")]; }
+  if (!NEG) { if (!negIndo) { negIndo = true; import("./assinantes.js?v=29").then((m) => { NEG = m; aoSair(m.esquecerNegocio); }, (x) => { console.error(x); toast("Não consegui abrir o painel. Confira a internet.", "erro"); }).finally(() => { negIndo = false; if (NEG) desenhar(); }); } return [topo("coroa", "Assinantes", "Carregando…")]; }
   return NEG.telaAssinantes({ desenhar, topo, qtd, kpis, bloco, vazio, abas, sel, vBusca, acha, pct, csv, aba: () => vista.neg, ir: (v) => { vista.neg = v; desenhar(); } });
 }
 /* ---------- busca geral ---------- */
