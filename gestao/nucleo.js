@@ -49,7 +49,7 @@ export const zap = (t) => { let d = String(t || "").replace(/\D/g, ""); if (d.le
 export const FORMAS = ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito", "Transferência", "Boleto"];
 export const GRUPOS = ["Não classificada", "Custo direto", "Despesa operacional"];
 export const CORES = ["#7c3aed", "#c77f0a", "#2b7bd6", "#12937f", "#c8463c", "#b04a78", "#2f8f94", "#8b929d"];
-const PADRAO = { perfil: "ambos", logo: "", assinatura: "", pixChave: "", pixNome: "", pixCidade: "", driveEmail: "", drivePasta: "", passos: true, telefone: "", email: "", metaVendas: 10000, metaOrc: 15, metaContratos: 10, metaConv: 40, ticket: 5000, metaAno: 150000, imposto: 0, impostoFixo: 0, entrega: 120, empresa: "", documento: "",
+const PADRAO = { perfil: "ambos", logo: "", assinatura: "", pixChave: "", pixNome: "", pixCidade: "", fotosContrato: [], endereco: "", cidade: "", representante: "", representanteDoc: "", driveEmail: "", drivePasta: "", passos: true, telefone: "", email: "", metaVendas: 10000, metaOrc: 15, metaContratos: 10, metaConv: 40, ticket: 5000, metaAno: 150000, imposto: 0, impostoFixo: 0, entrega: 120, empresa: "", documento: "",
   tipos: ["Casamento", "Ensaio", "Aniversário", "Eventos", "15 Anos", "Corporativo"], origens: ["Instagram", "Facebook", "Google", "Indicação", "WhatsApp", "Site", "Outro"], categorias: ["Equipamento", "Equipe", "Marketing", "Assinaturas", "Transporte", "Impostos"], equipe: [], motivos: ["Preço", "Data ocupada", "Fechou com outro", "Parou de responder", "Desistiu"],
   etapas: [{ nome: "Follow Up", cor: "#7c3aed" }, { nome: "Pré-Venda", cor: "#c77f0a" }], cadencias: [], tags: [], colunas: [{ nome: "Em espera", cor: "#7c3aed" }, { nome: "Edição", cor: "#c77f0a" }, { nome: "Entregue", cor: "#2b7bd6", final: true }],
   msgCobranca: "Olá {cliente}! Passando para lembrar da {parcela}, de {valor}, com vencimento em {vencimento}. Qualquer dúvida, estou à disposição. {empresa}",
@@ -78,7 +78,7 @@ export const E = {
     c("cliente", "Nome do cliente", "cliente", { ob: 1, tudo: 1 }), c("email", "E-mail", "email"), c("telefone", "Telefone", "tel"), c("origem", "Origem do orçamento", "sel", { op: () => cfg.origens }), c("produto", "Produto", "produto"), c("tipo", "Tipo de trabalho", "sel", { op: () => cfg.tipos }), c("etapa", "Etapa", "sel", { op: () => funil().map((x) => x[0]) }),
     c("data", "Data prevista do trabalho", "date", { sec: "Detalhes do orçamento" }), c("local", "Local"), c("valor", "Valor", "money"), c("responsavel", "Responsável", "equipe"), c("numero", "Número do orçamento"), c("criado", "Recebido em (mude se for um orçamento antigo)", "date", { hoje: 1, tudo: 1 }), c("detalhes", "Detalhes", "area"), c("motivo", "Motivo da perda", "sel", { op: () => ["", ...cfg.motivos] }), c("obs", "Observações", "area")] },
   contratos: { nome: "Contratos fechados", um: "contrato", novo: "Novo contrato", tit: "cliente", f: [
-    c("cliente", "Cliente", "cliente", { ob: 1, tudo: 1, sec: "Dados do cliente" }), c("tipo", "Tipo de trabalho", "sel", { op: () => cfg.tipos, sec: "Dados do trabalho" }), c("produto", "Produto", "produto"), c("titulo", "Título do trabalho"), c("numero", "Número", "text", { ob: 1 }), c("data", "Data do trabalho", "date"), c("hora", "Horário de início", "time"), c("fim", "Horário de término", "time"), c("local", "Local", "text", { tudo: 1 }), c("origem", "Origem", "sel", { op: () => cfg.origens }), c("entrega", "Data de entrega", "date"), c("galeria", "Galeria", "galeria"),
+    c("cliente", "Cliente", "cliente", { ob: 1, tudo: 1, sec: "Dados do cliente" }), c("tipo", "Tipo de trabalho", "sel", { op: () => cfg.tipos, sec: "Dados do trabalho" }), c("servico", "O contrato é de", "sel", { op: () => Object.values(PERFIS) }), c("produto", "Produto", "produto"), c("titulo", "Título do trabalho"), c("numero", "Número", "text", { ob: 1 }), c("data", "Data do trabalho", "date"), c("hora", "Horário de início", "time"), c("fim", "Horário de término", "time"), c("local", "Local", "text", { tudo: 1 }), c("origem", "Origem", "sel", { op: () => cfg.origens }), c("entrega", "Data de entrega", "date"), c("galeria", "Galeria", "galeria"),
     c("fechado", "Data de fechamento", "date", { sec: "Valores", hoje: 1 }), c("total", "Valor total", "money"), c("status", "Status", "sel", { op: ["Ativo", "Finalizado", "Cancelado"] }), c("obs", "Observações", "area")] },
   agenda: { nome: "Agenda", um: "agendamento", novo: "Novo agendamento", tit: "titulo", f: [
     c("titulo", "Título", "text", { ob: 1, tudo: 1 }), c("cliente", "Cliente", "cliente"), c("tipo", "Tipo", "sel", { op: () => [...new Set(["Reunião", ...cfg.tipos, "Ensaio", "Entrega", "Pessoal"])] }), c("data", "Data", "date", { ob: 1 }), c("hora", "Início", "time"), c("fim", "Fim", "time"), c("local", "Localização"), c("repete", "Recorrência", "sel", { op: ["Não se repete", "Mensal", "Anual"] }), c("obs", "Observações", "area")] },
@@ -199,7 +199,7 @@ const saidas = []; const esquecer = () => saidas.forEach((f) => { try { f(); } c
 export let conta = {};   // equipe, convites e assinantes
 export async function ligar({ login, recado, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=13")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
+    const d = (await import("./demo.js?v=14")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }];
     conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo() }; E0 = [...E0, e]; return e; }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; } };
@@ -284,7 +284,7 @@ export const resumoDe = async (t) => Array.from(new Uint8Array(await crypto.subt
 const marcaPub = () => ({ empresa: sess.empresa.id, nomeEmpresa: cfg.empresa, logo: cfg.logo || "" }), em30 = () => new Date(Date.now() + 30 * 864e5).toISOString();
 export async function pedirAssinatura(x) {
   const token = codigo(), resumo = await resumoDe(x.texto);
-  await publicos.criar(token, { ...marcaPub(), tipo: "assinatura", titulo: x.titulo, texto: x.texto, resumo, cliente: x.cliente || "", contratada: cfg.assinatura || "", documento: cfg.documento || "", expira: em30() });
+  await publicos.criar(token, { ...marcaPub(), tipo: "assinatura", titulo: x.titulo, texto: x.texto, resumo, cliente: x.cliente || "", contratada: cfg.assinatura || "", fotos: (cfg.fotosContrato || []).slice(0, 4), documento: cfg.documento || "", expira: em30() });
   if (x.token) publicos.apagar(x.token).catch(() => {});
   await salvarReg("documentos", { ...x, status: "Enviado", enviado: hoje(), token, resumo, assinadoCliente: null }, x); return token;
 }
@@ -396,6 +396,18 @@ export const semTarefa = () => vendidos().filter((c) => c.numero && c.status !==
 export const sincronizar = () => gravar(semTarefa().map((c) => tarefa(c)));
 // Cadência: o próximo contato vencido de um orçamento, conforme os dias na etapa.
 export function proximoContato(o) { const L = cfg.cadencias.filter((x) => x.etapa === o.etapa).sort((a, b) => a.dias - b.dias), c = L[o.feitas || 0]; if (!c) return null; const d = somaDias(o.desde || o.criado || hoje(), Number(c.dias) || 0); return { ...c, data: d, vencido: d <= hoje() }; }
+// Monta um documento: linhas que começam com "?" só ficam quando há dado para elas; valores de uma linha não viram linhas novas.
+// Etiquetas no começo da linha dizem quando ela entra. Do serviço: [foto], [video], [sofoto], [sovideo], [fotoevideo]. Do evento: [casamento], [15anos], [outros]. Com duas etiquetas, as duas precisam valer.
+const ETIQUETA = /^(\s*)((?:\[(?:foto|video|sofoto|sovideo|fotoevideo|casamento|15anos|outros)\] ?)+)/;
+export const temEtiqueta = (t) => String(t || "").split("\n").some((l) => ETIQUETA.test(l));
+export const EVENTOS = { casamento: "Casamento", "15anos": "15 anos", outros: "Outros eventos" };
+export const eventoDe = (tipo) => { const x = norm(tipo || ""); return /casament|noiv|wedding|bodas/.test(x) ? "casamento" : /\b15\b|quinze|debut/.test(x) ? "15anos" : "outros"; };
+function porCaso(t, perfil, evento) {
+  if (!temEtiqueta(t)) return String(t || ""); const f = perfil !== "filme", v = perfil !== "foto", vale = { foto: f, video: v, sofoto: f && !v, sovideo: v && !f, fotoevideo: f && v, [evento || "casamento"]: true }, n = {};
+  return t.split("\n").filter((l) => { const m = l.match(ETIQUETA); return !m || m[2].match(/\w+/g).every((k) => vale[k]); }).map((l) => l.replace(ETIQUETA, "$1").replace(/^(\s*\??(?::\w+[!+]?:\s*)?)(\d+)\.\d+(?= )/, (m, a, c) => `${a}${c}.${(n[c] = (n[c] || 0) + 1)}`)).join("\n");   // refaz 1.1, 1.2… sem buracos
+}
+export const perfilDe = (ct) => Object.keys(PERFIS).find((k) => PERFIS[k] === ct?.servico) || cfg.perfil;
+export const montarTexto = (t, d) => trocarTexto(porCaso(t, d.perfil, d.evento).split("\n").filter((l) => !/^\s*\?/.test(l) || (l.match(/\{(\w+)\}/g) || []).every((k) => d[k.slice(1, -1)])).map((l) => l.replace(/^(\s*)\?/, "$1")).join("\n"), Object.fromEntries(Object.entries(d).map(([k, v]) => [k, ["parcelas", "parcelas_lista", "inclui"].includes(k) ? v : String(v ?? "").replace(/\s*\n\s*/g, " ")])));
 export const trocarTexto = (t, d) => String(t || "").replace(/\{(\w+)\}/g, (m, k) => (k in d ? d[k] || "________" : m));
 
 /* ---------- importar ---------- */

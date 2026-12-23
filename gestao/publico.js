@@ -1,18 +1,20 @@
 // Página que o cliente abre pelo link: assinar um documento ou preencher os dados. Não pede senha.
-import { $, h, dia, resumoDe, abrirPublico, publicos } from "./nucleo.js?v=13";
-import { toast, campo, cp, secao, ligarCep, quadroAssinatura, docCerto, erroEm } from "./ui.js?v=13";
+import { $, h, dia, resumoDe, abrirPublico, publicos } from "./nucleo.js?v=14";
+import { toast, campo, cp, secao, ligarCep, quadroAssinatura, docCerto, erroEm } from "./ui.js?v=14";
+import { papel, assinado, ilustrado } from "./papel.js?v=14";
 const token = new URLSearchParams(location.search).get("t") || "", app = $("#app"), img = (s, c, alt) => /^data:image\/(png|jpeg|webp);base64,/.test(s || "") && h("img", { src: s, class: c, alt });
 const pagina = (p, ...k) => app.replaceChildren(h("div", { class: "pub" }, h("header", {}, img(p?.logo, "logo1", p?.nomeEmpresa) || h("b", {}, p?.nomeEmpresa || "")), h("main", {}, k)));
 const aviso = (p, t, d, ...k) => pagina(p, h("section", { class: "bloco fimp" }, h("h1", {}, t), h("p", {}, d), k));
 const enviar = async (b, fn) => { b.disabled = true; try { await fn(); return true; } catch (x) { console.error(x); toast(navigator.onLine ? "Não foi possível enviar. O link pode ter vencido ou já ter sido usado." : "Sem internet. Nada foi enviado."); b.disabled = false; return false; } };
+const doc1 = (p) => papel(p.texto, { empresa: p.nomeEmpresa, logo: p.logo, fotos: p.fotos });
 const quando = (s) => new Date(s).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 const assinaturas = (p, r) => h("div", { class: "assina" }, h("div", {}, img(p.contratada, "rubrica", "Assinatura da empresa"), h("p", {}, p.nomeEmpresa, p.documento && h("small", {}, p.documento))), h("div", {}, img(r?.assinatura, "rubrica", "Assinatura do cliente"), h("p", {}, r?.nome || p.cliente || "Cliente", r && h("small", {}, `${r.documento} · ${quando(p.respondido)}`))));
 
 function assinatura(p) {
   document.title = p.titulo;
-  if (p.status !== "aberto") return pagina(p, h("section", { class: "bloco" }, h("p", { class: "alerta calmo" }, `Pronto, documento assinado em ${quando(p.respondido)}. ${p.nomeEmpresa} já foi avisada. Se quiser guardar uma cópia, use o botão no fim da página.`), h("h1", {}, p.titulo), h("div", { class: "papel" }, p.texto), assinaturas(p, p.resposta), h("p", { class: "codigo" }, "Código de verificação do texto: ", p.resumo), h("div", { class: "pe" }, h("button", { class: "bt p vai", onclick: () => print() }, "Salvar em PDF ou imprimir"))));
+  if (p.status !== "aberto") return pagina(p, h("section", { class: "bloco" }, h("p", { class: "alerta calmo" }, `Pronto, documento assinado em ${quando(p.respondido)}. ${p.nomeEmpresa} já foi avisada. Se quiser guardar uma cópia, use o botão no fim da página.`), !ilustrado(p.texto) && h("h1", {}, p.titulo), assinado(doc1(p), assinaturas(p, p.resposta)), h("p", { class: "codigo" }, "Código de verificação do texto: ", p.resumo), h("div", { class: "pe" }, h("button", { class: "bt p vai", onclick: () => print() }, "Salvar em PDF ou imprimir"))));
   const nome = campo({ ob: 1 }, p.cliente), doc = campo({ k: "documento", ob: 1, dica: "000.000.000-00" }), q = quadroAssinatura(), li = h("input", { type: "checkbox", required: true }), b = h("button", { class: "bt p grandao" }, "Assinar documento"); nome.in.maxLength = 200; doc.in.maxLength = 20; nome.in.autocomplete = "name";
-  pagina(p, h("section", { class: "bloco" }, h("h1", {}, p.titulo), h("p", { class: "fraco" }, `Leia o documento até o fim. O link vale até ${dia(p.expira)}.`), h("div", { class: "papel" }, p.texto)),
+  pagina(p, h("section", { class: "bloco" }, h("h1", {}, p.titulo), h("p", { class: "fraco" }, `Leia o documento até o fim. O link vale até ${dia(p.expira)}.`), doc1(p)),
     h("form", { class: "bloco", onsubmit: async (e) => { e.preventDefault(); const d = doc.ler().replace(/\D/g, ""), a = q.ler(); if (!docCerto(d)) return erroEm(doc, "Este CPF não é válido. Confira os números."); if (!a) { q.el.scrollIntoView({ block: "center", behavior: "smooth" }); return toast("Falta assinar no quadro."); } if (await resumoDe(p.texto) !== p.resumo) return toast("O texto não confere com o original. Peça um novo link."); if (await enviar(b, () => publicos.responder(token, { nome: nome.ler(), documento: d, assinatura: a, aceite: true, aparelho: navigator.userAgent.slice(0, 300) }))) assinatura(await publicos.ler(token)); scrollTo(0, 0); } }, h("h2", {}, "Sua assinatura"), h("div", { class: "campos" }, cp("Nome completo", nome), cp("CPF ou CNPJ", doc)), h("p", { class: "rotulo" }, "Assine com o dedo ou o mouse"), q.el, h("label", { class: "marca1" }, li, "Li e concordo com o documento, e aceito assinar por meio eletrônico."), b));
 }
 function formulario(p) {
