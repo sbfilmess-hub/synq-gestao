@@ -1,6 +1,6 @@
 // O que o cliente vê: a área dele (tudo em um link) e a página de avaliação.
-import { $, h, brl, hoje, dias, qr, dia, diaDe, zap, DEMO, linkDe, abrirPortal, abrirPublico, linkGoogle } from "./nucleo.js?v=21";
-import { ic, toast, campo, cp, copiar, bt, janela } from "./ui.js?v=21";
+import { $, h, brl, hoje, dias, qr, dia, diaDe, zap, DEMO, linkDe, abrirPortal, abrirPublico, linkGoogle } from "./nucleo.js?v=22";
+import { ic, toast, campo, cp, copiar, bt, janela } from "./ui.js?v=22";
 const certo = (k) => /^[\w-]{8,64}$/.test(k || ""), COD = /^[A-Za-z0-9]{24,64}$/, vivo = async (k) => { try { return COD.test(k) ? await abrirPublico(k) : null; } catch { return null; } };
 
 // Uma linha grande de toque: ícone, nome, situação e seta. Com "abre", o conteúdo aparece logo abaixo.
@@ -47,13 +47,13 @@ export async function areaDoCliente(token, { aviso }) {
   const calma = galeria ? [r?.s === "alterar" ? "Estamos fazendo as suas alterações" : `${oque} ${filme ? "está no ar" : "estão no ar"}`, r?.s === "alterar" ? "Avisamos quando a nova versão estiver pronta." : "Assista, baixe e compartilhe quando quiser.", r?.s === "alterar" ? null : galeria] : passou ? ["Estamos cuidando de tudo", p.entrega && p.entrega >= h0 ? `Previsão de entrega até ${dia(p.entrega)}.` : `${oque} ${filme ? "está" : "estão"} em edição.`] : falta >= 0 ? [falta ? `Falta${falta > 1 ? "m" : ""} ${falta} dia${falta > 1 ? "s" : ""}` : "É hoje!", falta ? "Está tudo certo por aqui." : "Aproveite cada minuto."] : ["Está tudo certo por aqui", "Não há nada para você fazer agora."];
   const acao = (x, c) => (x.u ? h("a", { class: "bt " + c, href: x.u }, x.b) : bt(x.b, x.f, c));
 
-  const capa = /^(https:|data:image\/)/.test(p.gal?.capa || "") && h("img", { class: "acapa", src: p.gal.capa, alt: "", referrerpolicy: "no-referrer" }); if (capa) capa.addEventListener("error", () => capa.remove());
+  const capa = /^(https:|data:image\/)/.test(p.gal?.capa || "") && h("img", { class: "acapa", src: p.gal.capa, alt: "", referrerpolicy: "no-referrer" }); const nomeQ = [h("h1", {}, p.cliente), h("p", { class: "quando" }, [p.tipo, dia(p.data), p.local].filter(Boolean).join(" · "))]; if (capa) capa.addEventListener("error", () => capa.parentNode.replaceWith(...nomeQ));
   const linhaP = (x) => h("div", { class: "pg" }, h("span", {}, h("b", {}, brl(x.r)), h("small", { class: !x.p && x.v < h0 ? "tarde" : "" }, `${x.n} · ${x.p ? "paga" : x.v === h0 ? "vence hoje" : (x.v < h0 ? "venceu em " : "vence em ") + dia(x.v)}`)), x.p ? h("i", { class: "feito" }, ic("ok")) : x.x && (x === prox || x.v < h0) && bt("Pagar", () => pagar(x, p, zapE)));
   const pagas = P.filter((x) => x.p), sDoc = (x) => (x.s === "assinado" ? "Assinado em " + diaDe(x.d) : x.k ? "Esperando a sua assinatura" : "Peça um novo link para assinar"), docs = p.docs.filter((x) => COD.test(x.k));
 
   $("#app").replaceChildren(h("div", { class: "meu" },
     h("header", {}, /^data:image\/(png|jpeg|webp);base64,/.test(p.logo || "") ? h("img", { class: "logo1", src: p.logo, alt: p.nomeEmpresa }) : h("b", {}, p.nomeEmpresa)),
-    h("main", {}, capa, h("h1", {}, p.cliente), h("p", { class: "quando" }, [p.tipo, dia(p.data), p.local].filter(Boolean).join(" · ")),
+    h("main", {}, capa ? h("div", { class: "mcapa" }, capa, h("div", {}, nomeQ)) : nomeQ,
       um ? h("section", { class: "agora1" }, h("h2", {}, um.t), h("p", {}, um.s), acao(um, "p grandao")) : h("section", { class: "agora1 calma" }, h("h2", {}, calma[0]), h("p", {}, calma[1]), calma[2] && h("a", { class: "bt p grandao", href: calma[2] }, "Abrir galeria")),
       resto.length > 0 && h("section", { class: "depois" }, h("h3", {}, "Depois"), resto.map((x) => h("div", { class: "pg" }, h("span", {}, h("b", {}, x.t), h("small", {}, x.s)), acao(x, "")))),
       h("details", { class: "passos1" }, h("summary", {}, h("span", {}, h("b", {}, atual ? atual[0] : "Tudo concluído"), h("small", {}, atual ? atual[1] : "Obrigado pela confiança.")), h("small", {}, `${n} de ${F.length}`), ic("baixo"), h("span", { class: "trilho", "aria-hidden": "true" }, F.map((x) => h("i", { class: x[2] ? "ok" : x === atual ? "vez" : "" })))),
@@ -78,7 +78,7 @@ export function avaliacao(p, token, { pagina, enviar }) {
     if (A.some((x) => !x.nome || String(x.telefone).replace(/\D/g, "").length < 10)) return toast("Complete o nome e o telefone com DDD de quem você indicou.");
     if (A.length && !sabe.checked) return toast("Confirme que as pessoas indicadas concordam com o contato.");
     const r = { nome: nome.ler(), nota: Number(est.querySelector("input:checked").value), texto: txt.ler() || "", publicar: pub.checked, indicacoes: A };
-    if (await enviar(b, () => import("./nucleo.js?v=21").then((m) => m.publicos.responder(token, r)))) { p = { ...p, status: "respondido", resposta: r }; obrigado(); scrollTo(0, 0); }
+    if (await enviar(b, () => import("./nucleo.js?v=22").then((m) => m.publicos.responder(token, r)))) { p = { ...p, status: "respondido", resposta: r }; obrigado(); scrollTo(0, 0); }
   } }, h("h1", {}, "Como foi a sua experiência?"), h("p", { class: "fraco" }, `${p.nomeEmpresa} quer saber a sua opinião. Leva 1 minuto.`), est, h("div", { class: "campos" }, cp("Conte como foi", txt, 1), cp("Seu nome *", nome, 1)), h("label", { class: "marca1" }, pub, `${p.nomeEmpresa} pode publicar meu texto e meu nome no site e nas redes sociais.`),
     h("section", {}, h("h3", {}, "Conhece alguém que vai precisar?"), h("p", { class: "fraco" }, `Se quiser, indique até 3 pessoas. Os contatos vão só para ${p.nomeEmpresa}.`), cx, mais, aceite), b));
 }

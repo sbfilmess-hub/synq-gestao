@@ -1,6 +1,6 @@
 import { firebaseConfig, googleDriveConfig } from "./firebase-config.js";
-import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=60";
-import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=60";
+import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=61";
+import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=61";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 // filmes.html usa este mesmo código com a marca da empresa assinante. Em index.html, nada muda.
@@ -604,7 +604,7 @@ async function renderDirectGallery(token, pedido = "") {
     if (NEUTRA) BRAND = shareData.marca || "Galeria";
     try { localStorage.setItem(LAST_GALLERY_KEY, JSON.stringify({ token, galleryId })); } catch {}
     if (pedido) try {
-      const m = await import("./alteracao.js?v=60"), veio = location.hash;
+      const m = await import("./alteracao.js?v=61"), veio = location.hash;
       const r = await m.abrirRevisao(pedido, { h, toast, fmtTime, fb, demo: DEMO_G });
       if (location.hash === veio) { revisao?.sair(); revisao = r; }
       if (!r) toast("O pedido de alterações não está mais disponível. A galeria continua normal.");
@@ -803,7 +803,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
   const playLabel = videos.length > 1 ? "Assistir tudo" : tvMode ? "Ver" : "Assistir";
   const heroTxt = h("div", { class: "cx-txt" },
     h("h1", { class: "cx-titulo" }, couple),
-    subParts.length ? h("p", { class: "cx-sub" }, subParts.join(" · ")) : null,
+    subParts.length ? h("p", { class: "cx-sub" }, tvMode ? subParts.join(" · ") : subParts.map((x) => h("span", {}, x))) : null,
     metaText ? h("p", { class: "cx-meta" }, metaText) : null,
     heroItem ? h("button", { class: "cx-play", onclick: () => openPlayer(heroItem, { tvMode, playlist: videos, index: heroIdx, shareToken: effectiveToken, galleryId: uid }) }, icon("play"), playLabel) : null,
     fotos.length ? h("button", { class: heroItem ? "cx-play vaz" : "cx-play", onclick: () => (tvMode ? abreFoto(fotos, fotos[0]) : document.querySelector("#fotos")?.scrollIntoView({ behavior: "smooth" })) }, heroItem ? `Ver ${fotos.length} ${fotos.length === 1 ? "foto" : "fotos"}` : "Ver fotos") : null);
@@ -955,7 +955,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
 
   const msg = data.message ? h("section", { class: "cx-msg" },
     h("div", { class: "cx-msg-lbl" }, "Para vocês"),
-    h("p", {}, data.message)) : null;
+    h("p", {}, data.message), tvMode ? null : h("span", { class: "cl-ass" }, BRAND)) : null;
 
   const canLogout = currentUser && !currentUser.isAnonymous && !tvMode && !shareToken;
   const footer = h("footer", { class: "cx-rodape" },
@@ -968,8 +968,11 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
   if (tvMode) mount(bar, heroSection, msg, footer);
   else {
     const temCapa = parseBackground(data.heroBackground) || data.heroCover || coverOf(heroItem) || fotos[0];
-    mount(bar, h("div", { class: "cli" }, topo, temCapa ? heroSection : null, heroTxt,
-      filaWrap ? h("section", { class: "cl-sec" }, videos.length ? h("div", { class: "cl-cab" }, h("h2", {}, videos.length === 1 ? "Filme" : "Filmes")) : null, filaWrap) : null, fotosSec, msg, footer));
+    if (temCapa) stage.append(h("div", { class: "cl-veu" }), heroTxt);
+    mount(bar, h("div", { class: "cli" + (temCapa ? " com-capa" : "") }, topo, temCapa ? heroSection : heroTxt, msg,
+      filaWrap ? h("section", { class: "cl-sec" }, videos.length ? h("div", { class: "cl-cab" }, h("h2", {}, videos.length === 1 ? "Filme" : "Filmes")) : null, filaWrap) : null, fotosSec, footer));
+    // O topo fica transparente sobre a capa e ganha fundo quando ela sai da tela.
+    if (temCapa) topo.classList.add("sobre"), new IntersectionObserver(([x]) => topo.classList.toggle("sobre", x.isIntersecting), { rootMargin: "-80px 0px 0px" }).observe(stage);
   }
 
   if (!tvMode && !asAdmin) revisao?.montar();

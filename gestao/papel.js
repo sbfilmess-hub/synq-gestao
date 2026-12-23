@@ -1,6 +1,6 @@
 // O papel do contrato: transforma o texto do documento no visual de contrato ilustrado. O texto continua simples, e é ele que o cliente assina.
 // Só entra texto na página (nunca HTML), então o que vier de um formulário não vira código.
-import { h } from "./nucleo.js?v=21";
+import { h } from "./nucleo.js?v=22";
 const N = "http://www.w3.org/2000/svg", s = (t, a, ...k) => { const e = document.createElementNS(N, t); for (const x in a) e.setAttribute(x, a[x]); e.append(...k); return e; };
 const D = {
   pessoa: "M12 11a4 4 0 100-8 4 4 0 000 8zM4.5 21v-1.500A5.5 5.5 0 0110 14h4a5.5 5.5 0 015.5 5.500V21M12 14v3M10.5 14l1.5 2 1.5-2",
@@ -61,7 +61,8 @@ export function papel(texto, o = {}) {
 // Assinaturas presas ao fecho do contrato, para nunca caírem sozinhas numa folha.
 export function assinado(doc, assinaturas) {
   const ult = doc.classList.contains("ctr") && [...doc.querySelectorAll(".parte > p")].pop(); if (!ult) return [doc, assinaturas];
-  const L = []; for (let e = ult; e; e = e.nextElementSibling) L.push(e); const cx = h("div", { class: "fecho" }); ult.before(cx); cx.append(...L, assinaturas); return [doc];
+  let ini = ult; for (let e = ult, n = 0; e && n < 5; e = e.previousElementSibling, n++) if (e.localName === "h3") { ini = e; break; } else if (e.matches(".faixa0")) break;
+  const L = []; for (let e = ini; e; e = e.nextElementSibling) L.push(e); const cx = h("div", { class: "fecho" }); ini.before(cx); cx.append(...L, assinaturas); return [doc];
 }
 
 /* ---------- modelos que já vêm no sistema ---------- */

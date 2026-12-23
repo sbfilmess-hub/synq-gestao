@@ -1,7 +1,7 @@
 // Ajuda dentro do sistema: respostas curtas e o caminho para falar com o suporte.
-import { h, sess, gere, temGaleria } from "./nucleo.js?v=21";
-import { janela, copiar, bt } from "./ui.js?v=21";
-export const SUPORTE = "synqagencia@gmail.com";
+import { h, sess, gere, temGaleria } from "./nucleo.js?v=22";
+import { janela, copiar, bt } from "./ui.js?v=22";
+export const SUPORTE = "suporte@synqgestao.com.br";
 export const escrever = (assunto) => `mailto:${SUPORTE}?subject=${encodeURIComponent(assunto + (sess.empresa ? " · " + sess.empresa.nome : ""))}`;
 const DUVIDAS = () => [
   gere() && ["Por onde começo?", "No Início, siga a lista “Deixe tudo pronto para usar”. Ela leva aos dados da empresa, produtos, Pix, assinatura e modelo de contrato."],
