@@ -1,6 +1,7 @@
 import { firebaseConfig, googleDriveConfig } from "./firebase-config.js";
-import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=61";
-import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=61";
+import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=62";
+import { vestir, fundo, logotipo, contatos } from "./visual.js?v=62";
+import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=62";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 // filmes.html usa este mesmo código com a marca da empresa assinante. Em index.html, nada muda.
@@ -8,6 +9,10 @@ const NEUTRA = document.documentElement.hasAttribute("data-neutra");
 const DEMO_G = NEUTRA && new URLSearchParams(location.search).has("demo"); // demonstração do sistema de gestão: lê só o que está neste navegador
 const demoShare = (t) => { let d; try { d = JSON.parse(localStorage.getItem("gestao-demo-galerias"))?.[t]; } catch {} return { exists: () => !!d, data: () => d }; };
 let BRAND = NEUTRA ? "Galeria" : "SB Filmes";
+const PREVIA = NEUTRA && parent !== window && new URLSearchParams(location.search).has("previa"); // moldura de “Sua marca”, no sistema
+let VISUAL = null, LOGO = ""; // identidade da empresa dona da galeria
+const marcaEl = () => logotipo(LOGO, BRAND, "cx-logo-img") || h("b", { class: "cx-logo-txt" }, BRAND);
+function usaVisual(d) { if (!NEUTRA) return; LOGO = d.visual?.logo || ""; VISUAL = vestir(d.visual); fundo(VISUAL, PREVIA ? "" : "tema-galeria"); }
 const logoTxt = () => (NEUTRA ? [BRAND] : ["SB ", h("span", {}, "FILMES")]);
 
 const app = document.getElementById("app");
@@ -270,7 +275,17 @@ let pairingBusy = false;
 function closeAllOverlays() {
   document.querySelectorAll(".overlay").forEach((ov) => closeOverlay(ov, ov._onClose, true));
 }
+let previaFeita = "";
+if (PREVIA) {
+  addEventListener("message", (e) => {
+    if (e.origin !== location.origin || e.source !== parent || !e.data?.previa || !e.data.g) return;
+    const g = e.data.g, { visual, ...resto } = g, id = JSON.stringify([resto, visual?.logo, visual?.frase, visual?.site, visual?.insta]); BRAND = g.marca || "Galeria"; usaVisual(g);
+    if (id !== previaFeita) { previaFeita = id; stopHero(); closeAllOverlays(); renderGallery("previa", false, false, "", g); }
+  });
+  addEventListener("click", (e) => { if (e.target.closest("a,button")) { e.preventDefault(); e.stopPropagation(); } }, true);
+}
 function route() {
+  if (PREVIA) return parent.postMessage({ previa: "pronta" }, location.origin);
   stopHero();
   stopTV();
   closeAllOverlays();
@@ -601,10 +616,10 @@ async function renderDirectGallery(token, pedido = "") {
     const shareData = snap.data();
     const galleryId = shareData.galleryId;
     if (!!shareData.empresa !== NEUTRA) return location.replace((shareData.empresa ? "filmes.html" : "./") + "#" + token); // cada galeria abre na página da própria marca
-    if (NEUTRA) BRAND = shareData.marca || "Galeria";
+    if (NEUTRA) { BRAND = shareData.marca || "Galeria"; usaVisual(shareData); }
     try { localStorage.setItem(LAST_GALLERY_KEY, JSON.stringify({ token, galleryId })); } catch {}
     if (pedido) try {
-      const m = await import("./alteracao.js?v=61"), veio = location.hash;
+      const m = await import("./alteracao.js?v=62"), veio = location.hash;
       const r = await m.abrirRevisao(pedido, { h, toast, fmtTime, fb, demo: DEMO_G });
       if (location.hash === veio) { revisao?.sair(); revisao = r; }
       if (!r) toast("O pedido de alterações não está mais disponível. A galeria continua normal.");
@@ -788,7 +803,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
   bgWrap.append(poster);
 
   const topo = h("div", { class: "cx-topo" },
-    h("div", { class: "cx-marca" }, h("b", { class: "cx-logo-txt" }, BRAND)),
+    h("div", { class: "cx-marca" }, tvMode ? h("b", { class: "cx-logo-txt" }, BRAND) : marcaEl()),
     h("div", { class: "cx-acoes" },
       tvMode
         ? h("button", { class: "cx-pilula cx-tv-btn", onclick: disconnectTV }, icon("tv"), "Desconectar")
@@ -954,14 +969,15 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
   if (tvMode && filaWrap) heroSection.append(filaWrap);
 
   const msg = data.message ? h("section", { class: "cx-msg" },
-    h("div", { class: "cx-msg-lbl" }, "Para vocês"),
+    h("div", { class: "cx-msg-lbl" }, NEUTRA ? "Mensagem" : "Para vocês"),
     h("p", {}, data.message), tvMode ? null : h("span", { class: "cl-ass" }, BRAND)) : null;
 
   const canLogout = currentUser && !currentUser.isAnonymous && !tvMode && !shareToken;
   const footer = h("footer", { class: "cx-rodape" },
-    h("b", {}, BRAND),
+    h("b", {}, BRAND), VISUAL?.frase && !tvMode ? h("p", { class: "cl-frase" }, VISUAL.frase) : null,
     h("span", {}, "Entrega privada · " + couple + (data.date ? " · " + formatDate(data.date) : "")),
     h("div", { class: "cx-rodape-links" },
+      ...(VISUAL && !tvMode ? contatos(VISUAL) : []).map(([t, u]) => h("a", { class: "cx-rodape-link", href: u, target: "_blank", rel: "noopener noreferrer" }, t)),
       NEUTRA || tvMode || isStandalone() ? null : h("button", { class: "cx-rodape-link", onclick: installApp }, "Adicionar à tela inicial"),
       canLogout ? h("button", { class: "cx-rodape-link", onclick: () => fb.signOut(fb.auth) }, "Sair") : null));
 
@@ -972,7 +988,7 @@ async function renderGallery(uid, asAdmin, tvMode = false, shareToken = "", prel
     mount(bar, h("div", { class: "cli" + (temCapa ? " com-capa" : "") }, topo, temCapa ? heroSection : heroTxt, msg,
       filaWrap ? h("section", { class: "cl-sec" }, videos.length ? h("div", { class: "cl-cab" }, h("h2", {}, videos.length === 1 ? "Filme" : "Filmes")) : null, filaWrap) : null, fotosSec, footer));
     // O topo fica transparente sobre a capa e ganha fundo quando ela sai da tela.
-    if (temCapa) topo.classList.add("sobre"), new IntersectionObserver(([x]) => topo.classList.toggle("sobre", x.isIntersecting), { rootMargin: "-80px 0px 0px" }).observe(stage);
+    if (temCapa) topo.classList.add("sobre"), /* o cabeçalho ganha fundo assim que o nome do cliente chega nele, para um texto não passar por cima do outro */ new IntersectionObserver((L) => topo.classList.toggle("sobre", L.at(-1).boundingClientRect.top > 78), { rootMargin: "-80px 0px 0px", threshold: [0, .25, .5, .75, 1] }).observe(stage.querySelector(".cx-titulo") || stage);
   }
 
   if (!tvMode && !asAdmin) revisao?.montar();
@@ -1391,6 +1407,7 @@ function openPlayer(item, opts = {}) {
       airplay: "allow",
     });
     videoEl.volume = 1;
+    revisao?.ver(videoEl);
     videoEl.addEventListener("loadedmetadata", () => {
       const vh = Math.min(videoEl?.videoWidth || 0, videoEl?.videoHeight || 0) || videoEl?.videoHeight || 0;
       const vw = Math.max(videoEl?.videoWidth || 0, videoEl?.videoHeight || 0);
@@ -1695,15 +1712,6 @@ function openPlayer(item, opts = {}) {
   const actions = tvMode
     ? h("div", { class: "cx-pl-bts" }, playlistBtn, fsBtn, closeBtn)
     : h("div", { class: "cx-pl-bts" },
-        revisao?.botao(item, () => getTime().t, (toca) => { // pausa para comentar (e diz se estava tocando) ou continua
-          try {
-            if (toca) return void (videoEl ? videoEl.play().catch(() => {}) : ytPlayer?.playVideo?.());
-            clearNext();
-            const tocava = videoEl ? !videoEl.paused && !videoEl.ended : ytPlayer?.getPlayerState?.() === 1;
-            videoEl ? videoEl.pause() : ytPlayer?.pauseVideo?.();
-            return tocava;
-          } catch {}
-        }),
         playlistBtn,
         showQualityBtn ? qBtn : null,
         tvOrAirplayBtn,
@@ -1716,6 +1724,16 @@ function openPlayer(item, opts = {}) {
       h("h3", { class: "cx-pl-titulo" }, item.title || "Filme"),
       actions),
     h("div", { class: "cx-pl-stage" }, h("div", { class: "cx-pl-box" }, media)));
+  const fita = !tvMode && revisao?.fita(item, () => getTime().t, (toca) => { // pausa para comentar (e diz se estava tocando) ou continua
+    try {
+      if (toca) return void (videoEl ? videoEl.play().catch(() => {}) : ytPlayer?.playVideo?.());
+      clearNext();
+      const tocava = videoEl ? !videoEl.paused && !videoEl.ended : ytPlayer?.getPlayerState?.() === 1;
+      videoEl ? videoEl.pause() : ytPlayer?.pauseVideo?.();
+      return tocava;
+    } catch {}
+  });
+  if (fita) content.querySelector(".cx-pl-stage").append(fita);
   ov = overlay(content, after);
 }
 

@@ -21,7 +21,7 @@
 .cliente .cx-txt>:not(.cx-play){grid-column:1/-1}
 .cliente .cx-titulo{font:600 clamp(30px,4.2vw,56px)/1.08 var(--g);letter-spacing:-.035em;text-transform:none;color:var(--ink);text-shadow:none;text-wrap:balance;overflow-wrap:anywhere}
 .cliente .cx-sub{margin-top:10px;font:400 16px/1.5 var(--g);letter-spacing:0;text-transform:none;color:var(--mut);text-shadow:none}
-.cliente :is(.cli,.cx-dl-modal,.fp-caixa) .cx-play{margin-top:24px;height:46px;padding:0 20px;border-radius:8px;border:1px solid var(--pri);background:var(--pri);color:#fff;font:500 15px var(--g);letter-spacing:0;text-transform:none;text-decoration:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;justify-content:center;white-space:nowrap}
+.cliente :is(.cli,.cx-dl-modal,.fp-caixa) .cx-play{margin-top:24px;height:46px;padding:0 20px;border-radius:8px;border:1px solid var(--pri);background:var(--pri);color:var(--sobre,#fff);font:500 15px var(--g);letter-spacing:0;text-transform:none;text-decoration:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;justify-content:center;white-space:nowrap}
 .cliente :is(.cli,.cx-dl-modal,.fp-caixa) .cx-play:hover{background:var(--pri2);filter:none}.cliente :is(.cli,.cx-dl-modal,.fp-caixa) .cx-play.vaz{background:var(--card);color:var(--ink);border-color:var(--lin2)}.cliente :is(.cli,.cx-dl-modal,.fp-caixa) .cx-play.vaz:hover{background:var(--sub)}
 
 /* seções */
@@ -96,7 +96,6 @@ html:not(.cliente) .cx-hero .cx-play{background:var(--pri);color:#fff;border-rad
 .rv-pe{display:flex;justify-content:flex-end;gap:8px}
 @media(max-width:560px){.rv-barra{flex-wrap:wrap;padding:12px 14px}.rv-barra p{flex-basis:100%}.rv-barra .rv-bt{flex:1}.com-rv{padding-bottom:calc(142px + env(safe-area-inset-bottom))}.rv{margin:auto auto 12px}}
 @media print{.rv-barra{display:none}}
-@media(max-width:480px){.cx-pl-bts:has(.rv-com) a.cx-redondo{display:none}}
 .rv .rv-erro{color:var(--bad);font-weight:500}
 /* microinterações da galeria do cliente (o player fica como está) */
 @media(prefers-reduced-motion:no-preference){
@@ -145,3 +144,22 @@ html:not(.cliente) .cx-hero .cx-play{background:var(--pri);color:#fff;border-rad
   .cliente .cx-fila{grid-template-columns:minmax(0,1fr);gap:32px}.cliente .cx-card:first-child:nth-last-child(odd) :is(.cx-card-img,.cx-card-pv){aspect-ratio:16/9}
   .cli .fgr{--a:190px;gap:4px}.cli .fgr figure{border-radius:2px}.cli #fotos{padding-left:4px;padding-right:4px}.cli #fotos>:not(.fgr){margin-left:14px;margin-right:14px}
 }
+.rv .rv-dica{display:block;margin:-6px 0 14px}
+.rv-dois{display:grid;grid-template-columns:1fr 1fr;gap:12px}.rv-dois input{width:100%;min-width:0}.rv-campo{display:grid;gap:6px;margin-bottom:14px}.rv-campo>span{color:var(--ink2);font-size:13px}.rv-tipos{display:flex;flex-wrap:wrap;gap:6px}.rv-tipos button{min-height:36px;padding:0 13px;border-radius:18px;border:1px solid var(--lin2);background:var(--card);color:var(--ink);font:500 13.5px var(--g);cursor:pointer}.rv-tipos button[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:#fff}
+
+/* Pedir ajuste enquanto assiste */
+.rv-fita{position:absolute;z-index:4;left:50%;bottom:84px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px);padding:6px;border-radius:30px;background:rgba(12,8,22,.78);transition:opacity .3s;font:500 14px/1.3 var(--g,Geist,sans-serif)}
+.rv-fita button{height:46px;padding:0 20px;border:0;border-radius:23px;font:inherit;font-size:15px;cursor:pointer;white-space:nowrap;color:#fff;background:rgba(255,255,255,.14)}.rv-fita button:active{transform:scale(.97)}.rv-fita .rv-marcar{display:flex;align-items:center;gap:10px;background:var(--pri,#6d33d9);color:var(--sobre,#fff)}.rv-fita .rv-marcar:hover{filter:brightness(1.12)}.rv-fita .rv-mandar:hover{background:rgba(255,255,255,.24)}.rv-fita button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.rv-marcar i{width:12px;height:12px;border-radius:50%;border:2.5px solid currentColor}.rv-fita small{color:#e9e3f6;font-size:13.5px;padding:0 16px 0 6px}
+.cx-player.idle .rv-fita{opacity:0;pointer-events:none}
+@media(orientation:portrait){.rv-fita,.cx-player.idle .rv-fita{opacity:1;pointer-events:auto}.rv-fita{bottom:calc(76px + env(safe-area-inset-bottom))}}
+@media(max-width:560px){.rv-fita small{display:none}.rv-fita{width:max-content}}@media(max-width:400px){.rv-fita button{padding:0 15px;font-size:14px}}
+.rv-quadro{margin:0 0 14px;border-radius:12px;overflow:hidden;background:#0c0816}.rv-quadro canvas{display:block;width:100%;max-height:34vh;object-fit:contain}.rv-quadro figcaption{display:flex;align-items:center;justify-content:space-between;padding:6px;color:#fff}.rv-quadro b{font:600 17px var(--g);font-variant-numeric:tabular-nums}.rv-quadro button{height:40px;padding:0 16px;border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;font:500 14px var(--g);cursor:pointer}
+.rv form>.rv-tipos{margin-bottom:14px}.rv-mais{margin-bottom:14px}.rv-mais summary{cursor:pointer;min-height:32px;color:var(--ink2);font-size:13.5px}.rv-mais .rv-dois{margin-top:8px}.rv-mais label{margin-bottom:0}.rv label.rv-ok{display:flex;gap:10px;align-items:flex-start}.rv label.rv-ok input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--pri)}.rv label.rv-ok span{color:var(--ink);font-size:14.5px}
+
+/* identidade da empresa */
+.cx-logo-img{display:block;max-height:40px;max-width:min(200px,46vw);object-fit:contain;object-position:0 50%}.lgb{filter:brightness(0)}.escuro .lgb{filter:none}.escuro .lgp{filter:brightness(0) invert(1)}
+.cl-frase{flex:1 1 100%;margin:0;color:var(--ink2);font:400 15px/1.5 var(--g);overflow-wrap:anywhere}a.cx-rodape-link{text-decoration:none}
+.cliente .cx-topo.sobre .lgv{filter:brightness(0) invert(1)}
+.cliente .cx-rodape :is(span,.cx-rodape-link){color:var(--mut)}.cliente .cx-rodape .cx-rodape-link{border-bottom-color:var(--lin)}
+.cliente .cx-card{border-color:transparent}

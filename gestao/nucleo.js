@@ -1,9 +1,13 @@
 // Núcleo: formatos, cadastros, banco e automações. Nunca guarde dados de clientes neste repositório.
-import { fecharLink } from "../fechadura.js?v=61";
+import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=25";
+import { fecharLink } from "../fechadura.js?v=62";
+import { lerVisual, mudouVisual } from "../visual.js?v=62";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
-if (top !== self) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
+// Única exceção: a prévia de "Sua marca", na página pública com dados de exemplo, quando a moldura é a do próprio sistema.
+const nossa = () => { try { return parent === top && parent.location.origin === location.origin && /\/publico(\.html)?$/.test(location.pathname) && /[?&]demo=1&previa=(contrato|area)$/.test(location.search); } catch { return false; } };
+if (top !== self && !nossa()) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
-import { sincronia, lojaLocal, novaChave, limparCopia } from "./local.js?v=24";
+import { sincronia, lojaLocal, novaChave, limparCopia } from "./local.js?v=25";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 export const $ = (s, e = document) => e.querySelector(s);
 export const h = (tag, at = {}, ...kids) => {
@@ -50,24 +54,50 @@ export const zap = (t) => { let d = String(t || "").replace(/\D/g, ""); if (d.le
 export const FORMAS = ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito", "Transferência", "Boleto"];
 export const GRUPOS = ["Não classificada", "Custo direto", "Despesa operacional"];
 export const CORES = ["#7c3aed", "#c77f0a", "#2b7bd6", "#12937f", "#c8463c", "#b04a78", "#2f8f94", "#8b929d"];
-const PADRAO = { perfil: "ambos", logo: "", assinatura: "", pixChave: "", pixNome: "", pixCidade: "", copiaEm: "", copiaAuto: true, fotosContrato: [], endereco: "", cidade: "", representante: "", representanteDoc: "", driveEmail: "", drivePasta: "", passos: true, telefone: "", email: "", metaVendas: 10000, metaOrc: 15, metaContratos: 10, metaConv: 40, ticket: 5000, metaAno: 150000, imposto: 0, impostoFixo: 0, entrega: 120, empresa: "", documento: "",
+const PADRAO = { visual: {}, cep: "", rua: "", numero: "", bairro: "", ramos: [], telas: {}, perfil: "ambos", logo: "", assinatura: "", pixChave: "", pixNome: "", pixCidade: "", copiaEm: "", copiaAuto: true, fotosContrato: [], endereco: "", cidade: "", representante: "", representanteDoc: "", driveEmail: "", drivePasta: "", passos: true, telefone: "", email: "", metaVendas: 10000, metaOrc: 15, metaContratos: 10, metaConv: 40, ticket: 5000, metaAno: 150000, imposto: 0, impostoFixo: 0, entrega: 120, empresa: "", documento: "",
   tipos: ["Casamento", "Ensaio", "Aniversário", "Eventos", "15 Anos", "Corporativo"], origens: ["Instagram", "Facebook", "Google", "Indicação", "WhatsApp", "Site", "Outro"], categorias: ["Equipamento", "Equipe", "Marketing", "Assinaturas", "Transporte", "Impostos"], equipe: [], motivos: ["Preço", "Data ocupada", "Fechou com outro", "Parou de responder", "Desistiu"],
-  etapas: [{ nome: "Follow Up", cor: "#7c3aed" }, { nome: "Pré-Venda", cor: "#c77f0a" }], cadencias: [], tags: [], colunas: [{ nome: "Em espera", cor: "#7c3aed" }, { nome: "Edição", cor: "#c77f0a" }, { nome: "Entregue", cor: "#2b7bd6", final: true }],
+  etapas: [{ nome: "Follow Up", cor: "#7c3aed" }, { nome: "Pré-Venda", cor: "#c77f0a" }], cadencias: [{ auto: 1, etapa: "Novo", dias: 0, nome: "Responder o pedido", texto: "Olá {cliente}! Aqui é da {empresa}. Recebi o seu pedido de {tipo} e já vou te passar os detalhes. Pode me confirmar a data e o local?" }, { auto: 1, etapa: "Novo", dias: 2, nome: "Saber se ficou alguma dúvida", texto: "Olá {cliente}! Ficou alguma dúvida sobre o orçamento de {tipo}? Estou à disposição. {empresa}" }, { auto: 1, etapa: "Follow Up", dias: 3, nome: "2º contato", texto: "Olá {cliente}! Conseguiu ver a proposta de {tipo}? Se quiser, ajustamos juntos. {empresa}" }, { auto: 1, etapa: "Pré-Venda", dias: 3, nome: "Confirmar o fechamento", texto: "Olá {cliente}! Podemos fechar o seu {tipo}? Assim que você confirmar, envio o contrato. {empresa}" }], tags: [], colunas: [{ nome: "Em espera", cor: "#7c3aed" }, { nome: "Edição", cor: "#c77f0a" }, { nome: "Entregue", cor: "#2b7bd6", final: true }],
   msgCobranca: "Olá {cliente}! Passando para lembrar da {parcela}, de {valor}, com vencimento em {vencimento}. Qualquer dúvida, estou à disposição. {empresa}",
   msgForm: "Olá {cliente}! Para darmos andamento ao seu atendimento, preencha seus dados neste link: {link}\n\n{empresa}", msgAssinatura: "Olá {cliente}! O documento {documento} está pronto. Leia e assine por este link: {link}\n\n{empresa}",
-  msgPortal: "Olá {cliente}! Esta é a sua área do cliente, com contrato, parcelas, andamento e galeria em um link só: {link}\n\nEle é só seu: guarde e não compartilhe.\n\n{empresa}", msgAlteracao: "Olá {cliente}! Assista com calma e veja se quer mudar algo. Pause no momento exato e toque em Comentar. No fim, envie tudo em um pedido só, ou aprove: {link}\n\n{empresa}", msgNova: "Olá {cliente}! A nova versão está pronta. Assista e aprove por este link: {link}\n\n{empresa}",
+  msgPortal: "Olá {cliente}! Esta é a sua área do cliente, com contrato, parcelas, andamento e galeria em um link só: {link}\n\nEle é só seu: guarde e não compartilhe.\n\n{empresa}", msgAlteracao: "Olá {cliente}! Assista com calma e veja se quer mudar algo. Quando algo chamar a sua atenção, toque em Pedir ajuste. O pedido é enviado uma única vez, então veja até o fim antes de enviar. Se estiver tudo certo, é só aprovar: {link}\n\n{empresa}", msgNova: "Olá {cliente}! A nova versão está pronta. Assista e aprove por este link: {link}\n\n{empresa}",
   msgAvaliacao: "Olá {cliente}! Foi uma alegria fazer parte desse momento. Pode contar como foi a sua experiência? Leva 1 minuto: {link}\n\n{empresa}", linkGoogle: "",
   msgGaleria: "Olá {cliente}! Sua galeria está pronta.\n\nToque no link para abrir:\n{link}{senha}\n\n{empresa}" };
 export const cfg = structuredClone(PADRAO);
 // As cores de fábrica antigas eram azul e violeta: quem não escolheu outra passa para o roxo da identidade.
-const roxo = (g) => { const T = { "#2f54eb": "#7c3aed", "#9a4fd0": "#2b7bd6" }, m = (L) => (Array.isArray(L) ? L.map((x) => (T[x?.cor] ? { ...x, cor: T[x.cor] } : x)) : L); return { ...g, ...(g.etapas ? { etapas: m(g.etapas) } : {}), ...(g.colunas ? { colunas: m(g.colunas) } : {}) }; };
+const roxo = (g) => { const T = { "#2f54eb": "#7c3aed", "#9a4fd0": "#2b7bd6" }, m = (L) => (Array.isArray(L) ? L.map((x) => (T[x?.cor] ? { ...x, cor: T[x.cor] } : x)) : L); return { ...g, ...(g.etapas ? { etapas: m(g.etapas) } : {}), ...(g.colunas ? { colunas: m(g.colunas) } : {}), ...(/toque em Comentar\. No fim, envie tudo/.test(g.msgAlteracao || "") ? { msgAlteracao: PADRAO.msgAlteracao } : {}) }; };
 // Quem usa: fotografia, filmagem ou os dois. Muda os textos, a produção e o que aparece primeiro na galeria.
-export const PERFIS = { ambos: "Foto e filmagem", foto: "Só fotografia", filme: "Só filmagem" };
+export const PERFIS = { ambos: "Foto e filmagem", foto: "Fotografia", filme: "Filmagem" };
 export const faz = (k) => (cfg.perfil || "ambos") === "ambos" || cfg.perfil === k;
 export const coisas = (e = "e") => (!faz("filme") ? "as fotos" : !faz("foto") ? "os filmes" : `as fotos ${e} os filmes`);
-const COLUNAS = { filme: PADRAO.colunas, foto: [{ nome: "Em espera", cor: "#7c3aed" }, { nome: "Seleção", cor: "#12937f" }, { nome: "Tratamento", cor: "#c77f0a" }, { nome: "Entregue", cor: "#2b7bd6", final: true }], ambos: [{ nome: "Em espera", cor: "#7c3aed" }, { nome: "Seleção", cor: "#12937f" }, { nome: "Edição", cor: "#c77f0a" }, { nome: "Entregue", cor: "#2b7bd6", final: true }] };
+const COLUNAS = { edicao: [{ nome: "Esperando material", cor: "#7c3aed" }, { nome: "Edição", cor: "#c77f0a" }, { nome: "Com o cliente", cor: "#12937f" }, { nome: "Entregue", cor: "#2b7bd6", final: true }], diaria: [{ nome: "Agendada", cor: "#7c3aed" }, { nome: "Entregar material", cor: "#c77f0a" }, { nome: "Entregue", cor: "#2b7bd6", final: true }], filme: PADRAO.colunas, foto: [{ nome: "Em espera", cor: "#7c3aed" }, { nome: "Seleção", cor: "#12937f" }, { nome: "Tratamento", cor: "#c77f0a" }, { nome: "Entregue", cor: "#2b7bd6", final: true }], ambos: [{ nome: "Em espera", cor: "#7c3aed" }, { nome: "Seleção", cor: "#12937f" }, { nome: "Edição", cor: "#c77f0a" }, { nome: "Entregue", cor: "#2b7bd6", final: true }] };
 // Só troca as etapas da Produção se ninguém mexeu nelas e se nenhuma tarefa ficaria sem coluna.
 export const trocarPerfil = (perfil) => { const nomes = (L) => L.map((x) => x.nome).join("|"), nova = COLUNAS[perfil], deFabrica = Object.values(COLUNAS).some((L) => nomes(L) === nomes(cfg.colunas)), cabe = db.producao.every((t) => nova.some((c) => c.nome === t.etapa)); return salvarCfg({ perfil, perfilOk: true, ...(deFabrica && cabe ? { colunas: nova } : {}) }); };
+
+/* ---------- ramo da empresa ---------- */
+// Sem ramo marcado (contas antigas), tudo continua aparecendo como sempre.
+const meus = () => (Array.isArray(cfg.ramos) ? cfg.ramos.filter((r) => RAMOS[r]) : []);
+export const mostra = (k) => (typeof cfg.telas?.[k] === "boolean" ? cfg.telas[k] : !meus().length || !meus().every((r) => RAMOS[r].sem.includes(k)));
+export const ramoDe = (tipo) => (meus().length ? acharRamo(norm(tipo || ""), meus(), norm) : { casamento: "casamento", "15anos": "quinze" }[eventoDe(tipo)] || "eventos");
+// Quem só filma não vê o que é de foto, e quem só fotografa não vê o que é de vídeo.
+const DEFOTO = /foto/, DEVIDEO = /video|filma|cortes|cor e|reels/, cabeNo = (nome, perfil) => { const n = norm(nome), f = DEFOTO.test(n), v = DEVIDEO.test(n); return perfil === "foto" ? f || !v : perfil === "filme" ? v || !f : true; };
+export const jeitoDe = (tipo) => { const j = RAMOS[ramoDe(tipo)]; return faz("foto") ? j : { ...j, campos: j.campos.filter(([k]) => k !== "qtd_fotos") }; };
+export const servicoDe = (tipo) => { if (cfg.perfil && cfg.perfil !== "ambos") return PERFIS[cfg.perfil]; const f = cabeNo(tipo, "foto"), v = cabeNo(tipo, "filme"); return PERFIS[f === v ? "ambos" : f ? "foto" : "filme"]; };
+// Com um ramo só, vale o prazo das Configurações. Com vários, cada tipo de trabalho usa o do seu ramo.
+export const prazoDe = (tipo) => (meus().length > 1 && jeitoDe(tipo).prazo) || Number(cfg.entrega) || 120;
+export const usaHora = () => !meus().length || meus().some((r) => RAMOS[r].hora);
+export const modelosDe = () => (meus().length ? [...new Set(meus().map((r) => RAMOS[r].modelo)), ...(meus().every((r) => ["edicao", "diaria"].includes(r)) ? [] : ["imagem"])] : ["evento", "imagem"]);
+export const titulosFilme = (tipo) => (meus().length ? [...new Set([...(tipo ? jeitoDe(tipo).filmes : []), ...meus().flatMap((r) => RAMOS[r].filmes)])] : RAMOS.casamento.filmes);
+const FESTA = ["casamento", "quinze", "eventos"], NEUTRA = "Olá {cliente}! Foi um prazer trabalhar com você. Pode contar como foi a sua experiência? Leva 1 minuto: {link}\n\n{empresa}", PEDE_DATA = "Pode me confirmar a data e o local?";
+// O ponto de partida de cada ramo: tipos de trabalho, prazo, etapas e mensagens. Só troca o que ninguém mexeu.
+export function partida(ramos, perfil, c = PADRAO) {
+  const R = LISTA.filter((r) => ramos.includes(r)), nomes = (L) => (L || []).map((x) => x.nome).join("|"), novos = [...new Set([...R.flatMap((r) => RAMOS[r].tipos), ...R.flatMap((r) => RAMOS[r].tb)])].filter((t) => cabeNo(t, perfil)), fabrica = new Set([...TIPOS_DE, ...PADRAO.tipos]);
+  const usados = new Set(["contratos", "orcamentos", "produtos", "agenda", "producao"].flatMap((k) => db[k].map((x) => (k === "produtos" ? x.modalidade : x.tipo))).concat(db.esteiras.map((x) => x.tipo))), nova = COLUNAS[R.length === 1 && COLUNAS[R[0]] ? R[0] : perfil] || COLUNAS.ambos;
+  const cabe = Object.values(COLUNAS).some((L) => nomes(L) === nomes(c.colunas)) && db.producao.every((t) => nova.some((k) => k.nome === t.etapa)), prazos = [PADRAO.entrega, ...LISTA.map((r) => RAMOS[r].prazo).filter(Boolean)], semFesta = !R.some((r) => FESTA.includes(r));
+  return { ramos: R, perfil, perfilOk: true, tipos: [...novos, ...(c.tipos || []).filter((t) => !novos.includes(t) && (!fabrica.has(t) || usados.has(t)))], ...(prazos.includes(Number(c.entrega)) ? { entrega: RAMOS[R[0]].prazo || PADRAO.entrega } : {}), ...(cabe ? { colunas: nova } : {}),
+    ...([PADRAO.msgAvaliacao, NEUTRA].includes(c.msgAvaliacao) ? { msgAvaliacao: semFesta ? NEUTRA : PADRAO.msgAvaliacao } : {}),
+    ...(R.every((r) => r === "edicao") ? { cadencias: c.cadencias.map((x) => (x.texto?.includes(PEDE_DATA) ? { ...x, texto: x.texto.replace(PEDE_DATA, "Pode me contar o prazo e mandar uma amostra do material?") } : x)) } : {}) };
+}
+export const trocarRamos = (ramos, perfil = cfg.perfil, extra = []) => gravar([{ ent: "config", reg: { ...cfg, ...partida(ramos, perfil, cfg), id: "geral" } }, ...extra]);
 export const colunas = () => cfg.colunas.map((x) => x.nome);
 export const ehFinal = (n) => { const c = cfg.colunas.find((x) => x.nome === n); return !!c?.final; };
 export const funil = () => [["Novo", "Novos Orçamentos", "#8b929d"], ...cfg.etapas.map((x) => [x.nome, x.nome, x.cor]), ["Fechado", "Contratos Fechados", "#12937f"], ["Perdido", "Não Fechados", "#c0392b"]];
@@ -79,7 +109,7 @@ export const E = {
     c("cep", "CEP", "text", { sec: "Endereço do cliente" }), c("logradouro", "Logradouro"), c("numero", "Nº"), c("complemento", "Complemento"), c("bairro", "Bairro"), c("cidade", "Cidade"), c("uf", "UF"), c("criado", "Cliente desde", "date", { sec: "Outros", hoje: 1 }), c("obs", "Observações", "area")] },
   orcamentos: { nome: "Orçamentos", um: "orçamento", novo: "Novo orçamento", tit: "cliente", f: [
     c("cliente", "Nome do cliente", "cliente", { ob: 1, tudo: 1 }), c("email", "E-mail", "email"), c("telefone", "Telefone", "tel"), c("origem", "Origem do orçamento", "sel", { op: () => cfg.origens, chip: 1 }), c("produto", "Produto", "produto"), c("tipo", "Tipo de trabalho", "sel", { op: () => cfg.tipos, chip: 1 }), c("etapa", "Etapa", "sel", { op: () => funil().map((x) => x[0]) }),
-    c("data", "Data prevista do trabalho", "date", { sec: "Detalhes do orçamento" }), c("local", "Local", "local"), c("valor", "Valor", "money"), c("responsavel", "Responsável", "equipe"), c("numero", "Número do orçamento"), c("criado", "Recebido em (mude se for um orçamento antigo)", "date", { hoje: 1, tudo: 1 }), c("detalhes", "Detalhes", "area"), c("motivo", "Motivo da perda", "sel", { op: () => ["", ...cfg.motivos] }), c("obs", "Observações", "area")] },
+    c("data", "Data prevista do trabalho", "date", { sec: "Detalhes do orçamento" }), c("local", "Local", "local", { se: usaHora }), c("valor", "Valor", "money"), c("retorno", "Falar de novo em", "date", { atalho: "frente" }), c("responsavel", "Responsável", "equipe"), c("numero", "Número do orçamento"), c("criado", "Recebido em (mude se for um orçamento antigo)", "date", { hoje: 1, tudo: 1 }), c("detalhes", "Detalhes", "area"), c("motivo", "Motivo da perda", "sel", { op: () => ["", ...cfg.motivos] }), c("obs", "Observações", "area")] },
   contratos: { nome: "Contratos fechados", um: "contrato", novo: "Novo contrato", tit: "cliente", f: [
     c("cliente", "Cliente", "cliente", { ob: 1, tudo: 1, sec: "Dados do cliente" }), c("tipo", "Tipo de trabalho", "sel", { op: () => cfg.tipos, sec: "Dados do trabalho", chip: 1 }), c("servico", "O contrato é de", "sel", { op: () => Object.values(PERFIS), chip: 1 }), c("produto", "Produto", "produto"), c("titulo", "Título do trabalho"), c("numero", "Número", "text", { ob: 1 }), c("data", "Data do trabalho", "date"), c("hora", "Horário de início", "time"), c("fim", "Horário de término", "time"), c("local", "Local", "local", { tudo: 1 }), c("origem", "Origem", "sel", { op: () => cfg.origens, chip: 1 }), c("entrega", "Data de entrega", "date"), c("galeria", "Galeria", "galeria"),
     c("fechado", "Data de fechamento", "date", { sec: "Valores", hoje: 1 }), c("total", "Valor total", "money"), c("status", "Status", "sel", { op: ["Ativo", "Finalizado", "Cancelado"] }), c("obs", "Observações", "area")] },
@@ -90,7 +120,7 @@ export const E = {
   parcelas: { nome: "Minhas parcelas", um: "lançamento", novo: "Novo lançamento", tit: "descricao", f: [
     c("natureza", "Tipo", "bot", { op: ["Receita", "Despesa"], pad: "Receita", tudo: 1 }), c("descricao", "Descrição", "text", { ob: 1, tudo: 1 }), c("cliente", "Cliente", "cliente"), c("contrato", "Contrato nº"), c("categoria", "Categoria", "cat"), c("grupo", "Categoria contábil", "sel", { op: GRUPOS }), c("conta", "Conta", "sel", { op: ["Empresa", "Pessoal"] }), c("vencimento", "Vencimento", "date", { ob: 1, hoje: 1, atalho: "frente" }), c("valor", "Valor", "money"), c("pago", "Pago em", "date", { atalho: "hoje" }), c("forma", "Forma de pagamento", "sel", { op: ["", ...FORMAS] }), c("obs", "Observações", "area")] },
   produtos: { nome: "Produtos", um: "produto", novo: "Novo produto", tit: "nome", f: [
-    c("nome", "Nome", "text", { ob: 1, tudo: 1 }), c("tipo", "Modalidade", "bot", { op: ["Pacote", "Recorrente", "Único"], pad: "Pacote", tudo: 1 }), c("modalidade", "Tipo de trabalho", "sel", { op: () => cfg.tipos, chip: 1 }), c("preco", "Valor", "money"), c("custo", "Custo", "money"), c("horas", "Horas de cobertura"), c("prazo", "Prazo de entrega (dias)", "number"), c("obs", "O que inclui", "area")] },
+    c("nome", "Nome", "text", { ob: 1, tudo: 1 }), c("tipo", "Modalidade", "bot", { op: ["Pacote", "Recorrente", "Único"], pad: "Pacote", tudo: 1 }), c("modalidade", "Tipo de trabalho", "sel", { op: () => cfg.tipos, chip: 1 }), c("preco", "Valor", "money"), c("custo", "Custo", "money"), c("horas", "Horas de cobertura", "text", { se: usaHora }), c("prazo", "Prazo de entrega (dias)", "number"), c("obs", "O que inclui", "area")] },
   esteiras: { nome: "Esteira de produtos", um: "esteira", novo: "Nova esteira", tit: "nome", f: [
     c("nome", "Nome", "text", { ob: 1, tudo: 1 }), c("tipo", "Quando o cliente fecha", "sel", { op: () => cfg.tipos }), c("etapas", "Produtos para oferecer depois, um por linha", "area", { ob: 1 })] },
   documentos: { nome: "Contratos digitais", um: "documento", novo: "Novo documento", tit: "titulo", f: [c("titulo", "Título", "text", { ob: 1, tudo: 1 }), c("cliente", "Cliente", "cliente"), c("contrato", "Contrato nº"), c("status", "Situação", "sel", { op: ["Rascunho", "Enviado", "Assinado"] }), c("enviado", "Enviado em", "date"), c("assinado", "Assinado em", "date"), c("texto", "Texto", "area", { alto: 1 })] },
@@ -115,7 +145,7 @@ let avisar = () => {}, espera = 0, salvando = 0;
 export const estado = () => (DEMO ? "demo" : !navigator.onLine ? "fora" : salvando ? "salvando" : "ok");
 if (!DEMO) for (const e of ["online", "offline"]) addEventListener(e, () => avisar());
 export const aoMudar = (f) => (avisar = f);
-function trocar(k, L) { bruto[k] = L; if (DEMO && k === "galerias") try { localStorage.setItem("gestao-demo-galerias", JSON.stringify(Object.fromEntries(L.map((g) => [g.shareToken, publica(g.id, g)])))); } catch {} db[k] = L.filter((x) => !x.excluido); clearTimeout(espera); espera = setTimeout(avisar, 30); }
+function trocar(k, L) { bruto[k] = L; if (DEMO && k === "galerias") try { localStorage.setItem("gestao-demo-galerias", JSON.stringify(Object.fromEntries(L.map((g) => [g.shareToken, { ...publica(g.id, g), ...naGaleria() }])))); } catch {} db[k] = L.filter((x) => !x.excluido); clearTimeout(espera); espera = setTimeout(avisar, 30); }
 let enviar = async (ops) => {
   const muda = {};
   for (const o of ops) { if (o.ent === "config") { Object.assign(cfg, o.reg); continue; } const L = muda[o.ent] ??= [...bruto[o.ent]], i = L.findIndex((x) => x.id === o.reg.id); if (o.apagar) L.splice(i, 1); else if (i < 0) L.push(o.reg); else L[i] = o.reg; }
@@ -132,7 +162,7 @@ export async function gravar(ops) {
 // O banco devolve os campos em outra ordem: compara sem depender dela.
 const ordenado = (v) => (Array.isArray(v) ? v.map(ordenado) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordenado(v[k])])) : v), iguais = (a, b) => JSON.stringify(ordenado(a)) === JSON.stringify(ordenado(b));
 // O que a equipe de produção precisa ver. O resto das configurações (Pix, assinatura, metas, mensagens) fica só com dono e gestor.
-const paraProducao = (g) => ({ id: "producao", ...JSON.parse(JSON.stringify(Object.fromEntries(["empresa", "logo", "perfil", "colunas", "tags", "tipos", "equipe"].map((k) => [k, g[k] ?? PADRAO[k] ?? ""])))) });
+const paraProducao = (g) => ({ id: "producao", ...JSON.parse(JSON.stringify(Object.fromEntries(["empresa", "logo", "perfil", "ramos", "colunas", "tags", "tipos", "equipe"].map((k) => [k, g[k] ?? PADRAO[k] ?? ""])))) });
 export const salvarCfg = (x) => gravar([{ ent: "config", reg: { ...cfg, ...x, id: "geral" } }]);
 
 // Links que o cliente abre sem senha (assinatura e formulário). Na demonstração ficam só neste navegador.
@@ -146,6 +176,19 @@ export let publicos = {
 };
 // Área do cliente: uma cópia só com o que ele pode ver, atualizada pela empresa. Ver portal.js.
 export let portais = { gravar: async (t, d) => { const p = lerP(); p["area-" + t] = { ...d, atualizado: new Date().toISOString() }; localStorage.setItem(CH, JSON.stringify(p)); }, ler: async (t) => lerP()["area-" + t] || null, apagar: async (t) => publicos.apagar("area-" + t) };
+// Conversas com o suporte: uma por empresa (dono e gestores) e uma por pessoa da produção. Na demonstração, as duas pontas dividem este navegador.
+const CS = "gestao-demo-conversas", lerS = () => { try { return JSON.parse(localStorage.getItem(CS)) || {}; } catch { return {}; } }, ouvirS = (f) => { const v = (e) => (!e?.key || e.key === CS) && f(lerS()); addEventListener("storage", v); addEventListener("conversa", v); v(); return () => { removeEventListener("storage", v); removeEventListener("conversa", v); }; };
+const gravarS = (x) => { localStorage.setItem(CS, JSON.stringify(x)); dispatchEvent(new Event("conversa")); }, minhaS = () => sess.empresa.id + (gere() ? "" : "_" + sess.uid);
+const resumoS = (m, lado) => ({ de: lado, texto: (m.texto || "Imagem").replace(/\s+/g, " ").slice(0, 140), situacao: "aberta", ...(m.tipo ? { tipo: m.tipo } : {}) });
+export let conversas = {
+  semear: (x) => { if (!localStorage.getItem(CS)) gravarS(x); },
+  minha: (f) => ouvirS((x) => f(x[minhaS()] ? { ...x[minhaS()], msgs: undefined, id: minhaS() } : null)),
+  todas: (f) => ouvirS((x) => f(Object.entries(x).map(([id, c]) => ({ ...c, msgs: undefined, id })).sort((a, b) => b.quando.localeCompare(a.quando)))),
+  mensagens: (id, n, f) => { let u = ""; return ouvirS((x) => { const L = (x[id]?.msgs || []).slice(-n), j = JSON.stringify(L); if (j !== u) { u = j; f(L); } }); },
+  enviar: async (id, m, lado, conv, nome) => { const x = lerS(), t = new Date().toISOString(), c = (x[id] ??= { nome: nome || sess.empresa.nome, pessoa: "", naoSup: 0, naoEmp: 0, msgs: [] }); c.msgs.push({ ...m, id: novoId(), de: lado, nome: sess.nome, quando: t }); Object.assign(c, resumoS(m, lado), { quando: t }, lado === "empresa" ? { pessoa: sess.nome, naoSup: c.naoSup + 1, naoEmp: 0, lidoEmp: t } : { naoEmp: c.naoEmp + 1, naoSup: 0, lidoSup: t }); gravarS(x); },
+  ler: async (id, lado) => { const x = lerS(); if (x[id]) { Object.assign(x[id], lado === "empresa" ? { naoEmp: 0, lidoEmp: new Date().toISOString() } : { naoSup: 0, lidoSup: new Date().toISOString() }); gravarS(x); } },
+  situar: async (id, situacao) => { const x = lerS(); x[id].situacao = situacao; gravarS(x); }, pendurar: async (id, naoSup) => { const x = lerS(); x[id].naoSup = naoSup; gravarS(x); },
+};
 let base;
 const firebase = () => (base ??= (async () => {
   const [A, U, F, conf] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-firestore.js"), import("../firebase-config.js")]);
@@ -168,15 +211,20 @@ export const abrirPortal = async (t) => { if (!DEMO) await firebase(); return po
 // A SB Filmes usa as galerias que já estão no site. As outras empresas têm as próprias, separadas, com a própria marca e o próprio Drive.
 const SB = "sbfilmes";
 export const daCasa = () => !DEMO && sess.admin && sess.empresa?.id === SB;
-export const temGaleria = () => gere() && (DEMO || daCasa() || (!!sess.empresa && sess.empresa.id !== SB));
+export const temGaleria = () => contaGaleria() && mostra("galerias");
+const contaGaleria = () => gere() && (DEMO || daCasa() || (!!sess.empresa && sess.empresa.id !== SB));
 export const meuToken = async () => (await firebase()).auth.currentUser.getIdToken();
 const CG = ["coupleName", "date", "venue", "email", "message", "galleryPassword", "heroBackground", "heroCover", "heroId", "videos"], tk = () => (codigo() + codigo()).slice(0, 32);
 const extraG = (g) => ({ fotos: g.fotos || "", escolha: Number(g.escolha) || 0, semBaixar: !!g.semBaixar });   // fotos: uma linha por foto, ver ../fotos.js
 const dadosG = (g) => JSON.parse(JSON.stringify({ ...Object.fromEntries(CG.map((k) => [k, g[k] ?? (k === "videos" ? [] : "")])), ...extraG(g), videos: (g.videos || []).map((v, i) => ({ ...v, id: v.id || novoId().slice(0, 8), order: i })) }));
 // "tinha": o link já guardava fotos. Se todas saíram, precisa gravar vazio para sumirem do link também.
+// A identidade da empresa vai junto nas páginas do cliente. Quem não personalizou nada segue com o visual do sistema.
+export const comVisual = () => (mudouVisual(cfg.visual) ? { visual: lerVisual(cfg.visual) } : {});
+const naGaleria = () => { const { foto, ...v } = lerVisual(cfg.visual); return mudouVisual(cfg.visual) || cfg.logo ? { visual: { ...v, logo: cfg.logo || "" } } : {}; };
 const publica = (id, g, tinha) => ({ ...(daCasa() ? { galleryId: id } : { galleryId: `emp_${sess.empresa?.id || "demo"}_${id}`, empresa: sess.empresa?.id || "demo", marca: cfg.empresa }), ...Object.fromEntries(["coupleName", "date", "venue", "message", "heroId", "heroBackground", "heroCover", "galleryPassword"].map((k) => [k, g[k] || ""])), heroStart: g.heroStart || 0, ...(tinha || g.fotos || g.escolha || g.semBaixar ? extraG(g) : {}), videos: (g.videos || []).map((v, i) => ({ ...Object.fromEntries(["id", "title", "url", "cover", "duration", "download"].map((k) => [k, String(v[k] || "").trim()])), order: v.order ?? i })) });
 // Link com senha vai criptografado. Na demonstração, que fica só neste navegador, não precisa.
-const linkPronto = (id, g, tinha) => fecharLink(publica(id, g, tinha));
+const linkPronto = async (id, g, tinha) => ({ ...await fecharLink(publica(id, g, tinha)), ...(daCasa() ? {} : naGaleria()) });
+export const exemploG = (g) => ({ ...publica(g.id || "previa", { ...g, galleryPassword: "" }, true), ...naGaleria() });
 const ordemG = (L) => [...(L || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), igualG = (a, b) => { const q = (g) => JSON.stringify([...CG.filter((k) => k !== "videos").map((k) => g[k] || ""), ...Object.values(extraG(g)), ...ordemG(g.videos).map((v) => ["id", "title", "url", "cover", "duration", "download"].map((k) => v[k] || ""))]); return q(a) === q(b); };
 const erroC = () => Object.assign(new Error("conflito"), { code: "conflito" });
 let cofre = {   // demonstração: só na memória
@@ -209,10 +257,12 @@ export let conta = {};   // equipe, convites e assinantes
 const DIAS_TESTE = 365;   // validade de quem se cadastra sozinho; o painel de assinantes muda caso a caso
 export async function ligar({ login, recado, confirmar, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=24")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
+    const d = (await import("./demo.js?v=25")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
+    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=25"), import("./fichas.js?v=25"), import("./nucleo.js?v=25"), import("./portal.js?v=25")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
+    if (!gere()) for (const k in bruto) if (k !== "producao" && k !== "agenda") bruto[k] = db[k] = [];   // como no sistema real: quem é da produção não recebe o resto
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365), criado: somaDias(hoje(), -400) }], N0 = [], aberto = true;
-    if (sess.admin && !zero) { const x = (await import("./demo.js?v=24")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; }
+    if (sess.admin && !zero) { const x = (await import("./demo.js?v=25")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
     conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo(), criado: hoje() }; E0 = [...E0, e]; return e; }, negocio: async () => structuredClone(N0), negociar: async (ops, emp) => { for (const o of ops) { N0 = N0.filter((y) => y.id !== o.id); if (!o.apagar) N0.push({ ...semId(o.reg), id: o.id }); } if (emp) await conta.mudarEmpresa(emp.id, emp); }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; }, cadastroAberto: async () => aberto, abrirCadastro: async (x) => { aberto = x; } };
     let ap = [], ver = !q.has("semconfirmar"); const certo = (c) => { if (c !== "123456") throw { code: "auth/invalid-verification-code" }; };   // na demonstração, o código é 123456
     conta.duas = { lista: () => ap, verificado: () => ver, confirmarEmail: async () => {}, recarregar: async () => { ver = true; }, iniciar: async (s, pedir) => { if (ap.length) certo(await pedir()); return { chave: "DEMONSTRACAONAOUSAR234567", url: "otpauth://totp/demonstracao", confirmar: async (c, nome) => { certo(c); ap = [...ap, { uid: novoId(), nome, desde: hoje() }]; } }; }, desligar: async (u, s, pedir) => { certo(await pedir()); ap = ap.filter((x) => x.uid !== u); } };
@@ -220,6 +270,21 @@ export async function ligar({ login, recado, confirmar, pronto }) {
   }
   const { auth, U, F, fs } = await firebase(), D = (...p) => F.doc(fs, ...p), C = (...p) => F.collection(fs, ...p), T = (d) => F.Timestamp.fromDate(new Date(d + "T23:59:59")), conv = new URLSearchParams(location.search).get("convite");
   let soltar = [], sinc = null;
+  const iso0 = (t) => (t?.toDate ? t.toDate().toISOString() : ""), EST = { serverTimestamps: "estimate" }, cv = (s) => { const x = s.data(EST); return { ...x, id: s.id, quando: iso0(x.quando), lidoSup: iso0(x.lidoSup), lidoEmp: iso0(x.lidoEmp) }; }, ja = F.serverTimestamp, um = () => F.increment(1);
+  conversas = {
+    minha: (f, no) => F.onSnapshot(D("conversas", minhaS()), (s) => f(s.exists() ? cv(s) : null), no),
+    todas: (f, no) => F.onSnapshot(F.query(C("conversas"), F.orderBy("quando", "desc"), F.limit(200)), (s) => f(s.docs.map(cv)), no),
+    mensagens: (id, n, f, no) => F.onSnapshot(F.query(C("conversas", id, "mensagens"), F.orderBy("quando", "desc"), F.limit(n)), { includeMetadataChanges: true }, (s) => f(s.docs.map((x) => { const m = x.data(EST); return { ...m, id: x.id, quando: iso0(m.quando), indo: x.metadata.hasPendingWrites }; }).reverse()), no),
+    // A mensagem e o resumo da conversa são gravados juntos: a regra do banco só aceita os dois.
+    enviar: async (id, m, lado, conv, nome, outra = true) => {
+      const b = F.writeBatch(fs), mid = novoId(), emp = lado === "empresa"; b.set(D("conversas", id, "mensagens", mid), { ...m, de: lado, uid: sess.uid, nome: sess.nome, quando: ja() });
+      const r = { ...resumoS(m, lado), quando: ja(), ultima: mid, ...(emp ? { nome: sess.empresa.nome, pessoa: sess.nome, naoEmp: 0, lidoEmp: ja() } : { naoSup: 0, lidoSup: ja() }) };
+      conv ? b.update(D("conversas", id), { ...r, [emp ? "naoSup" : "naoEmp"]: um() }) : b.set(D("conversas", id), { nome: nome || "", pessoa: "", tipo: "", ...r, [emp ? "naoSup" : "naoEmp"]: 1 });
+      // A regra aceita uma mensagem por segundo. Se a resposta do outro lado caiu no mesmo segundo, espera e tenta de novo.
+      try { await b.commit(); } catch (x) { if (!outra || x?.code !== "permission-denied") throw x; await new Promise((ok) => setTimeout(ok, 1300)); const s = await F.getDoc(D("conversas", id)); return conversas.enviar(id, m, lado, s.exists(), nome, false); }
+    },
+    ler: (id, lado) => F.updateDoc(D("conversas", id), lado === "empresa" ? { naoEmp: 0, lidoEmp: ja() } : { naoSup: 0, lidoSup: ja() }), situar: (id, situacao) => F.updateDoc(D("conversas", id), { situacao }), pendurar: (id, naoSup) => F.updateDoc(D("conversas", id), { naoSup }),
+  };
   const convite = async (empresa, nomeEmpresa, papel) => { const c = codigo(); await F.setDoc(D("convites", c), { empresa, nomeEmpresa, papel, usado: null, expira: T(somaDias(hoje(), 7)) }); return c; };
   const dataDe = (x) => ({ ...x, validade: x.validade?.toDate ? iso(x.validade.toDate()) : x.validade || "" });
   conta = {
@@ -259,7 +324,7 @@ export async function ligar({ login, recado, confirmar, pronto }) {
   const novaConta = async (x) => {
     criando = true;
     try {
-      const { user } = await U.createUserWithEmailAndPassword(auth, x.email, x.senha); try { localStorage.setItem(PED, JSON.stringify({ uid: user.uid, nome: x.nome, empresa: x.empresa, telefone: x.telefone })); } catch {}
+      const { user } = await U.createUserWithEmailAndPassword(auth, x.email, x.senha); try { localStorage.setItem(PED, JSON.stringify({ uid: user.uid, nome: x.nome, empresa: x.empresa, telefone: x.telefone, ramos: x.ramos, perfil: x.perfil, dados: x.dados })); } catch {}
       await U.updateProfile(user, { displayName: x.nome }).catch(() => {}); await mandarEmail(user).catch((y) => console.error("e-mail", y.code));
     } finally { criando = false; }
     await entrar(auth.currentUser);
@@ -268,6 +333,8 @@ export async function ligar({ login, recado, confirmar, pronto }) {
     await u.getIdToken(true); const b = F.writeBatch(fs), e = u.uid, nome = (x.nome || u.displayName || u.email).trim().slice(0, 200);
     b.set(D("empresas", e), { nome: x.empresa.trim().slice(0, 120), contato: nome, telefone: (x.telefone || "").trim().slice(0, 40), email: u.email, origem: "site", status: "ativa", validade: T(somaDias(hoje(), DIAS_TESTE)), criado: hoje() });
     b.set(D("empresas", e, "membros", u.uid), { nome, email: u.email, papel: "dono", entrou: hoje() }); b.set(D("usuarios", u.uid), { empresa: e }); await b.commit();
+    // O ramo escolhido no cadastro já deixa o sistema do jeito da empresa. Se falhar, o guia do Início pergunta de novo.
+    const R = LISTA.filter((r) => x.ramos?.includes(r)), dd = Object.fromEntries(["documento", "cep", "rua", "numero", "bairro", "endereco", "cidade"].map((k) => [k, String(x.dados?.[k] || "").trim().slice(0, 300)]).filter((y) => y[1])); if (R.length) await F.setDoc(D("empresas", e, "config", "geral"), { id: "geral", empresa: x.empresa.trim().slice(0, 120), telefone: (x.telefone || "").trim().slice(0, 40), ...dd, ...partida(R, PERFIS[x.perfil] ? x.perfil : "ambos") }).catch((y) => console.error("ramo", y.code));
     try { localStorage.removeItem(PED); } catch {} history.replaceState(null, "", location.pathname + "#/inicio"); await entrar(u);
   };
   const semEmpresa = async (u, sai) => {
@@ -319,7 +386,7 @@ export async function ligar({ login, recado, confirmar, pronto }) {
           if (fav?.length) await F.setDoc(V(t), { ids: fav, updatedAt: agora() }).catch(() => {});
         },
         apagar: async (g) => { const x = (await F.getDoc(G(g.id))).data() || g, b = F.writeBatch(fs); b.delete(G(g.id)); if (x.shareToken) { b.delete(S(x.shareToken)); b.delete(V(x.shareToken)); } if (x.inviteCode) b.delete(D("invites", x.inviteCode)); await b.commit(); },
-        marca: async () => { if (casa) return; const L = db.galerias.filter((g) => g.shareToken); for (let i = 0; i < L.length; i += 400) { const b = F.writeBatch(fs); L.slice(i, i + 400).forEach((g) => b.update(S(g.shareToken), { marca: cfg.empresa })); await b.commit(); } },
+        marca: async () => { if (casa) return; const L = db.galerias.filter((g) => g.shareToken); const n = cfg.logo ? 20 : 400; for (let i = 0; i < L.length; i += n) { const b = F.writeBatch(fs); L.slice(i, i + n).forEach((g) => b.update(S(g.shareToken), { marca: cfg.empresa, visual: naGaleria().visual || F.deleteField() })); await b.commit(); } },
         favoritos: async (g) => (await F.getDoc(V(g.shareToken))).data()?.ids || [],
         // Links antigos guardavam a senha em texto aberto. Troca pela versão criptografada, sem mudar nada para o cliente.
         fechar: async () => { for (const g of db.galerias) if (g.galleryPassword && g.shareToken) { const s = await F.getDoc(S(g.shareToken)); if (s.data()?.galleryPassword) await F.setDoc(S(g.shareToken), { ...await linkPronto(g.id, g), updatedAt: agora() }, { merge: true }); } },
@@ -336,8 +403,8 @@ export async function ligar({ login, recado, confirmar, pronto }) {
         if (chave) { const loja = await lojaLocal(e + "|" + u.uid, chave); if (fim || auth.currentUser?.uid !== u.uid) return; const s = sinc = sincronia({ F, loja, ocupado: () => salvando > 0 }); soltar.push(s.parar); }
       } catch (x) { if (fim) return; console.error("cópia local", x?.code || x); sinc = null; }
       const seguir = (k) => (sinc ? sinc.ouvir(k, col(k), (L) => trocar(k, L), (x) => { if (!fim) falha(x); }) : ouvir(col(k), lista((L) => trocar(k, L))));
-      await Promise.all([config, ...vejo.map(seguir), ouvir(col("membros"), lista((L) => { sess.membros = L; avisar(); })), ...(temGaleria() ? [ouvir(casa ? C("galleries") : col("galerias"), lista((L) => trocar("galerias", L)))] : [])]);
-      if (temGaleria() && !vencida()) cofre.fechar().catch((x) => console.error("links", x.code));
+      await Promise.all([config, ...vejo.map(seguir), ouvir(col("membros"), lista((L) => { sess.membros = L; avisar(); })), ...(contaGaleria() ? [ouvir(casa ? C("galleries") : col("galerias"), lista((L) => trocar("galerias", L)))] : [])]);
+      if (contaGaleria() && !vencida()) cofre.fechar().catch((x) => console.error("links", x.code));
       pronto(sai);
     } catch (x) { if (x?.code === "convite") return recado("Este convite já foi usado ou venceu. Peça um novo.", sai); falha(x); }
   };
@@ -346,7 +413,7 @@ export async function ligar({ login, recado, confirmar, pronto }) {
 
 /* ---------- assinatura online e formulário do cliente ---------- */
 export const resumoDe = async (t) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))), (x) => x.toString(16).padStart(2, "0")).join("");
-const marcaPub = () => ({ empresa: sess.empresa.id, nomeEmpresa: cfg.empresa, logo: cfg.logo || "" }), emDias = (n) => new Date(Date.now() + n * 864e5).toISOString(), em30 = () => emDias(30);
+const marcaPub = () => ({ empresa: sess.empresa.id, nomeEmpresa: cfg.empresa, logo: cfg.logo || "", ...comVisual() }), emDias = (n) => new Date(Date.now() + n * 864e5).toISOString(), em30 = () => emDias(30);
 export async function pedirAssinatura(x) {
   const token = codigo(), resumo = await resumoDe(x.texto);
   await publicos.criar(token, { ...marcaPub(), tipo: "assinatura", titulo: x.titulo, texto: x.texto, resumo, cliente: x.cliente || "", contratada: cfg.assinatura || "", fotos: (cfg.fotosContrato || []).slice(0, 4), documento: cfg.documento || "", expira: em30() });
@@ -376,11 +443,23 @@ export function linkGoogle(u) { try { const x = new URL(String(u || "").trim());
 export const diaDe = (s) => dia(/T/.test(s || "") ? iso(new Date(s)) : s);   // hora do banco vem em UTC: mostra o dia daqui
 export const tempo = (s) => { s = Math.floor(s); const h1 = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${h1 ? h1 + ":" + String(m).padStart(2, "0") : m}:${String(s % 60).padStart(2, "0")}`; };
 const txt1 = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
-const lerItens = (L) => (Array.isArray(L) ? L : []).slice(0, 200).map((x) => ({ v: txt1(x?.v, 80), n: txt1(x?.n, 200), t: Number.isFinite(x?.t) && x.t >= 0 ? Math.floor(x.t) : -1, x: txt1(x?.x, 1000) })).filter((x) => x.x);
-export const nomeItem = (x) => [x.n, x.t >= 0 && tempo(x.t)].filter(Boolean).join(" · ");
+// O link é público: o instante e o quadro só entram se forem números possíveis e combinarem entre si.
+const exato = (x) => { const s = x?.s, f = x?.f, q = x?.q; if (!(Number.isFinite(s) && s >= 0 && s < 86400 && Math.abs(s - x.t) < 1.01)) return {}; return { s: Math.round(s * 1000) / 1000, ...(Number.isFinite(f) && f >= 10 && f <= 120 && Number.isInteger(q) && Math.abs(q - s * f) < 1.5 ? { q, f: Math.round(f * 1000) / 1000 } : {}) }; };
+// Timecode igual ao do programa de edição: horas, minutos, segundos e quadro. Em 29,97 e 59,94 usa o "drop frame" (com ponto e vírgula), padrão do Premiere.
+export function timecode({ q, f }) {
+  if (!(q >= 0 && f > 0)) return ""; const n = Math.round(f), pula = Math.abs(f - 29.97) < 0.01 ? 2 : Math.abs(f - 59.94) < 0.01 ? 4 : 0;
+  if (pula) { const dez = n * 600 - pula * 9, um = n * 60 - pula, d = Math.floor(q / dez), r = q % dez; q += pula * 9 * d + (r >= n * 60 ? pula * Math.floor((r - pula) / um) : 0); }
+  const d2 = (v) => String(v).padStart(2, "0"), s = Math.floor(q / n); return `${d2(Math.floor(s / 3600))}:${d2(Math.floor(s / 60) % 60)}:${d2(s % 60)}${pula ? ";" : ":"}${d2(q % n)}`;
+}
+const lerItens = (L) => (Array.isArray(L) ? L : []).slice(0, 200).map((x) => ({ v: txt1(x?.v, 80), n: txt1(x?.n, 200), t: Number.isFinite(x?.t) && x.t >= 0 ? Math.floor(x.t) : -1, x: txt1(x?.x, 1000), ...exato(x), ...(Number.isFinite(x?.a) && x.a > x.t && x.t >= 0 && x.a < 86400 ? { a: Math.floor(x.a) } : {}), ...(txt1(x?.k, 40) ? { k: txt1(x.k, 40) } : {}) })).filter((x) => x.x);
+export const nomeItem = (x) => [x.n, x.t >= 0 && (timecode(x) || tempo(x.t))].filter(Boolean).join(" · ");
+export const fimTrecho = (x) => (x.a > 0 ? (x.f ? timecode({ q: Math.round(x.a * x.f), f: x.f }) : tempo(x.a)) : "");
+export const linhaPedido = (x) => `${nomeItem(x)}${x.a > 0 ? " até " + fimTrecho(x) : ""}: ${x.k ? x.k + ". " : ""}${x.x}`;
+// Guarda o endereço do que o cliente viu: se o filme for trocado depois, o quadro continua sendo o certo.
+const comArquivo = (L, g) => L.map((x) => { const v = g?.videos?.find((k) => k.id === x.v), f = x.t < 0 && String(g?.fotos || "").split("\n").find((l) => l.startsWith(x.v + ",")), u = v ? v.url : f ? f.split(",")[1] : ""; return u ? { ...x, u: txt1(u, 600) } : x; });
 async function chegouRevisao(ct, t, p) {
-  const r = p.resposta || {}, ok = r.decisao === "aprovado", itens = ok ? [] : lerItens(r.itens), obs = ok ? "" : txt1(r.obs, 5000), feito = "Não", S = [...itens.map((x) => ({ nome: `${nomeItem(x)}: ${x.x}`, feito })), ...(obs ? [{ nome: "Geral: " + obs, feito }] : [])];
-  await salvarReg("contratos", { ...ct, revisao: { ...ct.revisao, status: ok ? "aprovado" : "alterar", itens, obs, nome: txt1(r.nome, 200), quando: p.respondido } }, ct, ok ? [] : [tarefa(ct, { id: "alt" + t, titulo: `Alterações · ${ct.titulo || ct.cliente}`, prioridade: "Alta", vencimento: somaDias(hoje(), 15), subtarefas: S })]);   // mesmo id: dois aparelhos abertos não duplicam
+  const r = p.resposta || {}, ok = r.decisao === "aprovado", itens = ok ? [] : comArquivo(lerItens(r.itens), galeriaDe(ct)), obs = ok ? "" : txt1(r.obs, 5000), feito = "Não", S = [...itens.map((x) => ({ nome: linhaPedido(x), feito })), ...(obs ? [{ nome: "Geral: " + obs, feito }] : [])];
+  await salvarReg("contratos", { ...ct, revisao: { ...ct.revisao, status: ok ? "aprovado" : "alterar", itens, obs, nome: txt1(r.nome, 200), quando: p.respondido } }, ct, ok ? [] : [tarefa(ct, { id: "alt" + t, titulo: `Alterações · ${ct.titulo || ct.cliente}`, prioridade: "Alta", vencimento: somaDias(hoje(), 15), subtarefas: S, pedido: { nome: txt1(r.nome, 200), quando: p.respondido, obs, itens } })]);   // mesmo id: dois aparelhos abertos não duplicam
 }
 async function chegouAvaliacao(ct, t, p) {
   const r = p.resposta || {}, ind = (Array.isArray(r.indicacoes) ? r.indicacoes : []).slice(0, 3).map((x) => ({ nome: txt1(x?.nome, 200), telefone: txt1(x?.telefone, 30), tipo: cfg.tipos.includes(x?.tipo) ? x.tipo : "" })).filter((x) => x.nome && x.telefone);
@@ -444,13 +523,13 @@ const tarefa = (ct, x) => op("producao", { titulo: ct.titulo || ct.cliente, clie
 // Contrato novo cria junto: cliente (se não existir), produção, datas extras, parcelas e despesas. O orçamento de origem vira "Fechado".
 export function contratoNovo(ct, { parcelas = [], despesas = [], datas = [], orc, ficha = {} } = {}) {
   const k = op("contratos", { status: "Ativo", cadastro: new Date().toISOString(), ...ct }), r = k.reg, L = [k];
-  if (!r.entrega && r.data) r.entrega = somaDias(r.data, Number(cfg.entrega) || 120);
+  if (!r.entrega && r.data) r.entrega = somaDias(r.data, prazoDe(r.tipo));
   if (orc) L.push(op("orcamentos", { ...orc, etapa: "Fechado", contrato: r.numero }));
   const cl = bruto.clientes.find((x) => !x.excluido && norm(x.nome) === norm(r.cliente)), novos = Object.fromEntries(Object.entries(ficha).filter(([, v]) => v));
   if (!cl) L.push(op("clientes", { pessoa: "Pessoa Física", telefone: orc?.telefone || "", email: orc?.email || "", origem: r.origem || "", status: "Ativo", criado: r.fechado || hoje(), ...novos, nome: r.cliente }));
   else if (cl.status !== "Ativo" || Object.keys(novos).length) L.push(op("clientes", { ...cl, ...novos, nome: cl.nome, status: "Ativo" }));
   L.push(tarefa(r));
-  for (const d of datas) if (d.data) L.push(op("agenda", { titulo: `${d.titulo || "Data extra"} · ${r.titulo || r.cliente}`, cliente: r.cliente, contrato: r.numero, tipo: r.tipo, data: d.data, hora: d.hora || "", fim: "", local: "", repete: "Não se repete", obs: "" }), tarefa(r, { titulo: `${d.titulo || "Data extra"} · ${r.titulo || r.cliente}`, trabalho: d.data, vencimento: somaDias(d.data, Number(cfg.entrega) || 120) }));
+  for (const d of datas) if (d.data) L.push(op("agenda", { titulo: `${d.titulo || "Data extra"} · ${r.titulo || r.cliente}`, cliente: r.cliente, contrato: r.numero, tipo: r.tipo, data: d.data, hora: d.hora || "", fim: "", local: "", repete: "Não se repete", obs: "" }), tarefa(r, { titulo: `${d.titulo || "Data extra"} · ${r.titulo || r.cliente}`, trabalho: d.data, vencimento: somaDias(d.data, prazoDe(r.tipo)) }));
   for (const p of parcelas) L.push(op("parcelas", { natureza: "Receita", cliente: r.cliente, contrato: r.numero, categoria: "Contratos", conta: "Empresa", grupo: GRUPOS[0], obs: "", ...p }));
   for (const d of despesas) if (d.nome && d.valor) L.push(despesaDe(r, d));
   return L;
@@ -462,7 +541,7 @@ export function salvarReg(ent, r, antes, junto = []) {
   if (at && at.mudou !== antes.mudou) return Promise.reject(Object.assign(new Error("conflito"), { code: "conflito" }));   // outra pessoa salvou antes
   const L = [op(ent, r)], de = antes?.[E[ent].tit];
   if (ent === "producao") L[0].reg.entregue = ehFinal(r.etapa) ? r.entregue || hoje() : "";
-  if (ent === "orcamentos") { if (!r.numero) L[0].reg.numero = numeroNovo("ORC-", "orcamentos"); if (antes?.etapa !== r.etapa) Object.assign(L[0].reg, { desde: hoje(), feitas: 0 }); }
+  if (ent === "orcamentos") { if (!r.numero) L[0].reg.numero = numeroNovo("ORC-", "orcamentos"); if (antes?.etapa !== r.etapa) { Object.assign(L[0].reg, { desde: hoje(), feitas: 0 }); if (antes?.retorno && r.retorno === antes.retorno && r.retorno <= hoje()) L[0].reg.retorno = ""; } }
   if (ent === "clientes" && antes && de !== r.nome) for (const k of ["orcamentos", "contratos", ...LIGADOS]) for (const x of bruto[k]) if (norm(x.cliente) === norm(de)) L.push(op(k, { ...x, cliente: r.nome }));
   if (ent === "contratos" && antes) for (const k of LIGADOS) for (const x of bruto[k]) if (antes.numero && x.contrato === antes.numero) {
     const y = { ...x, contrato: r.numero, cliente: x.cliente === antes.cliente ? r.cliente : x.cliente };
@@ -493,8 +572,9 @@ export function lancar(r, vezes, fixa) { const n = fixa ? 12 : Math.max(1, Math.
 export const daSerie = (p) => (p.serie ? db.parcelas.filter((x) => x.serie === p.serie && !x.pago && x.vencimento >= p.vencimento) : []);
 export const semTarefa = () => vendidos().filter((c) => c.numero && c.status !== "Finalizado" && !bruto.producao.some((t) => t.contrato === c.numero));
 export const sincronizar = () => gravar(semTarefa().map((c) => tarefa(c)));
-// Cadência: o próximo contato vencido de um orçamento, conforme os dias na etapa.
-export function proximoContato(o) { const L = cfg.cadencias.filter((x) => x.etapa === o.etapa).sort((a, b) => a.dias - b.dias), c = L[o.feitas || 0]; if (!c) return null; const d = somaDias(o.desde || o.criado || hoje(), Number(c.dias) || 0); return { ...c, data: d, vencido: d <= hoje() }; }
+// O próximo contato de um orçamento: o retorno que a pessoa marcou ou, sem ele, a sequência da etapa.
+// A sequência de fábrica só vale para pedidos dos últimos 30 dias, para não cobrar retorno de coisa antiga.
+export function proximoContato(o) { if (["Fechado", "Perdido"].includes(o.etapa)) return null; if (o.retorno) return { nome: "Retorno combinado", texto: "Olá {cliente}! Tudo bem? Combinamos de falar hoje sobre o seu {tipo}. {empresa}", data: o.retorno, vencido: o.retorno <= hoje(), marcado: 1 }; const velho = (o.desde || o.criado || hoje()) < somaDias(hoje(), -30), L = cfg.cadencias.filter((x) => x.etapa === o.etapa && !(x.auto && velho)).sort((a, b) => a.dias - b.dias), c = L[o.feitas || 0]; if (!c) return null; const d = somaDias(o.desde || o.criado || hoje(), Number(c.dias) || 0); return { ...c, data: d, vencido: d <= hoje() }; }
 // Monta um documento: linhas que começam com "?" só ficam quando há dado para elas; valores de uma linha não viram linhas novas.
 // Etiquetas no começo da linha dizem quando ela entra. Do serviço: [foto], [video], [sofoto], [sovideo], [fotoevideo]. Do evento: [casamento], [15anos], [outros]. Com duas etiquetas, as duas precisam valer.
 const ETIQUETA = /^(\s*)((?:\[(?:foto|video|sofoto|sovideo|fotoevideo|casamento|15anos|outros)\] ?)+)/;
@@ -505,7 +585,9 @@ function porCaso(t, perfil, evento) {
   if (!temEtiqueta(t)) return String(t || ""); const f = perfil !== "filme", v = perfil !== "foto", vale = { foto: f, video: v, sofoto: f && !v, sovideo: v && !f, fotoevideo: f && v, [evento || "casamento"]: true }, n = {};
   return t.split("\n").filter((l) => { const m = l.match(ETIQUETA); return !m || m[2].match(/\w+/g).every((k) => vale[k]); }).map((l) => l.replace(ETIQUETA, "$1").replace(/^(\s*\??(?::\w+[!+]?:\s*)?)(\d+)\.\d+(?= )/, (m, a, c) => `${a}${c}.${(n[c] = (n[c] || 0) + 1)}`)).join("\n");   // refaz 1.1, 1.2… sem buracos
 }
-export const perfilDe = (ct) => Object.keys(PERFIS).find((k) => PERFIS[k] === ct?.servico) || cfg.perfil;
+export const perfilDe = (ct) => Object.keys(PERFIS).find((k) => PERFIS[k] === servicoDito(ct)) || cfg.perfil;
+// Contratos antigos guardaram o serviço com "Só" na frente.
+export const servicoDito = (ct) => { const s = String(ct?.servico || "").replace(/^Só /, ""); return s && s[0].toUpperCase() + s.slice(1); };
 export const montarTexto = (t, d) => trocarTexto(porCaso(t, d.perfil, d.evento).split("\n").filter((l) => !/^\s*\?/.test(l) || (l.match(/\{(\w+)\}/g) || []).every((k) => d[k.slice(1, -1)])).map((l) => l.replace(/^(\s*)\?/, "$1")).join("\n"), Object.fromEntries(Object.entries(d).map(([k, v]) => [k, ["parcelas", "parcelas_lista", "inclui"].includes(k) ? v : String(v ?? "").replace(/\s*\n\s*/g, " ")])));
 export const trocarTexto = (t, d) => String(t || "").replace(/\{(\w+)\}/g, (m, k) => (k in d ? d[k] || "________" : m));
 

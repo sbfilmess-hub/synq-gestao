@@ -1,8 +1,9 @@
 // Área do cliente, pedido de alteração e avaliação, do lado da empresa.
-import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, nomeItem, proximoContato, aoSair } from "./nucleo.js?v=24";
-import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=24";
-import { linkG, pronta, situacaoG, capaG } from "./galeria.js?v=24";
-import { fonte, enviarLink, verContrato, abrir } from "./fichas.js?v=24";
+import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, comVisual, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, mostra, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, proximoContato, aoSair } from "./nucleo.js?v=25";
+import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=25";
+import { linkG, pronta, situacaoG, capaG } from "./galeria.js?v=25";
+import { verPedido } from "./pedido.js?v=25";
+import { fonte, enviarLink, verContrato, abrir } from "./fichas.js?v=25";
 
 export const ehAlteracao = (t) => String(t.id).startsWith("alt");
 const linkArea = (ct) => linkDe("publico.html?c=" + ct.portal);
@@ -16,7 +17,7 @@ export const entregueEm = (ct) => { const T = tarefasDe(ct), g = temGaleria() &&
 export function montar(ct) {
   const g = temGaleria() && galeriaDe(ct), T = tarefasDe(ct).filter((t) => !ehAlteracao(t)), falta = T.find((t) => !ehFinal(t.etapa)), alt = ct.revisao && tarefasDe(ct).find((t) => t.id === "alt" + ct.revisao.token), P = parcelasDe(ct).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
   return JSON.parse(JSON.stringify({
-    empresa: sess.empresa.id, nomeEmpresa: cfg.empresa, logo: cfg.logo || "", recebe: cfg.pixNome || cfg.empresa, contato: zap(cfg.telefone).replace(/\D/g, ""), cliente: ct.cliente, titulo: ct.titulo || ct.cliente, tipo: ct.tipo || "", data: ct.data || "", hora: ct.hora || "", local: ct.local || "", numero: ct.numero || "", fechado: ct.fechado || "", entrega: ct.entrega || "", perfil: perfilDe(ct) || "ambos", fim: ct.status === "Finalizado",
+    empresa: sess.empresa.id, nomeEmpresa: cfg.empresa, logo: cfg.logo || "", ...comVisual(), recebe: cfg.pixNome || cfg.empresa, contato: zap(cfg.telefone).replace(/\D/g, ""), cliente: ct.cliente, titulo: ct.titulo || ct.cliente, tipo: ct.tipo || "", data: ct.data || "", hora: ct.hora || "", local: ct.local || "", numero: ct.numero || "", fechado: ct.fechado || "", entrega: ct.entrega || "", perfil: perfilDe(ct) || "ambos", fim: ct.status === "Finalizado",
     edicao: { etapa: falta?.etapa || "", ok: T.length > 0 && !falta },
     docs: db.documentos.filter((x) => x.contrato === ct.numero && ["Enviado", "Assinado"].includes(x.status)).map((x) => ({ t: x.titulo, s: x.status === "Assinado" ? "assinado" : "assinar", d: x.assinado || x.enviado || "", k: x.token || "" })),
     parcelas: ct.portalSemValores ? [] : P.slice(0, 150).map((p) => ({ n: p.descricao || "Parcela", v: p.vencimento || "", r: p.valor, p: p.pago || "", x: p.pago ? "" : pixCodigo(p.valor) })),
@@ -58,7 +59,7 @@ const liberar = async (ct, so) => { let t; if (await tentar(async () => { t = aw
 export const pedirNota = async (ct) => { let t = !ct.avaliacao && ct.avalia?.token; if (!t && !await tentar(async () => { t = await pedirAvaliacao(ct); })) return; enviar(ct, linkDe("publico.html?t=" + t), "msgAvaliacao", "Pedir avaliação", "O cliente dá a nota, escreve como foi e pode indicar amigos. As indicações entram sozinhas em Orçamentos."); };
 export const estrelas = (n) => h("span", { class: "nota", role: "img", "aria-label": `${n} de 5` }, "★".repeat(n), h("i", {}, "★".repeat(5 - n)));
 const linha = (t, sub, ...b) => h("div", { class: "linha" }, h("span", {}, t, sub && h("small", {}, sub)), h("span", { class: "dir" }, b));
-function historico(ct) { janela("Pedidos do cliente", [...(ct.revisoes || []), ct.revisao].filter((r) => r && r.status !== "aberto").reverse().map((r) => h("section", { class: "pedido1" }, h("h3", {}, r.status === "aprovado" ? "Aprovado" : `Pedido ${r.rodada || 1}`, h("small", {}, [r.nome, diaDe(r.quando || r.em)].filter(Boolean).join(" · "))), (r.itens || []).map((x) => h("div", { class: "linha" }, h("span", {}, x.x, h("small", {}, nomeItem(x))))), r.obs && h("p", { class: "pre" }, r.obs)))); }
+const historico = (ct) => verPedido({ ct });
 
 export function secaoCliente(ct) {
   const g = temGaleria() && galeriaDe(ct), r = ct.revisao, a = ct.avaliacao, alt = r && db.producao.find((t) => t.id === "alt" + r.token), n = (r?.itens?.length || 0) + (r?.obs ? 1 : 0), ja = (!!r && r.status !== "aberto") || ct.revisoes?.length > 0;
@@ -68,22 +69,22 @@ export function secaoCliente(ct) {
       bt("Desativar", async () => { if (await perguntar("Desativar a área do cliente?", "O link para de funcionar na hora. Se precisar, você cria outro depois.", "Desativar", "x")) tentar(async () => { await portais.apagar(ct.portal); await salvarReg("contratos", { ...ct, portal: "", portalEm: "" }, ct); }, "Link desativado."); }, "x"))
       : linha("Tudo em um link só", "Contrato, parcelas, andamento da edição e galeria, sem senha.", bt("Criar link", () => criarArea(ct), "p", "link")),
     temGaleria() && linha(["Alterações ", r && selo(...({ aberto: [r.soAprovar ? "Esperando aprovação" : "Esperando o cliente", "a"], alterar: [alt && ehFinal(alt.etapa) ? "Alterações feitas" : "Alterações pedidas", alt && ehFinal(alt.etapa) ? "b" : "r"], aprovado: ["Aprovado", "v"] }[r.status]))],
-      !g || !pronta(g) ? "Monte a galeria primeiro para o cliente poder comentar." : !r ? "O cliente comenta no minuto exato e envia um pedido só." : r.status === "aberto" ? `Liberado em ${dia(r.em)}.` : r.status === "aprovado" ? `Por ${r.nome || ct.cliente}, em ${diaDe(r.quando)}.` : `${n} ${n === 1 ? "item" : "itens"}${alt ? `, prazo ${dia(alt.vencimento)}` : ""}.`,
-      ja && bt("Ver pedidos", () => historico(ct)), g && pronta(g) && [
+      !g || !pronta(g) ? "Monte a galeria primeiro para o cliente poder comentar." : !r ? "O cliente comenta no quadro exato e envia um pedido só." : r.status === "aberto" ? `Liberado em ${dia(r.em)}.` : r.status === "aprovado" ? `Por ${r.nome || ct.cliente}, em ${diaDe(r.quando)}.` : `${n} ${n === 1 ? "item" : "itens"}${alt ? `, prazo ${dia(alt.vencimento)}` : ""}.`,
+      ja && bt(r?.status === "alterar" ? "Ver pedido" : "Ver pedidos", () => historico(ct)), g && pronta(g) && [
         !r && bt("Liberar pedido", () => liberar(ct), "p", "zap"),
         r?.status === "aberto" && [bt("Encerrar", async () => { if (await perguntar("Encerrar este pedido?", "O link de alterações para de funcionar. Os comentários que o cliente ainda não enviou se perdem.", "Encerrar", "x")) tentar(() => fecharRevisao(ct), "Pedido encerrado."); }, "x"), bt("Enviar link", () => mandarPedido(ct), "p", "zap")],
         r?.status === "alterar" && [alt && bt("Abrir tarefa", () => abrir("producao", alt)), bt("Liberar outro pedido", async () => { if (await perguntar("Liberar outro pedido de alterações?", "No modelo de contrato, o cliente tem um pedido. Libere outro só se vocês combinaram.", "Liberar")) liberar(ct); }), bt("Nova versão pronta", () => liberar(ct, true), "p", "zap")],
         r?.status === "aprovado" && bt("Liberar outro pedido", async () => { if (await perguntar("Liberar outro pedido de alterações?", "O cliente já aprovou a entrega. Libere outro só se vocês combinaram.", "Liberar")) liberar(ct); })]),
-    linha(["Avaliação ", a && estrelas(a.nota)], a ? [a.texto || "Sem comentário.", a.indicacoes ? ` Indicou ${a.indicacoes}.` : ""].join("") : ct.avalia ? `Pedida em ${dia(ct.avalia.em)}. Esperando o cliente.` : "Peça depois da entrega, com indicação de amigos junto.",
+    (a || ct.avalia || mostra("avaliacoes")) && linha(["Avaliação ", a && estrelas(a.nota)], a ? [a.texto || "Sem comentário.", a.indicacoes ? ` Indicou ${a.indicacoes}.` : ""].join("") : ct.avalia ? `Pedida em ${dia(ct.avalia.em)}. Esperando o cliente.` : "Peça depois da entrega, com indicação de amigos junto.",
       a ? a.texto && bt("Copiar", () => copiar(a.texto), "", "copiar") : bt(ct.avalia ? "Enviar de novo" : "Pedir avaliação", () => pedirNota(ct), entregueEm(ct) ? "p" : "", "zap")));
 }
 
 /* ---------- avisos e tela de avaliações ---------- */
-export const paraAvaliar = () => vendidos().map((ct) => [ct, !ct.avalia && !ct.avaliacao && entregueEm(ct)]).filter(([, d]) => d && d <= hoje() && d >= somaDias(hoje(), -60)).sort((a, b) => b[1].localeCompare(a[1]));
+export const paraAvaliar = () => (mostra("avaliacoes") ? vendidos() : []).map((ct) => [ct, !ct.avalia && !ct.avaliacao && entregueEm(ct)]).filter(([, d]) => d && d <= hoje() && d >= somaDias(hoje(), -60)).sort((a, b) => b[1].localeCompare(a[1]));
 export const avisosCliente = () => [
-  ...vendidos().filter((c) => c.revisao?.status === "alterar").map((c) => [c, db.producao.find((t) => t.id === "alt" + c.revisao.token)]).filter(([, t]) => t && !ehFinal(t.etapa)).map(([c, t]) => ["lapis", `Alterações pedidas: ${c.cliente}`, `prazo ${dia(t.vencimento)}`, () => verContrato(c.id)]),
-  ...vendidos().filter((c) => c.revisao?.status === "aprovado" && c.status !== "Finalizado" && tarefasDe(c).some((t) => !ehFinal(t.etapa))).map((c) => ["ok", `Aprovado: ${c.cliente}`, "falta a entrega final", () => verContrato(c.id)]),
-  ...paraAvaliar().slice(0, 5).map(([c, d]) => ["coroa", `Peça a avaliação: ${c.cliente}`, `entregue em ${dia(d)}`, () => pedirNota(c)]),
+  ...vendidos().filter((c) => c.revisao?.status === "alterar").map((c) => [c, db.producao.find((t) => t.id === "alt" + c.revisao.token)]).filter(([, t]) => t && !ehFinal(t.etapa)).map(([c, t]) => ["lapis", `Alterações pedidas: ${c.cliente}`, `prazo ${dia(t.vencimento)}`, () => verPedido({ ct: c }), "Ver pedido"]),
+  ...vendidos().filter((c) => c.revisao?.status === "aprovado" && c.status !== "Finalizado" && tarefasDe(c).some((t) => !ehFinal(t.etapa))).map((c) => ["ok", `Aprovado: ${c.cliente}`, "falta a entrega final", () => verContrato(c.id), "Abrir"]),
+  ...paraAvaliar().slice(0, 5).map(([c, d]) => ["coroa", `Peça a avaliação: ${c.cliente}`, `entregue em ${dia(d)}`, () => pedirNota(c), "Pedir"]),
 ];
 export function telaAvaliacoes(topo, kpis, bloco) {
   const L = vendidos().filter((c) => c.avaliacao).sort((a, b) => String(b.avaliacao.quando).localeCompare(String(a.avaliacao.quando))), P = paraAvaliar(), E = vendidos().filter((c) => c.avalia && !c.avaliacao), I = db.orcamentos.filter((o) => String(o.id).startsWith("ind")), F = I.filter((o) => o.etapa === "Fechado");

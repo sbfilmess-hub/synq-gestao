@@ -1,18 +1,22 @@
 // Ajuda dentro do sistema: respostas curtas e o caminho para falar com o suporte.
-import { h, sess, gere, temGaleria } from "./nucleo.js?v=24";
-import { janela, copiar, bt } from "./ui.js?v=24";
+import { h, sess, gere, temGaleria } from "./nucleo.js?v=25";
+import { janela, copiar, bt } from "./ui.js?v=25";
 export const SUPORTE = "suporte@synqgestao.com.br";
 export const escrever = (assunto) => `mailto:${SUPORTE}?subject=${encodeURIComponent(assunto + (sess.empresa ? " · " + sess.empresa.nome : ""))}`;
 const DUVIDAS = () => [
   gere() && ["Por onde começo?", "No Início, siga a lista “Deixe tudo pronto para usar”. Ela leva aos dados da empresa, produtos, Pix, assinatura e modelo de contrato."],
+  gere() && ["Como coloco a cara da minha empresa?", "Em Configurações, em Sua marca. Escolha logotipo, cor, letra e fundo, e veja na hora como ficam o contrato, a área do cliente e a galeria. O que você salvar vale também para os links já enviados."],
+  gere() && ["De onde vêm a cidade e o endereço do contrato?", "De Configurações, em Dados da empresa. Os dados da empresa entram sozinhos nas cláusulas, no foro e no fechamento dos contratos novos."],
+  gere() && ["Como mudo uma cláusula?", "Em Contratos digitais, abra Modelos e toque em editar. Toque na cláusula, escreva e salve. Dá para mudar a ordem, tirar, incluir outras e voltar ao original."],
+  gere() && ["Mudei de ramo. O que faço?", "Em Configurações, em Ramo e menu. O menu e os modelos de contrato passam a mostrar o que você faz agora. Nada do que já existe é apagado."],
   gere() && ["Como envio um contrato para assinar?", "Crie o contrato em Contratos fechados, abra e gere o documento. Confira o texto, assine e envie o link. O cliente assina pelo celular, sem criar conta."],
   gere() && ["O que é a área do cliente?", "É um link só, onde o cliente acompanha contrato, parcelas, etapas e entrega. Você cria e envia pelo contrato."],
-  gere() && temGaleria() && ["Onde ficam as fotos e os filmes?", "No Google Drive da sua empresa. Conecte em Configurações, aba Google Drive. O sistema só enxerga os arquivos que ele mesmo criou."],
+  gere() && temGaleria() && ["Onde ficam as fotos e os filmes?", "No Google Drive da sua empresa. Conecte em Configurações, em Google Drive. O sistema só enxerga os arquivos que ele mesmo criou."],
   gere() && ["Apaguei algo sem querer. E agora?", "Abra a Lixeira, no menu, e toque em restaurar. Só some de vez o que você apagar de dentro dela."],
-  sess.papel === "dono" && ["Como coloco minha equipe?", "Em Configurações, aba Equipe, toque em Convidar pessoa. Quem entra como Produção vê só agenda e tarefas, sem valores nem contratos."],
+  sess.papel === "dono" && ["Como coloco minha equipe?", "Em Configurações, em Equipe, toque em Convidar pessoa. Quem entra como Produção vê só agenda e tarefas, sem valores nem contratos."],
   ["Esqueci minha senha", "Na tela de entrada, escreva seu e-mail e toque em “Esqueci a senha”. Confira também a caixa de spam."],
   ["Perdi o celular da verificação em duas etapas", "Se você ligou um segundo aparelho, entre por ele. Se não, escreva para o suporte usando o e-mail da sua conta."],
   ["Aparece que estou sem internet", "Dá para consultar, mas nada é salvo até a conexão voltar. Quando voltar, repita o que não foi gravado."],
-  gere() && ["Como guardo uma cópia dos meus dados?", "Em Configurações, aba Segurança e dados. Baixe quando quiser ou deixe a cópia diária ir para o seu Google Drive."],
+  gere() && ["Como guardo uma cópia dos meus dados?", "Em Configurações, em Segurança e dados. Baixe quando quiser ou deixe a cópia diária ir para o seu Google Drive."],
 ].filter(Boolean);
-export const abrirAjuda = () => janela("Ajuda", h("div", { class: "alto duvidas" }, DUVIDAS().map(([p, r]) => h("details", { name: "duvida" }, h("summary", {}, p), h("p", {}, r)))), h("p", { class: "txt" }, "Não achou? Escreva contando o que tentou fazer e o que apareceu na tela. Não envie senhas."), h("div", { class: "pe" }, bt("Copiar e-mail", () => copiar(SUPORTE, "E-mail do suporte copiado."), "vai"), h("a", { class: "bt p", href: escrever("Ajuda") }, "Escrever para o suporte")));
+export const abrirAjuda = () => janela("Ajuda", h("div", { class: "alto duvidas" }, DUVIDAS().map(([p, r]) => h("details", { name: "duvida" }, h("summary", {}, p), h("p", {}, r)))), h("p", { class: "txt" }, "Não achou? Converse com o suporte por aqui mesmo. Conte o que tentou fazer e o que apareceu na tela."), h("div", { class: "pe" }, bt("Copiar e-mail", () => copiar(SUPORTE, "E-mail do suporte copiado."), "vai"), sess.admin ? null : h("a", { class: "bt p", href: "#/suporte" }, "Conversar com o suporte")));

@@ -27,10 +27,20 @@ service cloud.firestore {
       return d.get('empresa', '') is string && d.get('empresa', '') != '' && d.empresa != 'sbfilmes'
         && gere(d.empresa) && ativa(d.empresa)
         && d.galleryId is string && d.galleryId.matches('emp_' + d.empresa + '_[A-Za-z0-9]+')
-        && d.keys().hasOnly(['galleryId', 'empresa', 'marca', 'coupleName', 'date', 'venue', 'message', 'heroId', 'heroBackground', 'heroCover', 'heroStart', 'galleryPassword', 'videos', 'fotos', 'escolha', 'semBaixar', 'fechado', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['galleryId', 'empresa', 'marca', 'coupleName', 'date', 'venue', 'message', 'heroId', 'heroBackground', 'heroCover', 'heroStart', 'galleryPassword', 'videos', 'fotos', 'escolha', 'semBaixar', 'fechado', 'visual', 'createdAt', 'updatedAt'])
+        && visualCerto(d)
         && d.get('galleryPassword', '') == ''   // a senha nunca fica legível no link: com senha, o conteúdo vai criptografado em "fechado"
         && d.marca is string && d.marca.size() <= 120 && d.videos is list && d.videos.size() <= 100
         && d.get('fotos', '') is string && d.get('fotos', '').size() <= 600000 && d.get('escolha', 0) is number && d.get('semBaixar', false) is bool;
+    }
+
+    // Identidade da empresa nas páginas do cliente: só estes campos, com tamanho limitado.
+    function visualCerto(d) {
+      return !('visual' in d) || (d.visual is map
+        && d.visual.keys().hasOnly(['cor', 'letra', 'tema', 'capa', 'canto', 'saud', 'frase', 'site', 'insta', 'foto', 'logo'])
+        && curto(d.visual, 'cor', 7) && curto(d.visual, 'letra', 20) && curto(d.visual, 'tema', 10) && curto(d.visual, 'capa', 20) && curto(d.visual, 'canto', 10)
+        && curto(d.visual, 'saud', 200) && curto(d.visual, 'frase', 120) && curto(d.visual, 'site', 120) && curto(d.visual, 'insta', 80)
+        && curto(d.visual, 'foto', 130000) && curto(d.visual, 'logo', 300000));
     }
 
     // Favoritos dos filmes salvos por galeria (apenas para tokens ativos, schema estrito).
@@ -146,6 +156,50 @@ service cloud.firestore {
       }
     }
 
+    // Conversas com o suporte. O endereço é o da empresa (dono e gestores) ou empresa_pessoa (quem é da produção, em particular).
+    // Funciona mesmo com o plano vencido: é por aqui que a empresa pede ajuda para renovar.
+    function empresaDaConversa(c) { return c.split('_')[0]; }
+    function minhaConversa(c) {
+      return signedIn() && !isAnon() && ((c == empresaDaConversa(c) && gere(c)) || (c == empresaDaConversa(c) + '_' + request.auth.uid && ehMembro(empresaDaConversa(c))));
+    }
+    // Resumo e mensagem entram juntos, uma por vez, com a hora do servidor e o nome de quem está mesmo escrevendo.
+    function resumoCerto(c, d) {
+      return d.de == 'empresa' && d.quando == request.time && d.lidoEmp == request.time && d.naoEmp == 0 && d.situacao == 'aberta'
+        && d.nome == empresaDe(empresaDaConversa(c)).nome
+        && d.pessoa == get(/databases/$(database)/documents/empresas/$(empresaDaConversa(c))/membros/$(request.auth.uid)).data.nome
+        && d.texto is string && d.texto.size() <= 140 && d.tipo is string && d.tipo.size() <= 20 && d.ultima is string && d.ultima.size() <= 40
+        && !exists(/databases/$(database)/documents/conversas/$(c)/mensagens/$(d.ultima)) && existsAfter(/databases/$(database)/documents/conversas/$(c)/mensagens/$(d.ultima));
+    }
+    match /conversas/{c} {
+      allow get: if isAdmin() || minhaConversa(c);
+      allow list, delete: if isAdmin();
+      allow create: if isAdmin() || (minhaConversa(c) && request.resource.data.naoSup == 1 && resumoCerto(c, request.resource.data)
+        && request.resource.data.keys().hasOnly(['nome', 'pessoa', 'tipo', 'texto', 'de', 'situacao', 'quando', 'ultima', 'naoSup', 'naoEmp', 'lidoEmp']));
+      allow update: if isAdmin()
+        || (minhaConversa(c) && request.time > resource.data.quando + duration.value(1, 's') && resumoCerto(c, request.resource.data)
+            && request.resource.data.naoSup == resource.data.naoSup + 1
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'pessoa', 'tipo', 'texto', 'de', 'situacao', 'quando', 'ultima', 'naoSup', 'naoEmp', 'lidoEmp']))
+        // Marcar como lida não mexe em mais nada.
+        || (minhaConversa(c) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['naoEmp', 'lidoEmp'])
+            && request.resource.data.naoEmp == 0 && request.resource.data.lidoEmp == request.time);
+
+      match /mensagens/{m} {
+        allow read: if isAdmin() || minhaConversa(c);
+        allow create: if request.resource.data.keys().hasOnly(['de', 'uid', 'nome', 'texto', 'tipo', 'imagem', 'onde', 'quando'])
+          && request.resource.data.uid == request.auth.uid && request.resource.data.quando == request.time
+          && request.resource.data.texto is string && request.resource.data.texto.size() <= 4000
+          && request.resource.data.imagem is string && request.resource.data.imagem.size() <= 300000
+          && request.resource.data.texto.size() + request.resource.data.imagem.size() > 0
+          && request.resource.data.tipo is string && request.resource.data.tipo.size() <= 20 && request.resource.data.onde is string && request.resource.data.onde.size() <= 200
+          && (isAdmin() || (request.resource.data.de == 'empresa' && minhaConversa(c)
+            && getAfter(/databases/$(database)/documents/conversas/$(c)).data.ultima == m
+            && getAfter(/databases/$(database)/documents/conversas/$(c)).data.quando == request.time
+            && request.resource.data.nome == getAfter(/databases/$(database)/documents/conversas/$(c)).data.pessoa));
+        allow update: if false;   // ninguém reescreve o que já foi dito
+        allow delete: if isAdmin();
+      }
+    }
+
     // Contatos, valores e pagamentos das assinaturas: só quem administra a plataforma lê e grava.
     match /negocio/{id} {
       allow read, write: if isAdmin();
@@ -234,7 +288,8 @@ service cloud.firestore {
     }
     function portalCerto(d) {
       return d.empresa is string && gere(d.empresa) && ativa(d.empresa)
-        && d.keys().hasOnly(['empresa', 'nomeEmpresa', 'logo', 'recebe', 'contato', 'cliente', 'titulo', 'tipo', 'data', 'hora', 'local', 'numero', 'fechado', 'entrega', 'perfil', 'fim', 'edicao', 'docs', 'parcelas', 'gal', 'rev', 'aval', 'expira', 'atualizado'])
+        && d.keys().hasOnly(['empresa', 'nomeEmpresa', 'logo', 'recebe', 'contato', 'cliente', 'titulo', 'tipo', 'data', 'hora', 'local', 'numero', 'fechado', 'entrega', 'perfil', 'fim', 'edicao', 'docs', 'parcelas', 'gal', 'rev', 'aval', 'visual', 'expira', 'atualizado'])
+        && visualCerto(d)
         && d.nomeEmpresa is string && d.nomeEmpresa.size() <= 200 && d.docs is list && d.parcelas is list && d.parcelas.size() <= 150
         && d.expira is timestamp && d.expira < request.time + duration.value(3660, 'd');
     }

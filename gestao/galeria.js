@@ -1,21 +1,20 @@
 // Galeria de fotos e filmes dentro do sistema: ficha, editor, envio ao Drive, prévia e link do cliente.
-import { DEMO, $, h, hoje, dia, norm, cfg, colunas, ehFinal, db, vendidos, salvarReg, trocarTexto, novoId, galeria, contratoDaGaleria, ligarGaleria, tarefasDe, temGaleria, zap, daCasa, salvarCfg, faz, coisas } from "./nucleo.js?v=24";
-import { ic, selo, toast, tentar, bt, bi, fechar, janela, perguntar, campo, cp, secao, copiar } from "./ui.js?v=24";
-import { ficha, cab, dado, dados, fonte, verContrato } from "./fichas.js?v=24";
+import { DEMO, $, h, hoje, dia, norm, cfg, colunas, ehFinal, db, vendidos, salvarReg, trocarTexto, novoId, galeria, contratoDaGaleria, ligarGaleria, tarefasDe, temGaleria, zap, daCasa, salvarCfg, faz, coisas, titulosFilme, jeitoDe, ramoDe } from "./nucleo.js?v=25";
+import { ic, selo, toast, tentar, bt, bi, fechar, janela, perguntar, campo, cp, secao, copiar } from "./ui.js?v=25";
+import { ficha, cab, dado, dados, fonte, verContrato } from "./fichas.js?v=25";
 import { googleDriveConfig } from "../firebase-config.js";
-import { MAX_FOTOS, lerFotos, textoFotos, porNome, urlFoto, gradeFotos, abrirFoto } from "../fotos.js?v=61";
-import { estadoDrive, connectGoogleDrive, desligarDrive, loadGisScript, quandoPedir, fmtBytes } from "./drive.js?v=24";
-import { criarLeve, pesado } from "./leve.js?v=24";
+import { MAX_FOTOS, lerFotos, textoFotos, porNome, urlFoto, gradeFotos, abrirFoto } from "../fotos.js?v=62";
+import { estadoDrive, connectGoogleDrive, desligarDrive, loadGisScript, quandoPedir, fmtBytes } from "./drive.js?v=25";
+import { criarLeve, pesado } from "./leve.js?v=25";
 
-const TIPOS = ["Filme Completo", "Teaser", "Cerimônia na Íntegra", "Pré-Wedding", "Same Day", "Making Of", "Festa", "Recepção", "Votos", "Trailer"];
-const pasta = () => import("./drive.js?v=24");
+const pasta = () => import("./drive.js?v=25");
 
 /* ---------- links ---------- */
-const seguro = (u) => { u = String(u || "").trim(); return /^https:\/\//i.test(u) || (DEMO && u.startsWith("blob:")) ? u : ""; };
+const seguro = (u) => { u = String(u || "").trim(); return /^https:\/\//i.test(u) || (DEMO && (u.startsWith("blob:") || u.startsWith(location.origin + "/"))) ? u : ""; };
 export function lerVideo(u) {
   u = String(u || "").trim(); const m = u.match(/(?:drive\.google\.com\/(?:file\/d\/|open\?(?:.*&)?id=|uc\?(?:.*&)?id=)|drive\.usercontent\.google\.com\/download\?(?:.*&)?id=)([A-Za-z0-9_-]{20,})/);
   if (m) return { onde: "Drive", id: m[1] };
-  return /^https:\/\/.+\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(u) || (DEMO && u.startsWith("blob:")) ? { onde: "Arquivo", id: u } : null;
+  return /^https:\/\/.+\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(u) || (DEMO && (u.startsWith("blob:") || u.startsWith(location.origin + "/"))) ? { onde: "Arquivo", id: u } : null;
 }
 const doDrive = (u) => lerVideo(u)?.onde === "Drive" ? lerVideo(u).id : (String(u || "").match(/googleusercontent\.com\/d\/([A-Za-z0-9_-]{20,})/) || String(u || "").match(/drive\.google\.com\/(?:thumbnail|uc)\?(?:.*&)?id=([A-Za-z0-9_-]{20,})/) || [])[1] || "";
 export const lerFundo = (u) => (String(u || "").trim().match(/^(?:https?:\/\/)?(?:(?:www\.|m\.)?youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/i) || [])[1] || "";
@@ -30,7 +29,7 @@ export const capaG = (g, w = 900) => foto(g.heroCover, w) || capaV(destaque(g), 
 // "3 filmes · 240 fotos"
 export const resumoG = (g) => { const v = filmesDe(g).length, f = g.fotos ? g.fotos.split("\n").length : 0; return [f && (f === 1 ? "1 foto" : `${f} fotos`), v && quantos(v)].filter(Boolean).join(" · ") || "vazia"; };
 const fundo = (u) => (u ? `background-image:url("${u.replace(/["\\\n\r]/g, "")}")` : "");
-const toca = (v) => { const p = lerVideo(v.url); return !p ? "" : p.onde === "Arquivo" ? p.id : `https://www.googleapis.com/drive/v3/files/${p.id}?alt=media&key=${googleDriveConfig.apiKey}`; };
+export const toca = (v) => { const p = lerVideo(v.url); return !p ? "" : p.onde === "Arquivo" ? p.id : `https://www.googleapis.com/drive/v3/files/${p.id}?alt=media&key=${googleDriveConfig.apiKey}`; };
 const baixa = (v) => { const p = lerVideo(v.download || v.url); return p?.onde === "Drive" ? `https://drive.usercontent.google.com/download?id=${p.id}&export=download&confirm=t` : seguro(v.download || v.url); };
 export const linkG = (g) => (g.shareToken ? new URL("../", location.href.split(/[?#]/)[0]).href + (daCasa() ? "" : "filmes.html" + (DEMO ? "?demo=1" : "")) + "#" + g.shareToken : "");
 // As galerias antigas não têm o campo "enviada": com filme, já contam como no ar.
@@ -48,8 +47,9 @@ const conferir = (v) => new Promise((ok) => {
   const e = h("video", { preload: "metadata", muted: true }), fim = (x) => { clearTimeout(t); e.removeAttribute("src"); e.load(); ok(x); }, t = setTimeout(() => fim({ erro: "Demorou demais para responder." }), 15000);
   e.onloadedmetadata = async () => fim({ dura: (await pasta()).formatDurationText(e.duration) }); e.onerror = async () => { e.onerror = null; const erro = await motivo(v); fim({ erro }); }; e.src = toca(v);
 });
-export function tocar(v) {
-  const av = h("p", { class: "alerta", hidden: true }), e = h("video", { src: toca(v), controls: true, autoplay: true, playsinline: true, onerror: async () => { av.hidden = false; av.textContent = await motivo(v); } }), d = janela(v.title || "Filme", h("div", { class: "cine" }, e), av);
+// Com um instante, abre parado naquele quadro.
+export function tocar(v, em = -1) {
+  const av = h("p", { class: "alerta", hidden: true }), e = h("video", { src: toca(v), controls: true, autoplay: em < 0, preload: "auto", onloadedmetadata: () => { if (em >= 0) e.currentTime = Math.min(em, e.duration || em); }, playsinline: true, onerror: async () => { av.hidden = false; av.textContent = await motivo(v); } }), d = janela(v.title || "Filme", h("div", { class: "cine" }, e), av);
   d.classList.add("larga"); d.addEventListener("close", () => { e.pause(); e.removeAttribute("src"); e.load(); });
 }
 
@@ -112,7 +112,7 @@ export async function enviarGaleria(g) {
   d = janela("Enviar para o cliente", h("div", { class: "linkc" }, h("input", { readonly: true, value: l, "aria-label": "Link da galeria", onfocus: (e) => e.target.select() }), bt("Copiar link", () => copiar(l, "Link copiado."), "", "copiar")), h("label", { class: "cp" }, h("span", {}, "Mensagem"), txt),
     marca.length ? h("div", { class: "marcas1" }, marca.map(([t, c]) => h("label", { class: "marca1" }, c, ` Marcar “${t.titulo}” como ${final} na Produção`))) : null,
     h("p", { class: "fraco" }, tel ? `O WhatsApp abre na conversa de ${cl.nome}.` : "Este cliente está sem telefone no cadastro: o WhatsApp vai pedir para escolher a conversa."),
-    h("div", { class: "pe" }, bt("Só marcar como enviada", feito, "", "ok"), bt("E-mail", () => abre(`mailto:${encodeURIComponent(mail)}?subject=${encodeURIComponent("Sua galeria está pronta")}&body=${encodeURIComponent(txt.value)}`), "vai", "enviar"), bt("Enviar pelo WhatsApp", () => abre((tel || "https://wa.me/") + "?text=" + encodeURIComponent(txt.value)), "p", "zap")));
+    h("div", { class: "pe" }, bt("Marcar como enviada", feito, "", "ok"), bt("E-mail", () => abre(`mailto:${encodeURIComponent(mail)}?subject=${encodeURIComponent("Sua galeria está pronta")}&body=${encodeURIComponent(txt.value)}`), "vai", "enviar"), bt("Enviar pelo WhatsApp", () => abre((tel || "https://wa.me/") + "?text=" + encodeURIComponent(txt.value)), "p", "zap")));
 }
 
 /* ---------- fotos na ficha ---------- */
@@ -129,7 +129,7 @@ export function verGaleria(id) {
   let fav = [], pesa = new Set(), d0; const g0 = db.galerias.find((x) => x.id === id); if (!g0) return toast("Esta galeria não existe mais.");
   d0 = ficha("larga gal0", (d) => {
     const g = db.galerias.find((x) => x.id === id); if (!g) return null; const L = filmesDe(g), falta = (g.videos || []).length - L.length, ct = contratoDaGaleria(g), l = linkG(g), p = destaque(g), T = tarefasDe(ct);
-    return [cab(d, g.coupleName || "Sem nome", [dia(g.date), g.venue].filter(Boolean).join(" · "), bt("Prévia", () => previa(g), "", "olho"), bt("Editar", () => formGaleria(g), "p", "lapis")),
+    return [cab(d, g.coupleName || "Sem nome", [dia(g.date), g.venue].filter(Boolean).join(" · "), bt("Prévia", () => previa(g), "", "olho"), bt("Editar", () => formGaleria(g), "", "lapis")),
       h("div", { class: "gcapa", style: fundo(capaG(g, 1600)) }, !capaG(g) && h("b", {}, g.coupleName), h("div", {}, seloG(g), p && h("button", { class: "pv2", onclick: () => tocar(p) }, ic("tocar"), p.title || "Assistir"))),
       secao("Link do cliente", l ? [h("div", { class: "linkc" }, h("input", { readonly: true, value: l, "aria-label": "Link da galeria", onfocus: (e) => e.target.select() }), bt("Copiar", () => copiar(l, "Link copiado."), "", "copiar")), h("p", { class: "fraco" }, [g.enviada && `Enviada em ${dia(g.enviada)}.`, g.galleryPassword ? "Protegida por senha." : "Abre direto, sem senha."].filter(Boolean).join(" ")),
         h("div", { class: "dir ini" }, bt("Enviar para o cliente", () => enviarGaleria(g), "p", "zap"), h("a", { class: "bt", href: l, target: "_blank", rel: "noopener" }, "Abrir página do cliente"), bt("Trocar link", async () => { if (await perguntar("Trocar o link?", "O link atual para de funcionar na hora. Você precisa mandar o novo para o cliente. As fotos e os filmes escolhidos continuam.", "Trocar link")) tentar(() => galeria.novoLink(g), "Link novo criado."); }, "", "girar"))]
@@ -159,7 +159,7 @@ export const blocoG = (ct, g) => (g ? h("div", { class: "fl" }, h("button", { cl
 /* ---------- editor ---------- */
 const dobra = (t, dica, ...k) => h("section", { class: "dobra" }, h("details", {}, h("summary", {}, h("b", {}, t), h("small", {}, dica), ic("baixo")), k));
 export function formGaleria(g = {}, ct = null, novoFilme = false, aliviar = []) {
-  const nasceu = !g.id; let atual = g.id ? g : null, capa = g.heroCover || "", heroi = g.heroId || "", F = fotosDe(g), subindo = null, fila = Promise.resolve(), enviando = 0, d; const cl = fonte(ct?.cliente), ctIni = atual ? contratoDaGaleria(atual) : ct, V = [];
+  const nasceu = !g.id; let atual = g.id ? g : null, capa = g.heroCover || "", heroi = g.heroId || "", F = fotosDe(g), subindo = null, fila = Promise.resolve(), enviando = 0, d; const cl = fonte(ct?.cliente), ctIni = atual ? contratoDaGaleria(atual) : ct, V = [], titulos = titulosFilme(ctIni?.tipo);
   const livres = vendidos().filter((x) => x.id === ctIni?.id || !db.galerias.some((y) => y.id === x.galeria)).sort((a, b) => a.cliente.localeCompare(b.cliente));
   const C = { coupleName: campo({ ob: 1 }, g.coupleName || ct?.cliente || ""), date: campo({ t: "date" }, g.date || ct?.data || ""), venue: campo({}, g.venue || ct?.local || ""), email: campo({ t: "email" }, g.email || cl.email || ""), galleryPassword: campo({ dica: "Em branco, abre direto" }, g.galleryPassword || ""), message: campo({ t: "area" }, g.message || ""), heroBackground: campo({ dica: "https://youtu.be/…" }, g.heroBackground || ""), escolha: campo({ t: "number", dica: "Em branco, sem limite" }, g.escolha || "") }, semB = h("input", { type: "checkbox", checked: !g.semBaixar });
   const cont = h("select", {}, h("option", { value: "" }, "Nenhum"), livres.map((x) => h("option", { value: x.id }, `${x.cliente} · ${x.numero}`))); cont.value = ctIni?.id || "";
@@ -268,7 +268,7 @@ export function formGaleria(g = {}, ct = null, novoFilme = false, aliviar = []) 
     l.pinta = (i) => { const p = lerVideo(l.u.value); cap.setAttribute("style", fundo(capaV({ cover: l.c.value, url: l.u.value }, 400))); cap.classList.toggle("sem", !p); r.checked = heroi === un; sobe.disabled = !i; desce.disabled = i === V.length - 1; l.ds.hidden = V.length < 2; if (p ? l.lk.parentNode !== l.op : l.lk.parentNode === l.op) p ? l.op.append(l.lk) : l.st.before(l.lk); env.replaceChildren(ic("enviar"), p ? "Trocar arquivo" : "Enviar arquivo"); leve.hidden = p?.onde !== "Drive"; };
     l.estado(); if (v.url) ehPesado(v).then((x) => { if (x && !l.cancela && l.u.value.trim() === v.url) { l.pesa = true; l.estado(); } }); return l;
   }
-  const por = (t = "", arq) => { const l = linha({ title: t }); V.push(l); arrumar(); sujo(); if (arq) enviar(l, arq); else l.u.focus(); }, titDe = (a) => TIPOS.find((t) => norm(a.name).includes(norm(t))) || (V.length ? a.name.replace(/\.\w+$/, "").slice(0, 60) : "Filme Completo"), varios = (L) => { L = L.filter((a) => a.type.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/i.test(a.name)); if (!L.length) return toast("Escolha arquivos de vídeo."); if (casal()) L.forEach((a) => por(titDe(a), a)); };
+  const por = (t = "", arq) => { const l = linha({ title: t }); V.push(l); arrumar(); sujo(); if (arq) enviar(l, arq); else l.u.focus(); }, titDe = (a) => titulos.find((t) => norm(a.name).includes(norm(t))) || (V.length ? a.name.replace(/\.\w+$/, "").slice(0, 60) : titulos[0]), varios = (L) => { L = L.filter((a) => a.type.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/i.test(a.name)); if (!L.length) return toast("Escolha arquivos de vídeo."); if (casal()) L.forEach((a) => por(titDe(a), a)); };
   // Tela de abertura
   const fc = h("button", { type: "button", class: "fl0", "aria-label": "Foto de capa", onclick: () => trocaCapa() }), bC = h("span", { class: "dir ini" }), pC = () => { fc.setAttribute("style", fundo(foto(capa, 400))); bC.replaceChildren(bt(capa ? "Trocar foto" : "Enviar foto", () => trocaCapa(), "", "foto"), ...(capa ? [bt("Usar a automática", () => { capa = ""; pC(); sujo(); }, "x")] : [])); };
   const trocaCapa = () => { const n = casal(); if (n) escolher("image/*", false, async ([a]) => { bC.replaceChildren(h("small", {}, "Enviando a foto…")); try { if (DEMO) capa = URL.createObjectURL(a); else { const m = await pasta(), { videoFolder } = await m.ensureClientVideoFolder(n, "Capa"), x = (a.name.match(/\.[A-Za-z0-9]{2,5}$/) || [".jpg"])[0].toLowerCase(), r = await m.uploadSmallImageToDrive({ blob: a, fileName: "capa" + x, folderId: videoFolder.id }); if (!r?.imageUrl) throw new Error("foto"); capa = r.imageUrl; } sujo(); toast("Foto enviada. Salve para publicar."); } catch (e) { console.error(e); toast("Não consegui enviar a foto. Tente de novo."); } pC(); }); };
@@ -282,15 +282,15 @@ export function formGaleria(g = {}, ct = null, novoFilme = false, aliviar = []) 
     fechar(d); if (nasceu) verGaleria(atual.id);
   };
   const soltar = (L) => { const i = L.filter((a) => a.type.startsWith("image/")), v = L.filter((a) => !a.type.startsWith("image/")); if (i.length) enviarFotos(i); if (v.length) varios(v); };
-  const fotos = h("section", { class: "alvo" }, h("div", { class: "bt0" }, nf, bt("Enviar fotos", () => escolher("image/jpeg,image/png,image/webp", true, enviarFotos), "p", "enviar")), pf, cf, opF);
-  const filmes = h("section", { class: "alvo" }, h("div", { class: "bt0" }, h("h3", {}, "Filmes"), h("span", { class: "dir" }, bt("Colar link", () => por(), "", "link"), bt("Enviar filmes", () => escolher("video/*", true, varios), "p", "enviar"))), h("datalist", { id: "tiposf" }, TIPOS.map((t) => h("option", { value: t }))), cx);
+  const fotos = h("section", { class: "alvo" }, h("div", { class: "bt0" }, nf, bt("Enviar fotos", () => escolher("image/jpeg,image/png,image/webp", true, enviarFotos), "", "enviar")), pf, cf, opF);
+  const filmes = h("section", { class: "alvo" }, h("div", { class: "bt0" }, h("h3", {}, "Filmes"), h("span", { class: "dir" }, bt("Colar link", () => por(), "", "link"), bt("Enviar filmes", () => escolher("video/*", true, varios), "", "enviar"))), h("datalist", { id: "tiposf" }, titulos.map((t) => h("option", { value: t }))), cx);
   for (const z of [fotos, filmes]) for (const [n, f] of [["dragover", (e) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); z.classList.add("sobre"); } }], ["dragleave", (e) => z.contains(e.relatedTarget) || z.classList.remove("sobre")], ["drop", (e) => { e.preventDefault(); z.classList.remove("sobre"); soltar([...e.dataTransfer.files]); }]]) z.addEventListener(n, f);
   // Quem só fotografa não vê a parte de filmes, e vice-versa. Um botão mostra a outra quando precisar.
   const outra = (s, tem, k, t) => { if (tem || faz(k)) return s; s.hidden = true; const b = bt(t, () => { s.hidden = false; b.remove(); }, "", "mais"); return [h("p", { class: "mais0" }, b), s]; };
   const partes = [outra(fotos, F.length, "foto", "Adicionar fotos também"), outra(filmes, V.length || novoFilme, "filme", "Adicionar filmes também")]; if (!faz("foto")) partes.reverse();
   d = janela(atual ? "Editar galeria" : "Nova galeria", h("form", { onsubmit: salvar },
-    h("section", {}, h("div", { class: "campos" }, cp("Contrato", { el: cont, in: cont }), cp("Nome do cliente ou casal *", C.coupleName))), ...partes,
-    dobra("Data, local e e-mail", "Preenchidos pelo contrato", h("div", { class: "campos" }, cp("Data do evento", C.date), cp("Local", C.venue), cp("E-mail (opcional)", C.email))),
+    h("section", {}, h("div", { class: "campos" }, cp("Contrato", { el: cont, in: cont }), cp(ramoDe(ctIni?.tipo) === "casamento" ? "Nome do cliente ou casal *" : "Nome da galeria: cliente ou projeto *", C.coupleName))), ...partes,
+    dobra("Data, local e e-mail", "Preenchidos pelo contrato", h("div", { class: "campos" }, cp(jeitoDe(ctIni?.tipo).nomeData, C.date), cp("Local", C.venue), cp("E-mail (opcional)", C.email))),
     dobra("Capa e vídeo de fundo", "Automática, se não mexer", h("div", { class: "campos" }, cp("Vídeo de fundo, link do YouTube", C.heroBackground, 1)), h("p", { class: "fraco" }, "Use um vídeo “Não listado”, sem áudio. Sem ele, aparece a foto de capa."), h("div", { class: "fl" }, fc, h("div", {}, h("b", {}, "Foto de capa"), h("small", {}, "Sem foto, usamos a imagem do filme em destaque ou a primeira foto.")), bC)),
     dobra("Senha e mensagem", "Opcionais", h("div", { class: "campos" }, cp("Senha simples (opcional)", C.galleryPassword), cp("Mensagem para o cliente (opcional)", C.message, 1))),
     h("div", { class: "pe fixo" }, bt("Prévia", () => previa(ler()), "", "olho"), bt("Cancelar", () => d.sair(), "vai"), h("button", { class: "bt p", "data-ok": true }, atual ? "Salvar" : "Criar galeria"))));

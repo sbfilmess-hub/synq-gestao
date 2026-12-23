@@ -13,12 +13,9 @@ export const lerFotos = (t, demo = false) => String(t || "").split("\n").map((s)
 export const textoFotos = (L) => L.map((f) => [f.k, f.id, f.w, f.h, f.bytes, String(f.nome).replace(/[\r\n]/g, " ").slice(0, 120)].join(",")).join("\n");
 export const porNome = (L) => { const c = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" }); return [...L].sort((a, b) => c.compare(a.nome, b.nome)); };
 
-// Paisagens desenhadas para a demonstração: nada vem de fora.
-function desenho(n, w, h) {
-  const c = [["#f4d9c3", "#d98f6c", "#7a5560"], ["#cfdcec", "#7f9cc0", "#3f5676"], ["#e9e2d2", "#a9b18b", "#5b6b51"], ["#f3dfe4", "#c99aa8", "#71566b"], ["#d8e8e4", "#86afa8", "#3e625f"], ["#efe4d8", "#bda188", "#6b5548"]][n % 6], a = (n * 37) % 60, W = w * 100, H = h * 100, y = H * (.55 + (n % 4) * .05);
-  return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="${NS}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${c[0]}"/><circle cx="${W * (.25 + (n % 5) * .13)}" cy="${y - H * .16}" r="${H * .09}" fill="#fff" opacity=".85"/><path d="M0 ${y}Q${W * .3} ${y - 40 - a} ${W * .55} ${y}T${W} ${y - 20}V${H}H0Z" fill="${c[1]}"/><path d="M0 ${y + H * .16}Q${W * .35} ${y + a} ${W * .6} ${y + H * .18}T${W} ${y + H * .1}V${H}H0Z" fill="${c[2]}"/></svg>`);
-}
-export const urlFoto = (f, w = 800) => (ehDrive(f.id) ? `https://lh3.googleusercontent.com/d/${f.id}=w${w}` : f.id.startsWith("blob:") ? f.id : desenho(+f.id.slice(5), f.w, f.h));
+// Fotos reais do casal de exemplo (Pexels, uso livre): só na demonstração.
+const exemplo = (n, w) => new URL(`gestao/img/casal/${n % 10}-${w > 1000 ? 1600 : 800}.jpg`, import.meta.url).href;
+export const urlFoto = (f, w = 800) => (ehDrive(f.id) ? `https://lh3.googleusercontent.com/d/${f.id}=w${w}` : f.id.startsWith("blob:") ? f.id : exemplo(+f.id.slice(5), w));
 export const baixaFoto = (f) => (ehDrive(f.id) ? `https://drive.usercontent.google.com/download?id=${f.id}&export=download&confirm=t` : urlFoto(f));
 const tam = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1).replace(".", ",") + " GB" : Math.max(1, Math.round(b / 1e6)) + " MB");
 

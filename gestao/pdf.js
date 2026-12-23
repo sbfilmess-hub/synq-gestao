@@ -1,6 +1,7 @@
 // PDF e impressão dos documentos. O PDF é montado aqui no aparelho, sem mandar nada para fora: o papel é desenhado numa folha A4 invisível e copiado linha a linha, com o texto selecionável.
-import { h } from "./nucleo.js?v=24";
-import { bt, fechar, janela, toast } from "./ui.js?v=24";
+import { h } from "./nucleo.js?v=25";
+import { letraPronta } from "../visual.js?v=62";
+import { bt, fechar, janela, toast } from "./ui.js?v=25";
 
 const LARG = 794, ALT = 1123, CIMA = 50, BAIXO = 66, PT = 595.28 / LARG, RAIZ = new URL("../vendor/", import.meta.url).href;
 let pronto = null;
@@ -23,28 +24,29 @@ function linhas(no, cs, base) {
     let i = a; for (const ch of m[0]) { R.setStart(no, i); i += ch.length; R.setEnd(no, i); const r = R.getClientRects()[0]; if (r) junta(ch, r, i === b && esp); }   // palavra partida em duas linhas
   }
   const f = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, x = tela(1, 1).getContext("2d"); x.font = f; const M = x.measureText("Hg"), as = M.fontBoundingBoxAscent ?? parseFloat(cs.fontSize) * .95, de = M.fontBoundingBoxDescent ?? parseFloat(cs.fontSize) * .25;
-  return L.map((l) => ({ t: "txt", s: cs.textTransform === "uppercase" ? l.s.toUpperCase() : l.s, x: l.x, w: l.w, y0: l.top, y1: l.top + l.alt, y: l.top + (l.alt - as - de) / 2 + as, tam: parseFloat(cs.fontSize), fonte: /^"?krona/i.test(cs.fontFamily) ? "krona" : "aleo", forte: Number(cs.fontWeight) > 500, c: cor(cs.color), f }));
+  return L.map((l) => ({ t: "txt", s: cs.textTransform === "uppercase" ? l.s.toUpperCase() : l.s, x: l.x, w: l.w, y0: l.top, y1: l.top + l.alt, y: l.top + (l.alt - as - de) / 2 + as, tam: parseFloat(cs.fontSize), fonte: /^"?krona/i.test(cs.fontFamily) ? "krona" : /^"?aleo/i.test(cs.fontFamily) ? "aleo" : "", forte: Number(cs.fontWeight) > 500, c: cor(cs.color), f }));
 }
 function colher(raiz) {
+  const mc = raiz.querySelector(".ctr"), hx = mc && getComputedStyle(mc).getPropertyValue("--rx1").trim(), tinta = /^#[0-9a-f]{6}$/i.test(hx) ? { r: parseInt(hx.slice(1, 3), 16), g: parseInt(hx.slice(3, 5), 16), b: parseInt(hx.slice(5, 7), 16) } : { r: 95, g: 37, b: 201 };   // as bolinhas das listas usam a cor da empresa
   const base = raiz.getBoundingClientRect(), P = [], travas = [], blocos = [], caixa = (r) => ({ x: r.left - base.left, y0: r.top - base.top, w: r.width, y1: r.bottom - base.top });
   const anda = (el, corte) => {
     const cs = getComputedStyle(el), r = caixa(el.getBoundingClientRect()); if (cs.display === "none" || cs.visibility === "hidden") return;
     const fig = el.localName === "img" || el.localName === "svg"; if (fig && !r.w) return;
-    const bg = cor(cs.backgroundColor); if (bg.a) P.push({ t: "cx", ...r, c: bg, corte });
+    const bg = cor(cs.backgroundColor); if (bg.a) P.push({ t: "cx", ...r, c: bg, corte, raio: cs.borderRadius.endsWith("%") ? r.w / 2 : parseFloat(cs.borderRadius) || 0 });
     for (const [l, x, y0, w, y1] of [["Left", r.x, r.y0, 0, r.y1], ["Right", r.x + r.w, r.y0, 0, r.y1], ["Top", r.x, r.y0, r.w, 0], ["Bottom", r.x, r.y1, r.w, 0]]) {
       const e = parseFloat(cs[`border${l}Width`]), c = cor(cs[`border${l}Color`]); if (!e || cs[`border${l}Style`] === "none" || !c.a) continue;
       P.push(l === "Left" || l === "Right" ? { t: "cx", x: l === "Left" ? x : x - e, y0, w: e, y1, c, corte } : { t: "cx", x, y0: l === "Top" ? y0 : y0 - e, w, y1: l === "Top" ? y0 + e : y0, c, corte });
     }
-    if (fig) { P.push({ t: el.localName, el, cs, ...r, corte }); if (!el.matches(".ramo,.fundo1")) travas.push([r.y0, r.y1]); return; }
+    if (fig) { P.push({ t: el.localName, el, cs, ...r, corte }); if (!el.matches(".fundo1")) travas.push([r.y0, r.y1]); return; }
     if (cs.overflow === "hidden" && el !== raiz && !el.matches(".papel")) corte = r;
-    if (cs.display === "list-item" && cs.listStyleType !== "none") P.push({ t: "bola", x: r.x + parseFloat(cs.paddingLeft) - 14, y0: r.y0, y: r.y0 + parseFloat(cs.paddingTop) + parseFloat(cs.lineHeight) / 2, r: 2.6 });
-    if (el.matches(".it .sub2")) P.push({ t: "bola", x: r.x + 4.5, y0: r.y0, y: r.y0 + parseFloat(cs.lineHeight) / 2, r: 2.4 });
+    if (cs.display === "list-item" && cs.listStyleType !== "none") P.push({ t: "bola", c: tinta, x: r.x + 4.5, y0: r.y0, y: r.y0 + parseFloat(cs.paddingTop) + parseFloat(cs.lineHeight) / 2, r: 2.6 });
+    if (el.matches(".it .sub2,.solto>div>p:first-child")) P.push({ t: "bola", c: tinta, x: r.x + 4.5, y0: r.y0, y: r.y0 + parseFloat(cs.lineHeight) / 2, r: 2.4 });
     for (const n of el.childNodes) if (n.nodeType === 3) { const L = linhas(n, cs, base); P.push(...L.map((l) => ({ ...l, corte }))); travas.push(...L.map((l) => [l.y0, l.y1])); } else if (n.nodeType === 1) anda(n, corte);
   };
   anda(raiz, null);
   // o que não pode ser partido entre duas páginas, e os títulos, que nunca ficam sozinhos no pé da folha
   for (const e of raiz.querySelectorAll(".it,.facil,.quadro1,.fluxo,.alvo1,.faixa0,.assina,.fecho,.capa1,.tabr,tr")) { const r = caixa(e.getBoundingClientRect()); blocos.push([r.y0, r.y1]); }
-  for (const e of raiz.querySelectorAll("h1,h2,h3,.tabr caption,.arab,.faixa0,h3+.facil")) { let n = e.nextElementSibling || e.parentElement.nextElementSibling; if (n?.matches(".parte")) n = n.querySelector("h3") || n.firstElementChild; if (n?.matches(".ramo")) n = n.nextElementSibling; if (!n) continue; const a = caixa(e.getBoundingClientRect()), b = caixa(n.getBoundingClientRect()); if (b.y0 >= a.y0) blocos.push([a.y0, Math.min(b.y1, b.y0 + 64)]); }
+  for (const e of raiz.querySelectorAll("h1,h2,h3,.tabr caption,.faixa0,h3+.facil")) { let n = e.nextElementSibling || e.parentElement.nextElementSibling; if (n?.matches(".parte")) n = n.querySelector("h3") || n.firstElementChild; if (!n) continue; const a = caixa(e.getBoundingClientRect()), b = caixa(n.getBoundingClientRect()); if (b.y0 >= a.y0) blocos.push([a.y0, Math.min(b.y1, b.y0 + 64)]); }
   return { P, travas, blocos, fim: Math.max(...travas.map((x) => x[1])) };
 }
 function paginar({ travas, blocos, fim }, sangra) {
@@ -69,10 +71,12 @@ async function daImg(p, n) {
   const q = (k) => parseFloat(p.cs[k]) || 0, x = p.x + q("paddingLeft") + q("borderLeftWidth"), y0 = p.y0 + q("paddingTop") + q("borderTopWidth"), w = p.w - q("paddingLeft") - q("paddingRight") - q("borderLeftWidth") - q("borderRightWidth"), a = p.y1 - q("paddingBottom") - q("borderBottomWidth") - y0; if (w < 1 || a < 1) return null;
   const i = await abre(p.el.src), k = Math.min(2.6, 2000 / w), t = tela(w * k, a * k), c = t.getContext("2d"), cobre = p.cs.objectFit === "cover", e = Math[cobre ? "max" : "min"](t.width / i.naturalWidth, t.height / i.naturalHeight), py = cobre ? (parseFloat(p.cs.objectPosition.split(" ")[1]) || 0) / 100 : .5, lw = i.naturalWidth * e, la = i.naturalHeight * e;
   if (cobre) { c.fillStyle = "#fff"; c.fillRect(0, 0, t.width, t.height); } c.drawImage(i, (t.width - lw) / 2, (t.height - la) * py, lw, la);
-  if (p.el.matches(".capa1.foto>.fundo1")) { c.fillStyle = "rgba(15,10,5,.52)"; c.fillRect(0, 0, t.width, t.height); }
-  if (p.el.matches(".vaz0")) { c.globalCompositeOperation = "source-in"; c.fillStyle = "#fff"; c.fillRect(0, 0, t.width, t.height); }
+  const fx = p.el.matches(".cp-faixa .marca9 .lgv"); if (fx || p.el.matches(".marca9 .lgb")) { c.globalCompositeOperation = "source-in"; c.fillStyle = fx ? getComputedStyle(p.el.closest(".papel")).getPropertyValue("--rxs").trim() || "#ffffff" : "#17131f"; c.fillRect(0, 0, t.width, t.height); }
   return { x, y0, w, y1: y0 + a, src: t.toDataURL(cobre ? "image/jpeg" : "image/png", .88), tipo: cobre ? "JPEG" : "PNG", nome: "i" + n };
 }
+
+// Só arredonda a caixa que cabe inteira na página.
+const el0 = (p, a, b, x0, x1) => Math.abs(a - p.y0) < .5 && Math.abs(b - p.y1) < .5 && Math.abs(x0 - p.x) < .5 && Math.abs(x1 - p.x - p.w) < .5;
 
 /* ---------- monta o arquivo ---------- */
 const folhaA4 = (partes) => { const f = h("div", { class: "a4x" }, partes); for (const p of f.querySelectorAll(".papel")) p.classList.add("a4"); return f; };
@@ -80,7 +84,7 @@ const esperar = (cx) => Promise.all([document.fonts?.ready, ...["400 14px Aleo",
 export async function criarPdf(partes, { titulo = "Documento", rodape = "", autor = "" } = {}) {
   const F = await carregar(), cx = h("div", { class: "a4fora", "aria-hidden": "true", inert: true }, folhaA4(partes)); document.body.append(cx);
   try {
-    await esperar(cx); const raiz = cx.firstElementChild, D = colher(raiz), G = paginar(D, !!raiz.querySelector(".capa1")), pdf = new window.jspdf.jsPDF({ unit: "pt", format: "a4", compress: true, putOnlyUsedFonts: true });
+    await letraPronta(); await esperar(cx); const raiz = cx.firstElementChild, D = colher(raiz), G = paginar(D, !!raiz.querySelector(".capa1")), pdf = new window.jspdf.jsPDF({ unit: "pt", format: "a4", compress: true, putOnlyUsedFonts: true });
     [["aleo", "normal"], ["aleo", "bold"], ["krona", "normal"]].forEach(([n, e], i) => { const a = `${n}-${e}.ttf`; pdf.addFileToVFS(a, F[i]); pdf.addFont(a, n, e); }); pdf.setProperties({ title: titulo, author: autor, creator: "SYNQ Gestão" });
     const cache = new Map(); let n = 0; for (const p of D.P) if (p.t === "svg" || p.t === "img") p.fig = await (p.t === "svg" ? doSvg(p, cache) : daImg(p, n++)).catch(() => null);
     const alfa = (a) => pdf.setGState(new pdf.GState({ opacity: a })), pinta = (c) => { pdf.setFillColor(c.r, c.g, c.b); if (c.a < 1) alfa(c.a); };
@@ -88,14 +92,14 @@ export async function criarPdf(partes, { titulo = "Documento", rodape = "", auto
       if (i) pdf.addPage(); const Y = (y) => (y - g.ini + g.topo) * PT;
       for (const p of D.P) {
         if (p.t === "txt" || p.t === "bola") { const m = p.t === "txt" ? (p.y0 + p.y1) / 2 : p.y; if (m < g.ini || m >= g.fim) continue; }
-        if (p.t === "bola") { pdf.setFillColor(185, 138, 62); pdf.circle(p.x * PT, Y(p.y), p.r * PT, "F"); continue; }
+        if (p.t === "bola") { pdf.setFillColor(p.c.r, p.c.g, p.c.b); pdf.circle(p.x * PT, Y(p.y), p.r * PT, "F"); continue; }
         if (p.t === "txt") {
-          pdf.setFont(p.fonte, p.fonte === "aleo" && p.forte ? "bold" : "normal"); pdf.setFontSize(p.tam * PT); const M = pdf.getFont().metadata, s = p.s.normalize("NFC");
-          if ([...s].some((c) => c !== " " && !M.characterToGlyph(c.codePointAt(0)))) { const t = tela((p.w + 4) * 4, (p.y1 - p.y0) * 4), c = t.getContext("2d"); c.scale(4, 4); c.font = p.f; c.fillStyle = `rgb(${p.c.r},${p.c.g},${p.c.b})`; c.fillText(s, 0, p.y - p.y0); pdf.addImage(t.toDataURL("image/png"), "PNG", p.x * PT, Y(p.y0), (p.w + 4) * PT, (p.y1 - p.y0) * PT, undefined, "FAST"); continue; }   // letra que a fonte não tem (emoji, outro alfabeto) vai como figura
+          pdf.setFont(p.fonte || "aleo", p.fonte === "aleo" && p.forte ? "bold" : "normal"); pdf.setFontSize(p.tam * PT); const M = pdf.getFont().metadata, s = p.s.normalize("NFC");
+          if (!p.fonte || [...s].some((c) => c !== " " && !M.characterToGlyph(c.codePointAt(0)))) { const t = tela((p.w + 4) * 4, (p.y1 - p.y0) * 4), c = t.getContext("2d"); c.scale(4, 4); c.font = p.f; c.fillStyle = `rgb(${p.c.r},${p.c.g},${p.c.b})`; c.fillText(s, 0, p.y - p.y0); pdf.addImage(t.toDataURL("image/png"), "PNG", p.x * PT, Y(p.y0), (p.w + 4) * PT, (p.y1 - p.y0) * PT, undefined, "FAST"); continue; }   // letra que a fonte não tem (emoji, outro alfabeto) vai como figura
           pdf.setTextColor(p.c.r, p.c.g, p.c.b); pdf.text(s, p.x * PT, Y(p.y), { charSpace: s.length > 1 ? (p.w * PT - pdf.getTextWidth(s)) / s.length : 0 }); continue;
         }
         const q = p.fig && p.fig.w ? p.fig : p, a = Math.max(p.y0, g.ini, p.corte?.y0 ?? -1e9), b = Math.min(p.y1, g.fim, p.corte?.y1 ?? 1e9), x0 = Math.max(0, p.x, p.corte?.x ?? 0), x1 = Math.min(LARG, p.x + p.w, p.corte ? p.corte.x + p.corte.w : LARG); if (b - a < .3 || x1 - x0 < .3) continue;
-        if (p.t === "cx") { pinta(p.c); pdf.rect(x0 * PT, Y(a), (x1 - x0) * PT, (b - a) * PT, "F"); if (p.c.a < 1) alfa(1); continue; }
+        if (p.t === "cx") { pinta(p.c); p.raio && el0(p, a, b, x0, x1) ? pdf.roundedRect(x0 * PT, Y(a), (x1 - x0) * PT, (b - a) * PT, p.raio * PT, p.raio * PT, "F") : pdf.rect(x0 * PT, Y(a), (x1 - x0) * PT, (b - a) * PT, "F"); if (p.c.a < 1) alfa(1); continue; }
         if (!p.fig) continue; pdf.saveGraphicsState(); pdf.rect(x0 * PT, Y(a), (x1 - x0) * PT, (b - a) * PT, null); pdf.clip(); pdf.discardPath(); pdf.addImage(p.fig.src, p.fig.tipo, q.x * PT, Y(q.y0), q.w * PT, (q.y1 - q.y0) * PT, p.fig.nome, "FAST"); pdf.restoreGraphicsState();
       }
       pdf.setFont("aleo", "normal"); pdf.setFontSize(8); pdf.setTextColor(120, 116, 110); const pg = `Página ${i + 1} de ${G.length}`; pdf.text(pdf.splitTextToSize(rodape, 400)[0] || "", 48 * PT, 823, { charSpace: 0 }); pdf.text(pg, 595.28 - 48 * PT - pdf.getTextWidth(pg), 823, { charSpace: 0 });

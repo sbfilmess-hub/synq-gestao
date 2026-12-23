@@ -1,5 +1,5 @@
 // Gráficos em SVG: cores validadas para daltonismo, valores também em texto e em tabela.
-import { h, curto } from "./nucleo.js?v=24";
+import { h, curto } from "./nucleo.js?v=25";
 export const COR = ["var(--g1)", "var(--g2)", "var(--g3)", "var(--g4)", "var(--g5)"];
 export const VERDE = COR[1], AZUL = COR[0], OURO = COR[2], FERRO = COR[4];
 const NS = "http://www.w3.org/2000/svg";
@@ -13,7 +13,7 @@ const curva = (P) => P.map(([x, y], i) => { if (!i) return `M${x},${y}`; const [
 const teto = (v) => { if (v <= 0) return 4; const p = 10 ** Math.floor(Math.log10(v / 4)); const q = [1, 2, 2.5, 5, 10].find((m) => m * p * 4 >= v) * p; return (q < 1 ? 1 : q) * 4; };
 export const tabelaDe = (cab, L) => h("details", { class: "verdados" }, h("summary", {}, "Ver em tabela"), h("div", { class: "rol" }, h("table", {}, h("thead", {}, h("tr", {}, cab.map((x) => h("th", {}, x)))), h("tbody", {}, L.map((r) => h("tr", {}, r.map((x) => h("td", {}, String(x)))))))));
 
-export const barrasH = (rot, val, fmt, atual) => { const m = Math.max(1, ...val); return h("div", { class: "bh" }, rot.map((r, i) => h("div", { class: "bhl" + (i === atual ? " at" : ""), ...alvo(r, [[AZUL, fmt(val[i]), ""]]) }, h("span", {}, r), val[i] ? [h("i", { style: `--w:${val[i] / m};--i:${i}` }), h("b", {}, curto(val[i]))] : h("em", {}, "—")))); };
+export const barrasH = (rot, val, fmt, atual) => { const m = Math.max(1, ...val); return h("div", { class: "bh" }, rot.map((r, i) => h("div", { class: "bhl" + (i === atual ? " at" : ""), ...alvo(r, [[AZUL, fmt(val[i]), ""]]) }, h("span", {}, r), val[i] ? [h("i", { style: `--w:${val[i] / m};--i:${i}` }), h("b", {}, (/^R\$/.test(fmt(1)) ? "R$ " : "") + curto(val[i]))] : h("em", {}, "—")))); };
 export const barrasV = (rot, val, fmt, atual) => { const m = Math.max(1, ...val); return h("div", { class: "bv" }, rot.map((r, i) => h("div", { class: "bvc" + (i === atual ? " at" : ""), ...alvo(r, [[AZUL, fmt(val[i]), ""]]) }, h("b", {}, val[i] ? curto(val[i]) : "—"), val[i] ? h("i", { style: `--h:${val[i] / m};--i:${i}` }) : null, h("span", {}, r)))); };
 export function rosca(itens, fmt = String) {
   let L = itens.filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]); if (L.length > 5) L = [...L.slice(0, 4), ["Outros", L.slice(4).reduce((a, x) => a + x[1], 0)]];
