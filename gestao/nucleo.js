@@ -3,6 +3,7 @@ import { fecharLink } from "../fechadura.js?v=60";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
 if (top !== self) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
+import { sincronia, lojaLocal, novaChave, limparCopia } from "./local.js?v=18";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 export const $ = (s, e = document) => e.querySelector(s);
 export const h = (tag, at = {}, ...kids) => {
@@ -206,7 +207,7 @@ const saidas = []; const esquecer = () => saidas.forEach((f) => { try { f(); } c
 export let conta = {};   // equipe, convites e assinantes
 export async function ligar({ login, recado, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=17")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
+    const d = (await import("./demo.js?v=18")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }];
     conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo() }; E0 = [...E0, e]; return e; }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; } };
@@ -215,7 +216,7 @@ export async function ligar({ login, recado, pronto }) {
     return pronto(null);
   }
   const { auth, U, F, fs } = await firebase(), D = (...p) => F.doc(fs, ...p), C = (...p) => F.collection(fs, ...p), T = (d) => F.Timestamp.fromDate(new Date(d + "T23:59:59")), conv = new URLSearchParams(location.search).get("convite");
-  let soltar = [];
+  let soltar = [], sinc = null;
   const convite = async (empresa, nomeEmpresa, papel) => { const c = codigo(); await F.setDoc(D("convites", c), { empresa, nomeEmpresa, papel, usado: null, expira: T(somaDias(hoje(), 7)) }); return c; };
   const dataDe = (x) => ({ ...x, validade: x.validade?.toDate ? iso(x.validade.toDate()) : x.validade || "" });
   conta = {
@@ -246,13 +247,14 @@ export async function ligar({ login, recado, pronto }) {
   const entrar = async (u) => {
     soltar.forEach((f) => f()); soltar = []; for (const k in bruto) { bruto[k] = []; db[k] = []; } for (const k in cfg) delete cfg[k]; Object.assign(cfg, structuredClone(PADRAO), { id: "geral" });
     if (!u || u.isAnonymous) {
+      limparCopia();
       const c = conv ? await F.getDoc(D("convites", conv)).then((x) => x.data(), () => null) : null;
       return login({ convite: conv && (c || "invalido"), entrar: (m, s, pedir) => U.signInWithEmailAndPassword(auth, m, s).catch((x) => doisPassos(x, pedir)), esqueci: (m) => U.sendPasswordResetEmail(auth, m), cadastrar: async (nome, m, s) => { criando = true; try { const r = await U.createUserWithEmailAndPassword(auth, m, s); await U.updateProfile(r.user, { displayName: nome }); await aceitar(r.user, conv, nome); } finally { criando = false; } await entrar(auth.currentUser); } });
     }
     // Sai sozinho depois de 3 dias sem uso, e leva junto a permissão do Drive e a cópia dos dados que estava na memória.
-    const USO = "gestao-uso-" + u.uid, sai = async () => { esquecer(); try { localStorage.removeItem(USO); } catch {} await U.signOut(auth); };
+    const USO = "gestao-uso-" + u.uid, sai = async () => { esquecer(); soltar.forEach((f) => f()); soltar = []; await limparCopia(); try { localStorage.removeItem(USO); } catch {} await U.signOut(auth); };
     try { const t = +localStorage.getItem(USO); if (t && Date.now() - t > 3 * 864e5) return await sai(); const marca = () => { if (!document.hidden) localStorage.setItem(USO, Date.now()); }; marca(); const vez = setInterval(marca, 6e4); soltar.push(() => clearInterval(vez)); } catch {}
-    const falha = (x) => { console.error(x); recado(x?.code === "permission-denied" ? !sess.admin ? "Sua conta está sem acesso a esta empresa. Fale com o responsável pela conta." : "O banco recusou o acesso. Se as regras de segurança novas ainda não foram publicadas no Firebase, publique e recarregue a página." : "Não foi possível carregar. Confira a internet e recarregue a página.", sai); };
+    const falha = (x) => { console.error(x); recado(x?.code === "resource-exhausted" ? "O limite diário do sistema foi atingido. Seus dados estão guardados e o acesso volta sozinho em algumas horas." : x?.code === "permission-denied" ? !sess.admin ? "Sua conta está sem acesso a esta empresa. Fale com o responsável pela conta." : "O banco recusou o acesso. Se as regras de segurança novas ainda não foram publicadas no Firebase, publique e recarregue a página." : "Não foi possível carregar. Confira a internet e recarregue a página.", sai); };
     try {
       sess.admin = (await F.getDoc(D("admins", u.uid))).exists();
       let us = (await F.getDoc(D("usuarios", u.uid))).data();
@@ -262,10 +264,12 @@ export async function ligar({ login, recado, pronto }) {
       const e = us.empresa, col = (k) => C("empresas", e, k); let fim = false;
       const ouvir = (q, f) => new Promise((ok, no) => soltar.push(F.onSnapshot(q, (s) => { f(s); ok(); }, (x) => { no(x); if (!fim) falha(x); })));
       const lista = (f) => (s) => f(s.docs.map((x) => ({ ...x.data(), id: x.id })));
-      await ouvir(D("empresas", e, "membros", u.uid), (s) => { const m = s.data(); if (!m) { fim = true; soltar.forEach((f) => f()); soltar = []; return recado("Seu acesso a esta empresa foi encerrado.", sai); } const mudou = sess.uid === u.uid && sess.papel !== m.papel; Object.assign(sess, { uid: u.uid, nome: m.nome, email: u.email, papel: m.papel }); if (mudou) location.reload(); });
+      await ouvir(D("empresas", e, "membros", u.uid), (s) => { const m = s.data(); if (!m) { fim = true; soltar.forEach((f) => f()); soltar = []; limparCopia(); return recado("Seu acesso a esta empresa foi encerrado.", sai); } const mudou = sess.uid === u.uid && sess.papel !== m.papel; Object.assign(sess, { uid: u.uid, nome: m.nome, email: u.email, papel: m.papel }); if (mudou) location.reload(); });
       if (fim) return;
       await ouvir(D("empresas", e), (s) => { sess.empresa = dataDe({ ...s.data(), id: e }); avisar(); });
-      enviar = async (ops) => { const b = F.writeBatch(fs); for (const o of ops) { const r = F.doc(col(o.ent), o.reg.id); if (o.apagar) b.delete(r); else b.set(r, o.reg); if (o.ent === "config") b.set(F.doc(col("config"), "producao"), paraProducao(o.reg)); } await b.commit(); };
+      // Toda gravação leva a data de agora: é por ela que os outros aparelhos descobrem o que mudou.
+      const emDia = (r) => (Math.abs(Date.now() - Date.parse(r.mudou)) < 36e5 ? r : { ...r, mudou: new Date().toISOString() });
+      enviar = async (ops) => { const b = F.writeBatch(fs); for (const o of ops) { const r = F.doc(col(o.ent), o.reg.id); if (o.apagar) b.delete(r); else b.set(r, o.ent === "config" ? o.reg : emDia(o.reg)); if (o.ent === "config") b.set(F.doc(col("config"), "producao"), paraProducao(o.reg)); } await b.commit(); for (const o of ops) if (o.apagar) sinc?.tirar(o.ent, o.reg.id); setTimeout(() => sinc?.gravou(), 0); };
       const casa = daCasa(), G = (id) => (casa ? D("galleries", id) : D("empresas", e, "galerias", id)), S = (t) => D("shares", t), V = (t) => D("galleryFavorites", t), agora = F.serverTimestamp;
       cofre = {
         criar: async (id, t, g) => { const b = F.writeBatch(fs), pub = await linkPronto(id, g); b.set(G(id), { ...g, shareToken: t, createdAt: agora(), updatedAt: agora() }); b.set(S(t), { ...pub, createdAt: agora(), updatedAt: agora() }); await b.commit(); },
@@ -285,13 +289,19 @@ export async function ligar({ login, recado, pronto }) {
         // Links antigos guardavam a senha em texto aberto. Troca pela versão criptografada, sem mudar nada para o cliente.
         fechar: async () => { for (const g of db.galerias) if (g.galleryPassword && g.shareToken) { const s = await F.getDoc(S(g.shareToken)); if (s.data()?.galleryPassword) await F.setDoc(S(g.shareToken), { ...await linkPronto(g.id, g), updatedAt: agora() }, { merge: true }); } },
       };
-      const vejo = gere() ? ENTS : ["producao", "agenda"];
-      await Promise.all([...vejo.map((k) => ouvir(col(k), lista((L) => trocar(k, L)))), gere()
+      const vejo = gere() ? ENTS : ["producao", "agenda"]; let chave = ""; sinc = null; if (!gere()) limparCopia();
+      const config = gere()
         ? ouvir(col("config"), lista((L) => {
-          const g = L.find((x) => x.id === "geral"), p = L.find((x) => x.id === "producao"); if (g) Object.assign(cfg, roxo(g)); cfg.empresa = g?.empresa || sess.empresa.nome; avisar(); /* nunca a marca de outra empresa */
+          const g = L.find((x) => x.id === "geral"), p = L.find((x) => x.id === "producao"); chave = L.find((x) => x.id === "copia")?.chave || ""; if (g) Object.assign(cfg, roxo(g)); cfg.empresa = g?.empresa || sess.empresa.nome; avisar(); /* nunca a marca de outra empresa */
           const novo = paraProducao(cfg), igual = p && Object.keys(novo).every((k) => iguais(novo[k], p[k])); if (!igual && !vencida()) F.setDoc(F.doc(col("config"), "producao"), novo).catch((x) => console.error("produção", x.code));
         }))
-        : ouvir(F.doc(col("config"), "producao"), (d) => { const p = d.data(); if (p) Object.assign(cfg, p, { id: "geral" }); cfg.empresa = p?.empresa || sess.empresa.nome; avisar(); }), ouvir(col("membros"), lista((L) => { sess.membros = L; avisar(); })), ...(temGaleria() ? [ouvir(casa ? C("galleries") : col("galerias"), lista((L) => trocar("galerias", L)))] : [])]);
+        : ouvir(F.doc(col("config"), "producao"), (d) => { const p = d.data(); if (p) Object.assign(cfg, p, { id: "geral" }); cfg.empresa = p?.empresa || sess.empresa.nome; avisar(); });
+      if (gere()) try {
+        await config; if (!chave && !vencida()) { const R = F.doc(col("config"), "copia"); chave = await F.runTransaction(fs, async (tr) => { const x = (await tr.get(R)).data(); if (x?.chave) return x.chave; const nova = novaChave(); tr.set(R, { id: "copia", chave: nova }); return nova; }); }
+        if (chave) { const loja = await lojaLocal(e + "|" + u.uid, chave); if (fim || auth.currentUser?.uid !== u.uid) return; const s = sinc = sincronia({ F, loja, ocupado: () => salvando > 0 }); soltar.push(s.parar); }
+      } catch (x) { if (fim) return; console.error("cópia local", x?.code || x); sinc = null; }
+      const seguir = (k) => (sinc ? sinc.ouvir(k, col(k), (L) => trocar(k, L), (x) => { if (!fim) falha(x); }) : ouvir(col(k), lista((L) => trocar(k, L))));
+      await Promise.all([config, ...vejo.map(seguir), ouvir(col("membros"), lista((L) => { sess.membros = L; avisar(); })), ...(temGaleria() ? [ouvir(casa ? C("galleries") : col("galerias"), lista((L) => trocar("galerias", L)))] : [])]);
       if (temGaleria() && !vencida()) cofre.fechar().catch((x) => console.error("links", x.code));
       pronto(sai);
     } catch (x) { if (x?.code === "convite") return recado("Este convite já foi usado ou venceu. Peça um novo.", sai); falha(x); }

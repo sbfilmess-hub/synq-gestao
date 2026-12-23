@@ -1,0 +1,53 @@
+// Leitura econômica do banco. O navegador guarda uma cópia criptografada dos registros e, ao abrir, busca só o que mudou.
+// A chave fica no banco: quem perde o acesso à empresa não consegue mais abrir a cópia. Na dúvida, lê tudo de novo.
+const DIA = 864e5, VALE = 7 * DIA, FOLGA = DIA;   // a folga cobre relógios errados entre aparelhos
+const porId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+export function sincronia({ F, loja, ocupado = () => false, agora = Date.now }) {
+  const guardar = [], tiras = {}, fins = []; let morto = false;
+  // Entrega a lista inteira a cada mudança, igual a ouvir a coleção toda.
+  const ouvir = async (nome, colecao, entrega, erro) => {
+    let M = new Map(), cheio = 0, visto = 0,
+      certo = false, parar = () => {}, vez = 0;   // cheio: última leitura completa; visto: última vez em que a cópia foi conferida com o banco
+    const guarda = () => { clearTimeout(vez); vez = setTimeout(() => { if (!morto && certo && !ocupado()) loja.gravar(nome, { cheio, visto, L: [...M.values()] }).catch(() => {}); }, 1500); };
+    const mostra = () => entrega([...M.values()].sort(porId));
+    fins.push(() => { clearTimeout(vez); parar(); }); guardar.push(guarda); tiras[nome] = (id) => { if (M.delete(id)) { mostra(); guarda(); } };   // apagado de vez: a consulta do que mudou não avisa
+    // Saiu da consulta do que mudou: foi apagado ou uma gravação recusada voltou atrás. O banco é que diz.
+    const confere = (d) => F.getDoc(d.ref).then((x) => { if (morto) return; x.exists() ? M.set(d.id, { ...x.data(), id: d.id }) : M.delete(d.id); mostra(); guarda(); }, () => {});
+    const seguir = (q, tudo, aoPrimeiro) => new Promise((ok, no) => {
+      let primeiro = true;
+      parar = F.onSnapshot(q, (s) => {
+        if (morto) return;
+        if (tudo && primeiro) M = new Map();
+        for (const c of s.docChanges()) c.type === "removed" ? (tudo ? M.delete(c.doc.id) : confere(c.doc)) : M.set(c.doc.id, { ...c.doc.data(), id: c.doc.id });
+        const doBanco = !s.metadata.fromCache; if (doBanco) visto = agora(); if (tudo && doBanco && !cheio) cheio = agora();
+        if (primeiro) { primeiro = false; if (aoPrimeiro) return ok(); certo = doBanco; mostra(); ok(); } else { if (tudo && doBanco) certo = true; if (!aoPrimeiro || certo) mostra(); }
+        if (doBanco && !s.metadata.hasPendingWrites) guarda();
+      }, (x) => { no(x); if (!morto) erro(x); });
+    });
+    const salvo = await loja.ler(nome).catch(() => null), t = agora(); if (morto) return;
+    if (salvo?.L?.length && salvo.cheio <= t && t - salvo.cheio < VALE && salvo.visto <= t && salvo.L.every((x) => x.id)) try {
+      M = new Map(salvo.L.map((x) => [x.id, x])); cheio = salvo.cheio;
+      const [, n] = await Promise.all([seguir(F.query(colecao, F.where("mudou", ">", new Date(salvo.visto - FOLGA).toISOString())), false, true), F.getCountFromServer(colecao)]);
+      if (n.data().count !== M.size) throw new Error("contagem");   // algo foi apagado de vez ou escapou
+      if (morto) return; certo = true; mostra(); guarda(); return;
+    } catch (x) { if (morto) return; if (x?.code === "permission-denied" || x?.code === "resource-exhausted") throw x; parar(); cheio = 0; certo = false; }
+    await seguir(colecao, true);
+  };
+  return { ouvir, gravou: () => guardar.forEach((f) => f()), tirar: (nome, id) => tiras[nome]?.(id), parar: () => { morto = true; fins.forEach((f) => f()); } };
+}
+
+/* ---------- onde a cópia fica: IndexedDB, sempre criptografada ---------- */
+const abrir = () => new Promise((ok, no) => { const r = indexedDB.open("gestao-copia", 1); r.onupgradeneeded = () => r.result.createObjectStore("c"); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error || new Error("copia")); });
+const usar = async (modo, f) => { const b = await abrir(); try { return await new Promise((ok, no) => { const t = b.transaction("c", modo), r = f(t.objectStore("c")); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); } finally { b.close(); } };
+export const novaChave = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+export const limparCopia = () => usar("readwrite", (s) => s.clear()).catch(() => {});
+export async function lojaLocal(dono, chave) {
+  const K = await crypto.subtle.importKey("raw", Uint8Array.from(atob(chave), (c) => c.charCodeAt(0)), "AES-GCM", false, ["encrypt", "decrypt"]), ad = (n) => new TextEncoder().encode(dono + "|" + n);
+  // Outra pessoa ou empresa usou este navegador antes: a cópia dela não fica.
+  await usar("readwrite", (s) => { const r = s.getAllKeys(); r.onsuccess = () => r.result.forEach((k) => String(k).startsWith(dono + "|") || s.delete(k)); });
+  return {
+    ler: async (n) => { const x = await usar("readonly", (s) => s.get(dono + "|" + n)); return x ? JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: x.iv, additionalData: ad(n) }, K, x.d))) : null; },
+    gravar: async (n, v) => { const iv = crypto.getRandomValues(new Uint8Array(12)), d = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: ad(n) }, K, new TextEncoder().encode(JSON.stringify(v))); await usar("readwrite", (s) => s.put({ iv, d }, dono + "|" + n)); },
+  };
+}
