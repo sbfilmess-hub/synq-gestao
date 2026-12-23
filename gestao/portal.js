@@ -1,9 +1,9 @@
 // Área do cliente, pedido de alteração e avaliação, do lado da empresa.
-import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, comVisual, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, mostra, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, proximoContato, aoSair } from "./nucleo.js?v=25";
-import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=25";
-import { linkG, pronta, situacaoG, capaG } from "./galeria.js?v=25";
-import { verPedido } from "./pedido.js?v=25";
-import { fonte, enviarLink, verContrato, abrir } from "./fichas.js?v=25";
+import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, comVisual, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, mostra, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, proximoContato, aoSair } from "./nucleo.js?v=26";
+import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=26";
+import { linkG, pronta, situacaoG, capaG, filmesDe } from "./galeria.js?v=26";
+import { verPedido } from "./pedido.js?v=26";
+import { fonte, enviarLink, verContrato, abrir } from "./fichas.js?v=26";
 
 export const ehAlteracao = (t) => String(t.id).startsWith("alt");
 const linkArea = (ct) => linkDe("publico.html?c=" + ct.portal);
@@ -21,7 +21,7 @@ export function montar(ct) {
     edicao: { etapa: falta?.etapa || "", ok: T.length > 0 && !falta },
     docs: db.documentos.filter((x) => x.contrato === ct.numero && ["Enviado", "Assinado"].includes(x.status)).map((x) => ({ t: x.titulo, s: x.status === "Assinado" ? "assinado" : "assinar", d: x.assinado || x.enviado || "", k: x.token || "" })),
     parcelas: ct.portalSemValores ? [] : P.slice(0, 150).map((p) => ({ n: p.descricao || "Parcela", v: p.vencimento || "", r: p.valor, p: p.pago || "", x: p.pago ? "" : pixCodigo(p.valor) })),
-    gal: noAr(g, ct) ? { t: g.shareToken, casa: daCasa(), senha: !!g.galleryPassword, capa: g.galleryPassword ? "" : capaLeve(g) } : null,
+    gal: noAr(g, ct) ? { tem: [g.fotos && "f", filmesDe(g).length && "v"].filter(Boolean).join(""), t: g.shareToken, casa: daCasa(), senha: !!g.galleryPassword, capa: g.galleryPassword ? "" : capaLeve(g) } : null,
     rev: ct.revisao ? { k: ct.revisao.token, s: ct.revisao.status, so: !!ct.revisao.soAprovar, prazo: ct.revisao.status === "alterar" ? alt?.vencimento || "" : "" } : null,
     aval: ct.avalia ? { k: ct.avalia.token, s: ct.avaliacao ? "feita" : "aberta" } : null, expira: validade(ct),
   }));
@@ -55,7 +55,9 @@ const mandarArea = (ct) => enviar(ct, linkArea(ct), "msgPortal", "Área do clien
 async function criarArea(ct) { const r = { ...ct, portal: codigo(), portalEm: hoje() }; if (await tentar(async () => { await portais.gravar(r.portal, montar(r)); await salvarReg("contratos", r, ct); })) mandarArea(r); }
 const linkPedido = (ct) => linkG(galeriaDe(ct)) + "/" + ct.revisao.token;
 const mandarPedido = (ct) => enviar(ct, linkPedido(ct), ct.revisao.soAprovar ? "msgNova" : "msgAlteracao", ct.revisao.soAprovar ? "Nova versão para aprovar" : "Pedido de alterações", "Este link é diferente do link da galeria: só quem recebe este consegue pedir alterações ou aprovar. A família pode continuar usando o link normal.");
-const liberar = async (ct, so) => { let t; if (await tentar(async () => { t = await pedirRevisao(ct, so); })) mandarPedido(db.contratos.find((x) => x.id === ct.id) || ct); };
+// Nova versão pronta: as alterações pedidas já foram feitas, então a tarefa delas vai para a última etapa.
+const fechaAlt = (ct) => { const a = ct.revisao && tarefasDe(ct).find((t) => t.id === "alt" + ct.revisao.token), fim = cfg.colunas.find((x) => x.final)?.nome; return a && fim && !ehFinal(a.etapa) ? salvarReg("producao", { ...a, etapa: fim, entregue: hoje(), subtarefas: (a.subtarefas || []).map((s) => ({ ...s, feito: "Sim" })) }, a) : null; };
+const liberar = async (ct, so) => { let t; if (await tentar(async () => { t = await pedirRevisao(ct, so); if (so) await fechaAlt(ct); })) mandarPedido(db.contratos.find((x) => x.id === ct.id) || ct); };
 export const pedirNota = async (ct) => { let t = !ct.avaliacao && ct.avalia?.token; if (!t && !await tentar(async () => { t = await pedirAvaliacao(ct); })) return; enviar(ct, linkDe("publico.html?t=" + t), "msgAvaliacao", "Pedir avaliação", "O cliente dá a nota, escreve como foi e pode indicar amigos. As indicações entram sozinhas em Orçamentos."); };
 export const estrelas = (n) => h("span", { class: "nota", role: "img", "aria-label": `${n} de 5` }, "★".repeat(n), h("i", {}, "★".repeat(5 - n)));
 const linha = (t, sub, ...b) => h("div", { class: "linha" }, h("span", {}, t, sub && h("small", {}, sub)), h("span", { class: "dir" }, b));

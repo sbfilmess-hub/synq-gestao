@@ -1,6 +1,6 @@
 // Conversa entre a empresa e quem administra o SYNQ. O mesmo quadro serve aos dois lados: "empresa" na tela Suporte, "suporte" no painel de assinantes.
-import { h, hoje, iso, dia, somaDias, norm, sess, gere, conversas, aoSair } from "./nucleo.js?v=25";
-import { ic, bt, bi, toast, parado, lerFotoLeve, janela, menu } from "./ui.js?v=25";
+import { h, hoje, iso, dia, somaDias, norm, sess, gere, conversas, aoSair } from "./nucleo.js?v=26";
+import { ic, bt, bi, toast, parado, lerFotoLeve, janela, menu } from "./ui.js?v=26";
 
 export const ASSUNTOS = { erro: ["Erro", "Algo deu errado", "alerta", "O que você estava fazendo e o que apareceu na tela?"], dificuldade: ["Dificuldade", "Não sei como fazer", "ajuda", "O que você está tentando fazer?"], ideia: ["Sugestão", "Tenho uma ideia de melhoria", "avaliacoes", "O que deixaria o seu trabalho mais fácil?"], outro: ["Outro assunto", "Plano, pagamento ou outra dúvida", "suporte", "Escreva a sua mensagem"] };
 const hora = (d) => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }), quandoL = (t) => { if (!t) return ""; const d = new Date(t), k = iso(d); return k === hoje() ? hora(d) : k === somaDias(hoje(), -1) ? "Ontem" : dia(k).slice(0, 5); };

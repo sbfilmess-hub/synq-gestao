@@ -1,7 +1,7 @@
 // Criar e editar contrato: quatro passos curtos, com o resumo sempre à vista.
-import { $, h, brl, hoje, dia, dias, norm, soma, somaDias, somaMeses, FORMAS, E, cfg, db, todos, gravar, parcelasDe, totalDe, numeroNovo, fatiar, contratoNovo, salvarReg, eventoDe, ramoDe, servicoDe, servicoDito, jeitoDe, prazoDe, PERFIS } from "./nucleo.js?v=25";
-import { ligarCep, ic, toast, tentar, bt, fechar, janela, perguntar, campo, cp, lista, erroEm, parado, colarDados, docCerto } from "./ui.js?v=25";
-import { avisarData, fonte, verContrato, gerarDoc } from "./fichas.js?v=25";
+import { $, h, brl, hoje, dia, dias, norm, soma, somaDias, somaMeses, FORMAS, E, cfg, db, todos, gravar, parcelasDe, totalDe, numeroNovo, fatiar, contratoNovo, salvarReg, eventoDe, ramoDe, servicoDe, servicoDito, jeitoDe, prazoDe, PERFIS } from "./nucleo.js?v=26";
+import { ligarCep, ic, toast, tentar, bt, fechar, janela, perguntar, campo, cp, lista, erroEm, parado, colarDados, docCerto } from "./ui.js?v=26";
+import { avisarData, fonte, verContrato, gerarDoc } from "./fichas.js?v=26";
 
 const CAD = ["telefone", "email", "documento", "nascimento", "instagram", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf"];
 const semana = (d) => new Date(d + "T12:00").toLocaleDateString("pt-BR", { weekday: "long" });
@@ -11,20 +11,20 @@ const somaHoras = (t, n) => { const [a, b] = t.split(":").map(Number), m = (a * 
 const PREF = "gestao-pagamento", pref = () => { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch { return {}; } };
 const MODOS = ["À vista", "Parcelado", "Entrada + parcelas", "Cartão de crédito"];
 
-export function formContrato(item = {}, orc) {
+export function formContrato(item = {}, orc, abreEm = 0) {   // abreEm: já mostra o passo onde está o que falta
   const novo = !item.id, F = Object.fromEntries(E.contratos.f.map((f) => [f.k, f])), C = {}, mexeu = new Set(); let cServ, cData, cHora, cFim, cLocal, d, passo = 0, criado = "", outro = !novo;
   const c = (k, p = "") => (C[k] = campo(F[k], (k === "servico" ? servicoDito(item) || null : item[k]) ?? p)), dobra = (t, s, aberto, ...k) => h("details", { class: "dobra1", open: !!aberto }, h("summary", {}, ic("mais"), h("span", {}, t), s && h("small", {}, s)), h("div", {}, k)), marca = (on) => h("input", { type: "checkbox", checked: !!on });
-  for (const [k, p] of [["cliente"], ["tipo", cfg.tipos[0]], ["servico", servicoDe(cfg.tipos[0])], ["origem", cfg.origens[0]], ["fechado", hoje()], ["titulo"], ["numero", novo ? numeroNovo() : ""], ["data"], ["hora"], ["fim"], ["entrega"], ["local"], ["galeria"], ["obs"]]) c(k, p);
+  for (const [k, p] of [["cliente"], ["tipo", cfg.tipos[0]], ["servico", servicoDe(cfg.tipos[0])], ["origem"], ["fechado", hoje()], ["titulo"], ["numero", novo ? numeroNovo() : ""], ["data"], ["hora"], ["fim"], ["entrega"], ["local"], ["galeria"], ["obs"]]) c(k, p);
   C.obs.in.setAttribute("aria-label", "Observações");
 
   /* 1. cliente */
   const de = fonte(item.cliente), fc = novo ? Object.fromEntries(CAD.map((k) => [k, campo(E.clientes.f.find((f) => f.k === k), de[k] || orc?.ficha?.[k] || (k !== "numero" && orc?.[k]) || "")])) : {};
   ligarCep(fc); let ligado = de.id || "", verDados = false;
   const cartao = h("div", { class: "cl1", role: "status" }), nomes = { telefone: "telefone", email: "e-mail", documento: "CPF/CNPJ" };
-  const dados = novo && h("div", { class: "cl2" }, h("div", { class: "campos" }, cp("Telefone", fc.telefone), cp("E-mail", fc.email), cp("CPF/CNPJ", fc.documento), cp("Data de nascimento", fc.nascimento)),
+  const dados = novo && h("div", { class: "cl2" }, h("div", { class: "campos" }, cp("Telefone", fc.telefone), cp("E-mail", fc.email), cp("CPF/CNPJ", fc.documento), cp("Data de nascimento", fc.nascimento), cp("De onde veio", C.origem, 1)),
     dobra("Endereço e Instagram", "aparecem no contrato", CAD.slice(4).some((k) => fc[k].ler()), h("div", { class: "campos" }, cp("CEP", fc.cep), cp("Cidade", fc.cidade), cp("Rua", fc.logradouro, 1), cp("Número", fc.numero), cp("Complemento", fc.complemento), cp("Bairro", fc.bairro), cp("Estado", fc.uf), cp("Instagram", fc.instagram, 1))));
   const pintaCl = () => {
-    const n = C.cliente.ler(), x = fonte(n); if (dados) dados.hidden = !n || (!!x.id && !verDados);
+    const n = C.cliente.ler(), x = fonte(n); if (novo && x.id && x.origem && !C.origem.ler()) C.origem.por(x.origem); if (dados) dados.hidden = !n || (!!x.id && !verDados);
     const val = (k) => (novo ? fc[k].ler() : x[k]), faltam = Object.keys(nomes).filter((k) => !val(k)).map((k) => nomes[k]);
     cartao.replaceChildren(...(!n ? [] : x.id ? [h("i", { class: "av" }, ic("pessoa")), h("div", {}, h("b", {}, x.nome), h("small", {}, [val("telefone"), val("email")].filter(Boolean).join(" · ") || "Cliente já cadastrado"), faltam.length > 0 && h("small", { class: "am" }, `Falta ${faltam.join(", ")}`)), novo && h("button", { type: "button", class: "limpar", onclick: () => { verDados = !verDados; pintaCl(); if (verDados) fc.telefone.in.focus(); } }, verDados ? "Recolher" : faltam.length ? "Completar" : "Ver dados")] : [h("i", { class: "av" }, ic("mais")), h("div", {}, h("b", {}, "Cliente novo"), h("small", {}, novo ? "Será cadastrado junto com o contrato." : "Este nome ainda não está nos seus clientes."))]).filter(Boolean));
     cartao.hidden = !n;
@@ -129,7 +129,7 @@ export function formContrato(item = {}, orc) {
       novo && h("div", { class: "pag1" }, h("h4", {}, "Como o cliente vai pagar?"), modo.el, h("div", { class: "campos" }, cE, cEF, cJa, cQ, cF, cP), h("div", { class: "bt0" }, h("h4", {}, "Parcelas"), btP), rolP, edP, confere), !novo && h("p", { class: "fraco" }, "As parcelas são alteradas na ficha do contrato."),
       dobra("Vendas extras", "somam no total", item.vendas?.length, vendas.el), despesas && dobra("Despesas deste contrato", "entram nas contas a pagar", 0, despesas.el)),
     pas(novo ? "Confira e crie" : "Outros detalhes", "", rev, falta, novo && h("label", { class: "marca1 destaque1" }, doc, h("span", {}, "Já preparar o documento para assinatura", h("small", {}, "Você revisa o texto antes de enviar ao cliente."))), h("div", { class: "campos" }, cp("Observações", C.obs, 1)),
-      dobra("Título, número, origem e testemunha", "", !novo, h("div", { class: "campos" }, cp("Título na agenda", C.titulo, 1), cp("Número do contrato", C.numero), cp("Fechado em", C.fechado), cp("De onde veio o cliente", C.origem, 1), cp("Galeria", C.galeria, 1)), h("label", { class: "marca1" }, tw, "Incluir testemunha"), cxT)),
+      dobra(novo ? "Título, número e testemunha" : "Título, número, origem e testemunha", "", !novo, h("div", { class: "campos" }, cp("Título na agenda", C.titulo, 1), cp("Número do contrato", C.numero), cp("Fechado em", C.fechado), !novo && cp("De onde veio o cliente", C.origem, 1), cp("Galeria", C.galeria, 1)), h("label", { class: "marca1" }, tw, "Incluir testemunha"), cxT)),
   ];
   const nav = ["Cliente", "Trabalho", novo ? "Pagamento" : "Valores", novo ? "Revisar" : "Detalhes"].map((t, i) => h("button", { type: "button", onclick: () => ir(i) }, h("i", {}, String(i + 1)), h("span", {}, t))), corpo = h("div", { class: "corpo1" }, Q), totM = h("p", { class: "totm" }), volta = bt("Voltar", () => ir(passo - 1), "vai"), vai = h("button", { class: "bt p", "data-ok": true });
   const anoCerto = (v) => !v || /^20\d\d-/.test(v);
@@ -187,5 +187,6 @@ export function formContrato(item = {}, orc) {
   // Toque em produto ou atalho também conta como alteração: fechar sem salvar pergunta antes.
   f.addEventListener("click", (e) => { if (e.target.closest(".prods1 button,.atalhos button")) f.dispatchEvent(new Event("input", { bubbles: true })); });
   Q.forEach((q, i) => (q.hidden = i > 0)); d = janela(novo ? "Novo contrato" : "Editar contrato", f); d.classList.add("ct0"); pessoas(); pintaCl(); sugerir(); contas(1); pintaProd(); mostra();
+  if (abreEm) { ir(abreEm); [...Q[abreEm].querySelectorAll("input:not([type=radio],[type=checkbox])")].find((x) => !x.value && x.getClientRects().length)?.focus(); }
   return d;
 }

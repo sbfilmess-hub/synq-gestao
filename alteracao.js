@@ -97,7 +97,7 @@ export async function abrirRevisao(pt, { h, toast, fmtTime, fb, demo }) {
     fita?.pinta(); if (!barra) return; const r = p.resposta?.decisao, bt = (t, f, c = "") => h("button", { type: "button", class: "rv-bt " + c, onclick: f }, t), diz = (a, b) => h("p", {}, h("b", {}, a), h("small", {}, b));
     barra.replaceChildren(...(!aberto() ? (r === "aprovado" ? [diz("Entrega aprovada", `${p.nomeEmpresa} já foi avisada.`)] : [diz("Pedido enviado", `${p.nomeEmpresa} vai avisar quando a nova versão estiver pronta.`), bt("Ver pedido", enviado)])
       : p.soAprovar ? [diz("Nova versão pronta", `Para mudar mais alguma coisa, fale com ${p.nomeEmpresa}.`), bt("Aprovar", aprovar, "p")]
-      : [diz(R.L.length ? quantos(R.L.length) : "Quer mudar algo?", R.L.length ? "Guardados neste aparelho. Falta enviar." : "Toque em Pedir ajuste enquanto assiste. O envio é um só."), bt("Aprovar", aprovar), bt("Revisar e enviar", revisar, "p")]));
+      : [diz(R.L.length ? quantos(R.L.length) : "Quer mudar algo?", R.L.length ? (R.L.length > 1 ? "Guardados" : "Guardado") + " neste aparelho. Falta enviar." : "Toque em Pedir ajuste enquanto assiste. O envio é um só."), bt("Aprovar", aprovar), bt("Revisar e enviar", revisar, "p")]));
   }
   const comenta = () => aberto() && !p.soAprovar;
   return {
