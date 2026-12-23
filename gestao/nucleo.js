@@ -3,7 +3,7 @@ import { fecharLink } from "../fechadura.js?v=60";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
 if (top !== self) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
-import { sincronia, lojaLocal, novaChave, limparCopia } from "./local.js?v=19";
+import { sincronia, lojaLocal, novaChave, limparCopia } from "./local.js?v=20";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 export const $ = (s, e = document) => e.querySelector(s);
 export const h = (tag, at = {}, ...kids) => {
@@ -204,13 +204,16 @@ export const tarefasDe = (ct) => (ct?.numero ? db.producao.filter((x) => x.contr
 export const semGaleria = () => (temGaleria() ? vendidos().filter((ct) => !galeriaDe(ct) && tarefasDe(ct).some((t) => ehFinal(t.etapa))).sort((a, b) => (b.data || "").localeCompare(a.data || "")) : []);
 
 const saidas = []; const esquecer = () => saidas.forEach((f) => { try { f(); } catch (x) { console.error(x); } }); export const aoSair = (f) => saidas.push(f);   // cada conexão com o Google limpa a sua
+const semId = (r) => { const { id, ...x } = JSON.parse(JSON.stringify(r)); return x; };
 export let conta = {};   // equipe, convites e assinantes
-export async function ligar({ login, recado, pronto }) {
+const DIAS_TESTE = 365;   // validade de quem se cadastra sozinho; o painel de assinantes muda caso a caso
+export async function ligar({ login, recado, confirmar, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=19")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
+    const d = (await import("./demo.js?v=20")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
-    let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }];
-    conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo() }; E0 = [...E0, e]; return e; }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; } };
+    let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365), criado: somaDias(hoje(), -400) }], N0 = [], aberto = true;
+    if (sess.admin && !zero) { const x = (await import("./demo.js?v=20")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; }
+    conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo(), criado: hoje() }; E0 = [...E0, e]; return e; }, negocio: async () => structuredClone(N0), negociar: async (ops, emp) => { for (const o of ops) { N0 = N0.filter((y) => y.id !== o.id); if (!o.apagar) N0.push({ ...semId(o.reg), id: o.id }); } if (emp) await conta.mudarEmpresa(emp.id, emp); }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; }, cadastroAberto: async () => aberto, abrirCadastro: async (x) => { aberto = x; } };
     let ap = [], ver = !q.has("semconfirmar"); const certo = (c) => { if (c !== "123456") throw { code: "auth/invalid-verification-code" }; };   // na demonstração, o código é 123456
     conta.duas = { lista: () => ap, verificado: () => ver, confirmarEmail: async () => {}, recarregar: async () => { ver = true; }, iniciar: async (s, pedir) => { if (ap.length) certo(await pedir()); return { chave: "DEMONSTRACAONAOUSAR234567", url: "otpauth://totp/demonstracao", confirmar: async (c, nome) => { certo(c); ap = [...ap, { uid: novoId(), nome, desde: hoje() }]; } }; }, desligar: async (u, s, pedir) => { certo(await pedir()); ap = ap.filter((x) => x.uid !== u); } };
     return pronto(null);
@@ -221,11 +224,17 @@ export async function ligar({ login, recado, pronto }) {
   const dataDe = (x) => ({ ...x, validade: x.validade?.toDate ? iso(x.validade.toDate()) : x.validade || "" });
   conta = {
     convidar: (papel) => convite(sess.empresa.id, sess.empresa.nome, papel), papel: (u, papel) => F.updateDoc(D("empresas", sess.empresa.id, "membros", u), { papel }), remover: (u) => F.deleteDoc(D("empresas", sess.empresa.id, "membros", u)),
-    empresas: async () => (await F.getDocs(C("empresas"))).docs.map((x) => dataDe({ ...x.data(), id: x.id })),
-    criarEmpresa: async (x) => { const id = novoId(); await F.setDoc(D("empresas", id), { nome: x.nome, contato: x.contato || "", status: "ativa", validade: T(x.validade), criado: hoje() }); const c = await convite(id, x.nome, "dono"); await F.updateDoc(D("empresas", id), { convite: c }); return { ...x, id, convite: c }; },
+    // O código do convite de dono nunca fica na ficha da empresa, que a equipe toda lê. O que sobrou de versões antigas é apagado aqui.
+    empresas: async () => (await F.getDocs(C("empresas"))).docs.map((x) => { const { convite: velho, ...d } = x.data(); if (velho) F.updateDoc(x.ref, { convite: F.deleteField() }).catch(() => {}); return dataDe({ ...d, id: x.id }); }),
+    criarEmpresa: async (x) => { const id = novoId(); await F.setDoc(D("empresas", id), { nome: x.nome, contato: x.contato || "", status: "ativa", validade: T(x.validade), criado: hoje() }); return { ...x, id, convite: await convite(id, x.nome, "dono") }; },
     mudarEmpresa: (id, x) => F.updateDoc(D("empresas", id), x.validade ? { ...x, validade: T(x.validade) } : x),
-    reconvidar: async (e) => { const c = await convite(e.id, e.nome, "dono"); await F.updateDoc(D("empresas", e.id), { convite: c }); return c; },
+    // O que é do negócio (contatos, valores, pagamentos) fica fora do cadastro da empresa, que os membros dela leem.
+    negocio: async () => (await F.getDocs(C("negocio"))).docs.map((x) => ({ ...x.data(), id: x.id })),
+    negociar: async (ops, emp) => { const b = F.writeBatch(fs); for (const o of ops) o.apagar ? b.delete(D("negocio", o.id)) : b.set(D("negocio", o.id), semId(o.reg)); if (emp) { const { id, ...x } = emp; b.update(D("empresas", id), x.validade ? { ...x, validade: T(x.validade) } : x); } await b.commit(); },
+    reconvidar: (e) => convite(e.id, e.nome, "dono"),
     redefinir: (m) => U.sendPasswordResetEmail(auth, m),
+    // Chave geral do cadastro pelo site. Sem o documento, está aberto; a regra do banco obedece à mesma chave.
+    cadastroAberto: async () => (await F.getDoc(D("plataforma", "cadastro"))).data()?.aberto !== false, abrirCadastro: (aberto) => F.setDoc(D("plataforma", "cadastro"), { aberto }),
   };
   // Verificação em duas etapas: o servidor só libera a entrada com o código certo. Com mais de um aparelho, vale o código de qualquer um.
   const doisPassos = async (x, pedir) => {
@@ -240,16 +249,37 @@ export async function ligar({ login, recado, pronto }) {
   };
   const aceitar = async (u, cod, nome) => {
     const c = (await F.getDoc(D("convites", cod))).data(); if (!c) throw Object.assign(new Error("convite"), { code: "convite" });
-    const b = F.writeBatch(fs); b.set(D("empresas", c.empresa, "membros", u.uid), { nome: nome || u.displayName || u.email, email: u.email, papel: c.papel, convite: cod, entrou: hoje() }); b.update(D("convites", cod), { usado: u.uid }); b.set(D("usuarios", u.uid), { empresa: c.empresa }); await b.commit();
+    const b = F.writeBatch(fs); b.set(D("empresas", c.empresa, "membros", u.uid), { nome: (nome || u.displayName || u.email).slice(0, 200), email: u.email, papel: c.papel, convite: cod, entrou: hoje() }); b.update(D("convites", cod), { usado: u.uid }); b.set(D("usuarios", u.uid), { empresa: c.empresa }); await b.commit();
     history.replaceState(null, "", location.pathname + "#/inicio");
   };
   let criando = false;
+  /* Cadastro pelo site: cria a conta, confirma o e-mail e só então abre a empresa. O endereço da empresa é o da própria conta, então cada conta abre uma só. */
+  const PED = "gestao-cadastro", pedido = (u) => { try { const x = JSON.parse(localStorage.getItem(PED)); return x?.uid === u.uid ? x : {}; } catch { return {}; } };
+  const mandarEmail = (u) => U.sendEmailVerification(u, { url: location.origin + location.pathname }).catch((x) => { if (/continue-uri|domain/.test(x?.code)) return U.sendEmailVerification(u); throw x; });
+  const novaConta = async (x) => {
+    criando = true;
+    try {
+      const { user } = await U.createUserWithEmailAndPassword(auth, x.email, x.senha); try { localStorage.setItem(PED, JSON.stringify({ uid: user.uid, nome: x.nome, empresa: x.empresa, telefone: x.telefone })); } catch {}
+      await U.updateProfile(user, { displayName: x.nome }).catch(() => {}); await mandarEmail(user).catch((y) => console.error("e-mail", y.code));
+    } finally { criando = false; }
+    await entrar(auth.currentUser);
+  };
+  const abrirEmpresa = async (u, x) => {
+    await u.getIdToken(true); const b = F.writeBatch(fs), e = u.uid, nome = (x.nome || u.displayName || u.email).trim().slice(0, 200);
+    b.set(D("empresas", e), { nome: x.empresa.trim().slice(0, 120), contato: nome, telefone: (x.telefone || "").trim().slice(0, 40), email: u.email, origem: "site", status: "ativa", validade: T(somaDias(hoje(), DIAS_TESTE)), criado: hoje() });
+    b.set(D("empresas", e, "membros", u.uid), { nome, email: u.email, papel: "dono", entrou: hoje() }); b.set(D("usuarios", u.uid), { empresa: e }); await b.commit();
+    try { localStorage.removeItem(PED); } catch {} history.replaceState(null, "", location.pathname + "#/inicio"); await entrar(u);
+  };
+  const semEmpresa = async (u, sai) => {
+    const x = pedido(u); let erro = null; if (u.emailVerified && x.empresa) try { return await abrirEmpresa(u, x); } catch (y) { console.error("cadastro", y.code); erro = y; }
+    confirmar({ email: u.email, verificado: u.emailVerified, inicial: { nome: u.displayName || "", ...x }, erro, sair: sai, reenviar: () => mandarEmail(u), criar: (y) => abrirEmpresa(u, y), conferir: async () => { await u.reload(); if (!auth.currentUser?.emailVerified) return false; await u.getIdToken(true); await entrar(auth.currentUser); return true; } });
+  };
   const entrar = async (u) => {
     soltar.forEach((f) => f()); soltar = []; for (const k in bruto) { bruto[k] = []; db[k] = []; } for (const k in cfg) delete cfg[k]; Object.assign(cfg, structuredClone(PADRAO), { id: "geral" });
     if (!u || u.isAnonymous) {
       limparCopia();
       const c = conv ? await F.getDoc(D("convites", conv)).then((x) => x.data(), () => null) : null;
-      return login({ convite: conv && (c || "invalido"), entrar: (m, s, pedir) => U.signInWithEmailAndPassword(auth, m, s).catch((x) => doisPassos(x, pedir)), esqueci: (m) => U.sendPasswordResetEmail(auth, m), cadastrar: async (nome, m, s) => { criando = true; try { const r = await U.createUserWithEmailAndPassword(auth, m, s); await U.updateProfile(r.user, { displayName: nome }); await aceitar(r.user, conv, nome); } finally { criando = false; } await entrar(auth.currentUser); } });
+      return login({ convite: conv && (c || "invalido"), entrar: (m, s, pedir) => U.signInWithEmailAndPassword(auth, m, s).catch((x) => doisPassos(x, pedir)), esqueci: (m) => U.sendPasswordResetEmail(auth, m), novaConta, cadastrar: async (nome, m, s) => { criando = true; try { const r = await U.createUserWithEmailAndPassword(auth, m, s); await U.updateProfile(r.user, { displayName: nome }); await aceitar(r.user, conv, nome); } finally { criando = false; } await entrar(auth.currentUser); } });
     }
     // Sai sozinho depois de 3 dias sem uso, e leva junto a permissão do Drive e a cópia dos dados que estava na memória.
     const USO = "gestao-uso-" + u.uid, sai = async () => { esquecer(); soltar.forEach((f) => f()); soltar = []; await limparCopia(); try { localStorage.removeItem(USO); } catch {} await U.signOut(auth); };
@@ -260,7 +290,7 @@ export async function ligar({ login, recado, pronto }) {
       let us = (await F.getDoc(D("usuarios", u.uid))).data();
       if (!us && conv) { await aceitar(u, conv); us = (await F.getDoc(D("usuarios", u.uid))).data(); }
       if (!us && sess.admin) { const b = F.writeBatch(fs); b.set(D("empresas", "sbfilmes"), { nome: "SB Filmes", status: "ativa", validade: T("2099-12-31"), criado: hoje() }); b.set(D("empresas", "sbfilmes", "membros", u.uid), { nome: u.displayName || "SB Filmes", email: u.email, papel: "dono", entrou: hoje() }); b.set(D("usuarios", u.uid), { empresa: "sbfilmes" }); await b.commit(); us = { empresa: "sbfilmes" }; }
-      if (!us) return recado("Este e-mail ainda não tem acesso ao sistema. Peça um convite ao dono da empresa.", sai);
+      if (!us) return await semEmpresa(u, sai);
       const e = us.empresa, col = (k) => C("empresas", e, k); let fim = false;
       const ouvir = (q, f) => new Promise((ok, no) => soltar.push(F.onSnapshot(q, (s) => { f(s); ok(); }, (x) => { no(x); if (!fim) falha(x); })));
       const lista = (f) => (s) => f(s.docs.map((x) => ({ ...x.data(), id: x.id })));
@@ -376,9 +406,9 @@ export function acompanhar() {
 /* ---------- Pix ---------- */
 export const docCerto = (v) => { const d = String(v || "").replace(/\D/g, ""); if (![11, 14].includes(d.length) || /^(\d)\1+$/.test(d)) return false; const n = d.length === 11, dv = (k) => { let t = 0, p = 2; for (let i = k - 1; i >= 0; i--) { t += d[i] * p; p = !n && p === 9 ? 2 : p + 1; } return t % 11 < 2 ? 0 : 11 - t % 11; }; return dv(d.length - 2) === +d.at(-2) && dv(d.length - 1) === +d.at(-1); };
 export function chavePix(k) { k = String(k || "").trim(); if (k.includes("@")) return k.toLowerCase(); if (/^[0-9a-f]{8}-/i.test(k)) return k.toLowerCase(); const d = k.replace(/\D/g, ""); if (k.startsWith("+") || /[()]/.test(k) || (/^[1-9]\d9\d{8}$/.test(d) && !docCerto(d))) return "+" + (d.startsWith("55") && d.length > 11 ? d : "55" + d); return d; }
-export function pixCodigo(valor, id = "***") {
-  if (!cfg.pixChave) return ""; const t = (k, v) => k + String(v.length).padStart(2, "0") + v, puro = (s, n) => String(s || "").normalize("NFD").replace(/[^\x20-\x7e]/g, "").toUpperCase().slice(0, n).trim();
-  const s = t("00", "01") + t("26", t("00", "br.gov.bcb.pix") + t("01", chavePix(cfg.pixChave))) + t("52", "0000") + t("53", "986") + (valor > 0 ? t("54", Number(valor).toFixed(2)) : "") + t("58", "BR") + t("59", puro(cfg.pixNome || cfg.empresa, 25) || "RECEBEDOR") + t("60", puro(cfg.pixCidade, 15) || "BRASIL") + t("62", t("05", String(id).replace(/[^A-Za-z0-9*]/g, "").slice(0, 25) || "***")) + "6304";
+export function pixCodigo(valor, id = "***", c0 = cfg) {
+  if (!c0.pixChave) return ""; const t = (k, v) => k + String(v.length).padStart(2, "0") + v, puro = (s, n) => String(s || "").normalize("NFD").replace(/[^\x20-\x7e]/g, "").toUpperCase().slice(0, n).trim();
+  const s = t("00", "01") + t("26", t("00", "br.gov.bcb.pix") + t("01", chavePix(c0.pixChave))) + t("52", "0000") + t("53", "986") + (valor > 0 ? t("54", Number(valor).toFixed(2)) : "") + t("58", "BR") + t("59", puro(c0.pixNome || c0.empresa, 25) || "RECEBEDOR") + t("60", puro(c0.pixCidade, 15) || "BRASIL") + t("62", t("05", String(id).replace(/[^A-Za-z0-9*]/g, "").slice(0, 25) || "***")) + "6304";
   let c = 0xffff; for (const x of s) { c ^= x.charCodeAt(0) << 8; for (let i = 0; i < 8; i++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; } return s + c.toString(16).toUpperCase().padStart(4, "0");
 }
 let libQR; export async function qr(texto) { await (libQR ??= new Promise((ok, no) => document.head.append(h("script", { src: "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js", integrity: "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k", crossorigin: "anonymous", onload: ok, onerror: () => { libQR = null; no(new Error("qr")); } })))); const q = window.qrcode(0, "M"); q.addData(texto); q.make(); return q.createDataURL(6, 12); }

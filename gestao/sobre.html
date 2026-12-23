@@ -5,26 +5,87 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <title>SYNQ Gestão: sistema para fotógrafos e filmmakers</title>
-  <meta name="description" content="Orçamentos, contratos, agenda, financeiro e galerias para quem fotografa e filma eventos.">
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="icon" href="img/marca/simbolo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/marca/icone-180.png">
+  <meta name="description" content="Orçamentos, contratos, agenda, financeiro e galerias para quem fotografa e filma eventos. Em período de teste, com uso totalmente gratuito.">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Krona+One&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../tema.css?v=60">
   <script src="../tema.js?v=60"></script>
-  <link rel="stylesheet" href="paginas.css?v=19">
+  <link rel="stylesheet" href="vendas.css?v=20">
+  <script type="module" src="sobre.js?v=20"></script>
 </head>
 <body>
+<div class="topo larg"><b class="synq"><img src="img/marca/simbolo.svg" width="32" height="32" alt=""><svg viewBox="0 0 386 50" role="img" aria-label="SYNQ Gestão"><path d="M44 4H12a8 8 0 0 0 0 16h24a8 8 0 0 1 0 16H4M58 4l19 17L96 4M77 21v15M112 36V4l36 32V4M184 4h12a16 16 0 0 1 0 32h-12a16 16 0 0 1 0-32zM197 25l17 14"/><path d="M254 29a9 9 0 1 1-18 0 9 9 0 1 1 18 0M254 20v20a8 8 0 0 1-15 3.500M265 29h18a9 9 0 1 0-3 7M307 20h-9a4.500 4.500 0 0 0 0 9h4.500a4.500 4.500 0 0 1 0 9H293M320 13v19q0 6 7 5.500M315 20h12M354 20v18M354 29a9 9 0 1 1-18 0 9 9 0 1 1 18 0M337 12q4-4 8-1t8-1M382 29a9 9 0 1 1-18 0 9 9 0 1 1 18 0"/></svg></b><nav aria-label="Principal"><a class="so" href="#telas">Por dentro</a><a href="./?cadastro=1">Teste grátis</a><a class="so" href="#perguntas">Perguntas</a><a href="./">Entrar</a></nav></div>
 <main>
-<header class="p"><b>SYNQ Gestão</b><nav><a href="sobre.html">Conheça</a><a href="privacidade.html">Privacidade</a><a href="termos.html">Termos</a><a href="./">Entrar</a></nav></header>
-<h1>Gestão para quem fotografa e filma eventos</h1>
-<p>O SYNQ Gestão reúne o trabalho de fotógrafos e filmmakers em um lugar só, do primeiro contato à entrega da galeria.</p>
-<a class="bt" href="./">Entrar no sistema</a>
-<h2>O que o sistema faz</h2>
-<ul><li>Acompanha orçamentos, clientes, contratos e parcelas.</li><li>Gera contratos e recebe a assinatura do cliente por link.</li><li>Organiza a agenda e a produção de cada trabalho.</li><li>Monta galerias de fotos e filmes para o cliente ver e baixar.</li></ul>
-<h2>Como o sistema usa a sua Conta do Google</h2>
-<p>A conexão com o Google é opcional e só acontece quando você toca no botão e autoriza.</p>
-<ul><li><b>Google Drive:</b> para guardar, na sua própria conta, as fotos e os filmes das galerias e as cópias de segurança. O sistema só enxerga os arquivos que ele mesmo criou.</li><li><b>Google Agenda:</b> para criar uma agenda separada com os seus trabalhos e manter os dois lados iguais. O sistema não vê as suas outras agendas.</li></ul>
-<p>Os detalhes estão na <a href="privacidade.html">Política de Privacidade</a> e nos <a href="termos.html">Termos de Uso</a>.</p>
-<h2>Contato</h2>
-<p><a href="mailto:synqagencia@gmail.com">synqagencia@gmail.com</a></p>
+<section class="capa larg">
+<h1><span><i>Do primeiro</i></span> <span><i>contato à</i></span> <span><i>galeria entregue</i></span></h1>
+<div class="capa-t"><p>Gestão para quem fotografa e filma eventos. Orçamento, contrato, pagamento, agenda e entrega seguem na mesma linha.</p>
+<div class="botoes"><a class="bt" href="./?cadastro=1">Criar conta grátis</a><a class="bt v" href="./?demo=1">Ver a demonstração</a></div>
+<p class="aviso"><strong>Em período de teste.</strong> Ainda não está à venda. O uso é totalmente gratuito e será pago no futuro.</p></div>
+<svg class="fio" viewBox="0 0 600 700" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M1600 40H640C420 20 330 120 420 220S600 330 500 410 250 380 260 500 330 620 330 720"/></svg>
+</section>
+
+<section class="historia" id="historia" aria-labelledby="h-hist"><div class="palco">
+<h2 class="oculto" id="h-hist">Um casamento, do pedido à galeria</h2>
+<div class="cenas"><div class="folha" aria-hidden="true"></div>
+<article class="cena c-orc"><div class="dito"><h3>Chega um pedido</h3><p>Ana e Bruno perguntam da data. O contato vira orçamento, com valor e o próximo passo marcado.</p></div><div class="caixa" aria-hidden="true"><div class="vis v-orc"><span class="bolha">Oi! Vocês têm 11 de setembro livre?</span><b>Ana e Bruno</b><small>Casamento, 11 de setembro</small><strong>R$ 6.900</strong><div class="passos"><i></i><i></i><i></i></div><small>Proposta enviada</small></div></div></article>
+<article class="cena c-con"><div class="dito"><h3>Eles assinam pelo celular</h3><p>O contrato sai do modelo já preenchido. O casal abre o link e assina com o dedo.</p></div><div class="caixa" aria-hidden="true"><div class="vis v-con"><b>Contrato</b><i class="li"></i><i class="li"></i><i class="li"></i><i class="li"></i><i class="li"></i><i class="li"></i><i class="li"></i><svg viewBox="0 0 220 70"><path pathLength="1" d="M8 48C22 8 40 4 36 34S22 66 40 46s22-28 26-12-4 22 8 10 14-24 20-10-2 18 10 8 18-34 26-34-10 44 4 38 18-28 28-26 0 22 14 16 20-10 28-14"/></svg><small>Ana Exemplo</small></div></div></article>
+<article class="cena c-pix"><div class="dito"><h3>A entrada cai</h3><p>O Pix já vai com o valor certo, direto para a sua chave. Você marca como pago e o financeiro se acerta.</p></div><div class="caixa" aria-hidden="true"><div class="vis v-pix"><svg class="qr" viewBox="0 0 17 17"></svg><b>Entrada, R$ 2.070</b><span class="pago">Pago</span></div></div></article>
+<article class="cena c-age"><div class="dito"><h3>O dia fica reservado</h3><p>Data, hora, local e equipe em um só lugar. Se você quiser, aparece também na sua Google Agenda.</p></div><div class="caixa" aria-hidden="true"><div class="vis v-age"><b>Setembro</b><div class="mes"></div><span class="evento">Casamento Ana e Bruno, às 16h</span></div></div></article>
+<article class="cena c-pro"><div class="dito"><h3>O material vira filme</h3><p>Da seleção à entrega, cada trabalho anda no quadro com prazo e responsável.</p></div><div class="caixa" aria-hidden="true"><div class="vis v-pro"><div class="colunas"><span>Seleção</span><span>Edição</span><span>Entregue</span></div><div class="cartao"><b>Ana e Bruno</b><i></i></div></div></div></article>
+<article class="cena c-gal"><div class="dito"><h3>E a galeria é deles</h3><p>Fotos e filmes em uma página limpa, guardados no Google Drive da sua empresa.</p></div><div class="caixa" aria-hidden="true"><div class="vis v-gal"><b>Ana e Bruno</b><div class="mosaico"><i class="m1"><svg viewBox="0 0 100 60"><circle cx="43" cy="30" r="15"/><circle cx="60" cy="30" r="15"/></svg></i><i class="m2"><svg viewBox="0 0 60 60"><path d="M12 60V30a18 18 0 0 1 36 0v30"/></svg></i><i class="m3"><svg viewBox="0 0 60 60"><path class="ch" d="M23 18v24l20-12z"/></svg></i><i class="m4"><svg viewBox="0 0 100 60"><path d="M0 50q25-30 50-8t50-14"/><circle class="ch" cx="74" cy="17" r="6"/></svg></i></div></div></div></article>
+</div>
+<div class="regua"><div class="marcas"><button type="button"><i></i><span>Pedido</span></button><button type="button"><i></i><span>Contrato</span></button><button type="button"><i></i><span>Pagamento</span></button><button type="button"><i></i><span>Agenda</span></button><button type="button"><i></i><span>Produção</span></button><button type="button"><i></i><span>Galeria</span></button></div><a href="#telas">Pular a animação</a></div>
+</div></section>
+
+<section class="telas larg" id="telas"><h2>É assim por dentro</h2><p>Telas reais do sistema, com dados fictícios.</p>
+<div class="pilha">
+<figure class="tela"><figcaption><h3>Orçamentos</h3><p>Você vê em que etapa está cada conversa e quando chamar de novo.</p></figcaption><img src="img/orcamentos.jpg" width="1280" height="800" loading="lazy" alt="Quadro de orçamentos por etapa"></figure>
+<figure class="tela"><figcaption><h3>Contratos</h3><p>Modelos para foto, vídeo ou os dois, com o que falta receber em cada um.</p></figcaption><img src="img/contratos.jpg" width="1280" height="800" loading="lazy" alt="Lista de contratos com total e valor a receber"></figure>
+<figure class="tela"><figcaption><h3>Dinheiro</h3><p>O que entrou, o que saiu e quanto sobrou no mês.</p></figcaption><img src="img/financas.jpg" width="1280" height="800" loading="lazy" alt="Tela de finanças com recebido, gasto e sobra"></figure>
+<figure class="tela"><figcaption><h3>Produção</h3><p>O prazo aparece antes de virar atraso.</p></figcaption><img src="img/producao.jpg" width="1280" height="800" loading="lazy" alt="Quadro de produção com prazos de entrega"></figure>
+</div></section>
+
+<section class="lista larg" aria-label="Outras funções"><dl>
+<div class="item"><dt>Área do cliente</dt><dd>Um link com contrato, pagamentos, andamento e galeria. Sem criar conta.</dd></div>
+<div class="item"><dt>Pedido no minuto certo</dt><dd>O cliente comenta no ponto exato do filme e envia tudo de uma vez.</dd></div>
+<div class="item"><dt>Equipe com limites</dt><dd>Quem é da produção vê tarefas e agenda, sem valores nem contratos.</dd></div>
+<div class="item"><dt>Avaliações</dt><dd>Depois da entrega, você pede a opinião e recebe indicações.</dd></div>
+<div class="item"><dt>Foto, vídeo ou os dois</dt><dd>Os textos e modelos acompanham o que a sua empresa faz.</dd></div>
+<div class="item"><dt>Cópia de tudo</dt><dd>Seus dados saem com você quando quiser.</dd></div>
+</dl></section>
+
+<section class="teste" id="teste"><div class="larg">
+<p class="preco"><span>R$</span><svg viewBox="0 0 200 240" aria-hidden="true"><ellipse pathLength="1" cx="100" cy="120" rx="78" ry="98"/></svg><span class="oculto">0</span></p>
+<div class="acordo"><h2>Ainda não está à venda</h2>
+<p>O SYNQ Gestão está em período de teste. Quem entra agora usa de graça e ajuda a deixar o sistema melhor.</p>
+<ul><li><b>Hoje é totalmente gratuito.</b> Todas as funções abertas, sem cartão.</li>
+<li><b>No futuro será pago.</b> O preço ainda não foi definido, e avisaremos antes de a cobrança começar.</li>
+<li><b>Nada vira cobrança sozinho.</b> Quando houver um plano, você decide se quer contratar.</li>
+<li><b>É um teste de verdade.</b> Podem acontecer falhas e mudanças. Mantenha a cópia de segurança em dia.</li></ul><a class="bt" href="./?cadastro=1">Criar conta grátis</a></div>
+</div></section>
+
+<section class="duo larg"><h2>Conversa com o que você já usa</h2><div class="liga">
+<div><h3>Google Drive</h3><p>Fotos, filmes e cópias ficam na conta da sua empresa. O sistema só enxerga os arquivos que ele mesmo criou.</p></div>
+<div><h3>Google Agenda</h3><p>Uma agenda separada com os seus trabalhos, igual dos dois lados. As suas outras agendas não são vistas.</p></div>
+<div><h3>WhatsApp</h3><p>Convites, cobranças e links abrem na conversa com a mensagem pronta. Você confere e envia.</p></div>
+<div><h3>Pix</h3><p>Código e QR Code com o valor da parcela, direto para a sua chave.</p></div>
+<p class="miudo">A conexão com o Google é opcional e só acontece quando você autoriza. Veja a <a href="privacidade.html">Política de Privacidade</a> e os <a href="termos.html">Termos de Uso</a>.</p>
+</div></section>
+
+<section class="duo larg" id="perguntas"><h2>Perguntas comuns</h2>
+<div class="perg">
+<details><summary>Quanto custa?</summary><p>Nada durante o período de teste. O sistema será pago no futuro, mas o preço ainda não foi definido. Avisaremos antes, e você decide se quer continuar.</p></details>
+<details><summary>Como faço para entrar?</summary><p>Toque em “Criar conta grátis”, preencha seus dados e confirme o e-mail. Depois disso, você já entra no sistema e segue a lista de primeiros passos.</p></details>
+<details><summary>O que acontece com meus dados quando o teste acabar?</summary><p>Eles continuam seus. Dá para consultar e baixar uma cópia completa, mesmo que você não contrate. O que está no seu Google Drive continua na sua conta.</p></details>
+<details><summary>Serve para foto e para vídeo?</summary><p>Sim. Você escolhe foto, filmagem ou os dois.</p></details>
+<details><summary>Funciona no celular?</summary><p>Sim, pelo navegador, sem instalar nada.</p></details>
+<details><summary>Quem vê as informações da minha empresa?</summary><p>Só as pessoas que você convidar. Cada empresa tem os próprios dados, e você pode ligar a verificação em duas etapas.</p></details>
+</div>
+</section>
 </main>
+<div class="fecho"><div class="larg"><h2>O próximo evento já pode entrar na linha</h2><div class="botoes"><a class="bt" href="./?cadastro=1">Criar conta grátis</a><a class="bt v" href="./?demo=1">Ver a demonstração</a></div>
+<div class="base"><a href="mailto:synqagencia@gmail.com">synqagencia@gmail.com</a><a href="privacidade.html">Privacidade</a><a href="termos.html">Termos</a><a href="./">Entrar</a></div></div></div>
 </body>
 </html>

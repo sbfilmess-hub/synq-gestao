@@ -26,3 +26,17 @@ export default ({ hoje: H, somaMeses: M, somaDias: D }) => {
       { coupleName: N[1], date: contratos[1].data, venue: "", heroId: "", shareToken: "demonstracao-2", enviada: "", videos: [] }]),
   };
 };
+// Assinantes fictícios, para ver o painel do negócio na demonstração (?demo=1&admin=1).
+export function negocioDemo({ hoje, somaMeses, somaDias }) {
+  const E = [], N = [], emp = (n, nome, desde, ate, f = {}, pagou = 0) => {
+    const id = "emp" + n, meses = f.meses || 1, valor = f.valor || 60; E.push({ id, nome, status: f.status || "ativa", validade: somaDias(hoje, ate), criado: somaMeses(hoje, -desde) }); delete f.status;
+    N.push({ id, tipo: "ficha", responsavel: "Pessoa " + n, telefone: `(00) 90000-00${String(n).padStart(2, "0")}`, email: `pessoa${n}@example.com`, plano: meses === 12 ? "Anual" : "Mensal", valor, meses, ...f });
+    for (let i = 0; i < pagou; i++) N.push({ id: `pg${n}-${i}`, tipo: "lanc", natureza: "Receita", categoria: "Assinatura", empresa: id, nome, descricao: "Plano " + (meses === 12 ? "Anual" : "Mensal"), plano: meses === 12 ? "Anual" : "Mensal", valor, meses, data: somaMeses(hoje, -i * meses), forma: "Pix", antes: somaDias(hoje, ate - 30), depois: i ? "" : somaDias(hoje, ate), criado: "" });
+  };
+  emp(1, "Estúdio Exemplo Um", 9, 21, { origem: "Instagram", cidade: "Cidade Exemplo", conversas: [{ id: "c1", em: somaDias(hoje, -4), texto: "Pediu ajuda para enviar o primeiro contrato." }] }, 8); emp(2, "Foto Exemplo Dois", 7, 5, { origem: "Indicação" }, 6); emp(3, "Filmes Exemplo Três", 6, -3, { origem: "Instagram" }, 5); emp(4, "Estúdio Exemplo Quatro", 5, 214, { origem: "Google", meses: 12, valor: 600 }, 1);
+  emp(5, "Foto Exemplo Cinco", 0, 2, { origem: "Instagram" }); emp(6, "Filmes Exemplo Seis", 0, 11, { origem: "Evento" }); emp(7, "Estúdio Exemplo Sete", 2, -6, { origem: "WhatsApp" }); emp(8, "Foto Exemplo Oito", 8, -40, { origem: "Google", cancelada: somaDias(hoje, -12), motivo: "Não usou" }, 0); emp(9, "Filmes Exemplo Nove", 3, 300, { origem: "Indicação", cortesia: true });
+  [["Anúncio no Instagram", 80, "Marketing", 0], ["Anúncio no Instagram", 80, "Marketing", 1], ["Endereço do site", 40, "Domínio e hospedagem", 2]].forEach(([descricao, valor, categoria, m], i) => N.push({ id: "ds" + i, tipo: "lanc", natureza: "Despesa", descricao, valor, categoria, meses: 0, data: somaMeses(hoje, -m), criado: "" }));
+  [["Interessada Exemplo", "Novo", 0], ["Interessado Exemplo", "Em conversa", 3]].forEach(([nome, etapa, d], i) => N.push({ id: "in" + i, tipo: "lead", nome, empresa: "Produtora Exemplo", telefone: "(00) 90000-0090", etapa, origem: "Instagram", proximo: somaDias(hoje, d), criado: hoje }));
+  N.push({ id: "config", tipo: "config", planos: [{ nome: "Mensal", valor: 60, meses: 1 }, { nome: "Anual", valor: 600, meses: 12 }], diasTeste: 14, meta: 1000, pixChave: "exemplo@example.com", pixNome: "Empresa Exemplo", pixCidade: "Cidade Exemplo" });
+  return { E, N };
+}

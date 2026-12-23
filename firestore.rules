@@ -55,7 +55,9 @@ service cloud.firestore {
     // Códigos de pareamento mostrados na TV.
     match /tvPairs/{code} {
       allow get: if signedIn() && (resource == null || !('expires' in resource.data) || resource.data.expires > request.time);
-      allow create: if signedIn() && request.resource.data.tvUid == request.auth.uid;
+      allow create: if signedIn() && code.size() <= 12 && request.resource.data.tvUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['tvUid', 'expires', 'createdAt'])
+        && request.resource.data.expires is timestamp && request.resource.data.expires < request.time + duration.value(1, 'd');
       allow delete: if signedIn() && resource.data.tvUid == request.auth.uid;
     }
 
@@ -88,16 +90,44 @@ service cloud.firestore {
     function daProducao(c) { return c in ['producao', 'agenda']; }
     function colecaoValida(c) { return c in ['clientes', 'orcamentos', 'contratos', 'agenda', 'producao', 'parcelas', 'produtos', 'esteiras', 'documentos', 'modelos', 'config', 'galerias']; }
 
+    // Cadastro pelo site: e-mail confirmado, uma empresa por conta (o endereço dela é o da conta) e só para quem ainda não está em outra.
+    function cadastroAberto() {
+      return !exists(/databases/$(database)/documents/plataforma/cadastro) || get(/databases/$(database)/documents/plataforma/cadastro).data.aberto == true;
+    }
+    function cadastroCerto(e, d) {
+      return signedIn() && !isAnon() && e == request.auth.uid && request.auth.token.email_verified == true && cadastroAberto()
+        && d.keys().hasOnly(['nome', 'contato', 'telefone', 'email', 'origem', 'status', 'validade', 'criado'])
+        && d.keys().hasAll(['nome', 'contato', 'telefone', 'email', 'origem', 'status', 'validade', 'criado'])
+        && d.nome is string && d.nome.size() > 0 && d.nome.size() <= 120
+        && d.contato is string && d.contato.size() <= 200 && d.telefone is string && d.telefone.size() <= 40
+        && d.email == request.auth.token.email && d.origem == 'site' && d.status == 'ativa'
+        && d.criado is string && d.criado.size() == 10
+        && d.validade is timestamp && d.validade < request.time + duration.value(367, 'd')
+        && !exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/empresas/$(e)/membros/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.empresa == e;
+    }
+    // A chave que abre e fecha o cadastro pelo site.
+    match /plataforma/{id} {
+      allow read, write: if isAdmin();
+    }
+
     match /empresas/{e} {
       allow get: if isAdmin() || ehMembro(e);
       allow list, create, update: if isAdmin();
+      allow create: if cadastroCerto(e, request.resource.data);
       allow delete: if false;
 
       match /membros/{uid} {
         allow read: if ehMembro(e) || (signedIn() && uid == request.auth.uid);
         // Entra com convite válido, usado na mesma gravação. O administrador só entra direto na própria empresa.
-        allow create: if signedIn() && !isAnon() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['nome', 'email', 'papel', 'convite', 'entrou']) && (
+        allow create: if signedIn() && !isAnon() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['nome', 'email', 'papel', 'convite', 'entrou'])
+          && request.resource.data.email == request.auth.token.email   // ninguém entra se passando por outro e-mail
+          && request.resource.data.nome is string && request.resource.data.nome.size() <= 200 && (
           (isAdmin() && e == 'sbfilmes' && request.resource.data.papel == 'dono')
+          // Cadastro pelo site: a pessoa só entra como dona na mesma gravação que cria a empresa dela.
+          || (e == request.auth.uid && request.resource.data.papel == 'dono' && !('convite' in request.resource.data)
+              && !exists(/databases/$(database)/documents/empresas/$(e)) && existsAfter(/databases/$(database)/documents/empresas/$(e)))
           || (request.resource.data.convite is string
               && get(/databases/$(database)/documents/convites/$(request.resource.data.convite)).data.usado == null
               && get(/databases/$(database)/documents/convites/$(request.resource.data.convite)).data.expira > request.time
@@ -114,6 +144,11 @@ service cloud.firestore {
         allow read: if colecaoValida(colecao) && ehMembro(e) && (papel(e) in ['dono', 'gestor'] || daProducao(colecao) || (colecao == 'config' && id == 'producao'));   // a produção não vê Pix, assinatura nem metas
         allow write: if colecaoValida(colecao) && ehMembro(e) && ativa(e) && (papel(e) in ['dono', 'gestor'] || daProducao(colecao));
       }
+    }
+
+    // Contatos, valores e pagamentos das assinaturas: só quem administra a plataforma lê e grava.
+    match /negocio/{id} {
+      allow read, write: if isAdmin();
     }
 
     // Em qual empresa cada pessoa entra. Só vale para quem é membro dela.
@@ -146,7 +181,7 @@ service cloud.firestore {
       allow list: if false;
       allow create: if token.size() >= 24 && gere(request.resource.data.empresa) && ativa(request.resource.data.empresa)
         && request.resource.data.status == 'aberto' && request.resource.data.tipo in ['assinatura', 'formulario', 'alteracao', 'avaliacao']
-        && request.resource.data.expira is timestamp && !('resposta' in request.resource.data);
+        && request.resource.data.expira is timestamp && request.resource.data.expira < request.time + duration.value(3660, 'd') && !('resposta' in request.resource.data);
       // O cliente responde uma única vez e não muda mais nada.
       allow update: if resource.data.status == 'aberto' && resource.data.expira > request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resposta', 'respondido'])
@@ -159,15 +194,25 @@ service cloud.firestore {
           : ['nome', 'documento', 'telefone', 'email', 'nascimento', 'instagram', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'data', 'local', 'pagamento', 'obs'])
         && (resource.data.tipo != 'assinatura' || (request.resource.data.resposta.aceite == true
           && request.resource.data.resposta.documento is string && request.resource.data.resposta.documento.size() <= 20
+          && curto(request.resource.data.resposta, 'aparelho', 400)
           && request.resource.data.resposta.assinatura is string && request.resource.data.resposta.assinatura.size() <= 200000))
         && (resource.data.tipo != 'alteracao' || alteracaoCerta(resource.data, request.resource.data.resposta))
         && (resource.data.tipo != 'avaliacao' || avaliacaoCerta(request.resource.data.resposta))
+        && (resource.data.tipo != 'formulario' || formularioCerto(request.resource.data.resposta))
         && request.resource.data.resposta.nome is string && request.resource.data.resposta.nome.size() >= 2 && request.resource.data.resposta.nome.size() <= 200;
       // O contrato assinado segue disponível para o cliente enquanto a área dele valer. A empresa só muda o prazo.
       allow update: if resource.data.tipo == 'assinatura' && gere(resource.data.empresa) && ativa(resource.data.empresa)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['expira'])
         && request.resource.data.expira is timestamp && request.resource.data.expira < request.time + duration.value(3660, 'd');
       allow delete: if gere(resource.data.empresa);
+    }
+    // Texto curto ou ausente: ninguém enche o banco por um link público.
+    function curto(r, k, n) { return r.get(k, '') is string && r.get(k, '').size() <= n; }
+    function formularioCerto(r) {
+      return curto(r, 'documento', 40) && curto(r, 'telefone', 60) && curto(r, 'email', 500) && curto(r, 'nascimento', 40)
+        && curto(r, 'instagram', 500) && curto(r, 'cep', 40) && curto(r, 'logradouro', 500) && curto(r, 'numero', 500)
+        && curto(r, 'complemento', 500) && curto(r, 'bairro', 500) && curto(r, 'cidade', 500) && curto(r, 'uf', 500)
+        && curto(r, 'data', 40) && curto(r, 'local', 500) && curto(r, 'pagamento', 500) && curto(r, 'obs', 5000);
     }
     function alteracaoCerta(d, r) {
       return r.decisao in ['aprovado', 'alterar'] && (r.decisao == 'aprovado' || !d.soAprovar)

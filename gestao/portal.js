@@ -1,8 +1,8 @@
 // Área do cliente, pedido de alteração e avaliação, do lado da empresa.
-import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, nomeItem, proximoContato } from "./nucleo.js?v=19";
-import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=19";
-import { linkG, pronta, situacaoG, capaG } from "./galeria.js?v=19";
-import { fonte, enviarLink, verContrato, abrir } from "./fichas.js?v=19";
+import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, nomeItem, proximoContato, aoSair } from "./nucleo.js?v=20";
+import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=20";
+import { linkG, pronta, situacaoG, capaG } from "./galeria.js?v=20";
+import { fonte, enviarLink, verContrato, abrir } from "./fichas.js?v=20";
 
 export const ehAlteracao = (t) => String(t.id).startsWith("alt");
 const linkArea = (ct) => linkDe("publico.html?c=" + ct.portal);
@@ -27,12 +27,14 @@ export function montar(ct) {
 }
 
 /* ---------- manter a cópia do cliente em dia ---------- */
-let vez = 0, rodando = false, denovo = false;
-export function agendarPortais() { if (gere() && !vencida() && sess.empresa) { clearTimeout(vez); vez = setTimeout(atualizar, 1500); } }
+let vez = 0, rodando = false, denovo = false, saiu = 0;
+// O controle guarda os códigos dos links: ao sair da conta, ele não fica no aparelho.
+aoSair(() => { saiu = Date.now(); clearTimeout(vez); denovo = false; for (const k of Object.keys(localStorage)) if (k.startsWith("gestao-areas-")) localStorage.removeItem(k); });
+export function agendarPortais() { if (gere() && !vencida() && sess.empresa && Date.now() - saiu > 5e3) { clearTimeout(vez); vez = setTimeout(atualizar, 1500); } }
 const resumo = (s) => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
 async function atualizar() {
   if (rodando) return (denovo = true); if (estado() === "fora" || !gere() || vencida()) return;
-  rodando = true; const e = sess.empresa.id, CH = "gestao-areas-" + e; let H = {}; try { H = JSON.parse(localStorage.getItem(CH)) || {}; } catch {}
+  rodando = true; const comeco = Date.now(), e = sess.empresa.id, CH = "gestao-areas-" + e; let H = {}; try { H = JSON.parse(localStorage.getItem(CH)) || {}; } catch {}
   const troca = async (k, v, f) => { if (H[k] === v || sess.empresa?.id !== e) return; try { await f(); H[k] = v; } catch (x) { console.error("área do cliente", x.code || x); } };
   try {
     for (const ct of todos("contratos").filter((x) => x.portal)) {
@@ -42,7 +44,7 @@ async function atualizar() {
       for (const x of d.docs) if (x.k && x.s === "assinado") await troca("doc" + x.k, d.expira, () => publicos.renovar(x.k, d.expira));
       await troca(ct.portal, resumo(JSON.stringify(d)), () => portais.gravar(ct.portal, d));
     }
-    try { localStorage.setItem(CH, JSON.stringify(H)); } catch {}
+    try { if (sess.empresa?.id === e && comeco > saiu) localStorage.setItem(CH, JSON.stringify(H)); } catch {}
   } finally { rodando = false; if (denovo) { denovo = false; agendarPortais(); } }
 }
 
