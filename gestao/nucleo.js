@@ -3,7 +3,7 @@ import { fecharLink } from "../fechadura.js?v=61";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
 if (top !== self) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
-import { sincronia, lojaLocal, novaChave, limparCopia } from "./local.js?v=22";
+import { sincronia, lojaLocal, novaChave, limparCopia } from "./local.js?v=23";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 export const $ = (s, e = document) => e.querySelector(s);
 export const h = (tag, at = {}, ...kids) => {
@@ -209,10 +209,10 @@ export let conta = {};   // equipe, convites e assinantes
 const DIAS_TESTE = 365;   // validade de quem se cadastra sozinho; o painel de assinantes muda caso a caso
 export async function ligar({ login, recado, confirmar, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=22")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
+    const d = (await import("./demo.js?v=23")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365), criado: somaDias(hoje(), -400) }], N0 = [], aberto = true;
-    if (sess.admin && !zero) { const x = (await import("./demo.js?v=22")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; }
+    if (sess.admin && !zero) { const x = (await import("./demo.js?v=23")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; }
     conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo(), criado: hoje() }; E0 = [...E0, e]; return e; }, negocio: async () => structuredClone(N0), negociar: async (ops, emp) => { for (const o of ops) { N0 = N0.filter((y) => y.id !== o.id); if (!o.apagar) N0.push({ ...semId(o.reg), id: o.id }); } if (emp) await conta.mudarEmpresa(emp.id, emp); }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; }, cadastroAberto: async () => aberto, abrirCadastro: async (x) => { aberto = x; } };
     let ap = [], ver = !q.has("semconfirmar"); const certo = (c) => { if (c !== "123456") throw { code: "auth/invalid-verification-code" }; };   // na demonstração, o código é 123456
     conta.duas = { lista: () => ap, verificado: () => ver, confirmarEmail: async () => {}, recarregar: async () => { ver = true; }, iniciar: async (s, pedir) => { if (ap.length) certo(await pedir()); return { chave: "DEMONSTRACAONAOUSAR234567", url: "otpauth://totp/demonstracao", confirmar: async (c, nome) => { certo(c); ap = [...ap, { uid: novoId(), nome, desde: hoje() }]; } }; }, desligar: async (u, s, pedir) => { certo(await pedir()); ap = ap.filter((x) => x.uid !== u); } };
@@ -426,12 +426,15 @@ export const arquivoAgenda = (L) => { const q = (s) => String(s || "").replace(/
 /* ---------- contas e automações ---------- */
 export const receitas = () => db.parcelas.filter((p) => p.natureza !== "Despesa");
 export const despesas = () => db.parcelas.filter((p) => p.natureza === "Despesa");
-export const parcelasDe = (ct) => (ct.numero ? receitas().filter((p) => p.contrato === ct.numero) : []);
+// Agrupa a lista uma vez só e guarda até ela mudar: com milhares de registros, procurar um a um deixava as telas lentas.
+const porChave = (de) => { let L, m; return (nova, k) => { if (L !== nova) { L = nova; m = new Map(); for (const x of nova) { const c = de(x); if (c) m.has(c) ? m.get(c).push(x) : m.set(c, [x]); } } return [...(m.get(k) || [])]; }; };
+const grupoP = porChave((p) => (p.natureza !== "Despesa" ? p.contrato : "")), grupoC = porChave((x) => (x.status !== "Cancelado" ? norm(x.cliente) : ""));
+export const parcelasDe = (ct) => (ct.numero ? grupoP(db.parcelas, ct.numero) : []);
 export const deve = (ct) => ct.status === "Cancelado" ? 0 : Math.max(0, Math.round(((ct.total || 0) - soma(parcelasDe(ct).filter((p) => p.pago))) * 100) / 100);
 export const vendidos = () => db.contratos.filter((x) => x.status !== "Cancelado");
 export const itensDe = (ct) => (ct.itens?.length ? ct.itens : ct.produto ? [{ nome: ct.produto, valor: ct.total }] : []);
 export const totalDe = (ct) => Math.max(0, Math.round((soma(ct.itens || []) - (ct.desconto || 0) + soma(ct.vendas || [])) * 100) / 100);
-export const contratosDe = (cl) => vendidos().filter((x) => norm(x.cliente) === norm(cl.nome));
+export const contratosDe = (cl) => grupoC(db.contratos, norm(cl.nome));
 export const situacao = (p) => (p.pago ? "Pagas" : p.vencimento < hoje() ? "Vencidas" : "Pendentes");
 export const numeroNovo = (pre = "CONT-", ent = "contratos") => { let n; do n = pre + String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0"); while (bruto[ent].some((x) => x.numero === n)); return n; };
 export function fatiar(total, qtd, primeiro, nome = "Parcela", ja = 0) { const t = Math.round(total * 100), n = Math.max(1, Math.min(120, Math.floor(qtd) || 1)), b = Math.floor(t / n); return t > 0 ? Array.from({ length: n }, (_, i) => ({ descricao: n === 1 && !ja && nome === "Parcela" ? "Pagamento único" : `${nome} ${ja + i + 1}`, vencimento: somaMeses(primeiro, i), valor: (i === n - 1 ? t - b * (n - 1) : b) / 100, pago: "", forma: "" })) : []; }

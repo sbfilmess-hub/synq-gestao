@@ -1,11 +1,11 @@
 // Formulários e fichas de detalhes.
-import { publicos, $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, lixeira, restaurar, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, montarTexto, temEtiqueta, eventoDe, EVENTOS, perfilDe, PERFIS, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe } from "./nucleo.js?v=22";
-import { colarDados, ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista, nomear, abrirJanela, menu, docFmt } from "./ui.js?v=22";
-import { papel, assinado, ilustrado, CONTRATO, IMAGEM, ICONES } from "./papel.js?v=22";
-import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=22";
-import { secaoCliente } from "./portal.js?v=22";
-import { formContrato } from "./contrato.js?v=22";
-import { baixarPdf, imprimirDoc } from "./pdf.js?v=22";
+import { publicos, $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, lixeira, restaurar, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, montarTexto, temEtiqueta, eventoDe, EVENTOS, perfilDe, PERFIS, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe } from "./nucleo.js?v=23";
+import { colarDados, ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista, nomear, abrirJanela, menu, docFmt, docCerto, erroEm } from "./ui.js?v=23";
+import { papel, assinado, ilustrado, CONTRATO, IMAGEM, ICONES } from "./papel.js?v=23";
+import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=23";
+import { secaoCliente } from "./portal.js?v=23";
+import { formContrato } from "./contrato.js?v=23";
+import { baixarPdf, imprimirDoc } from "./pdf.js?v=23";
 export { formContrato };
 
 /* ---------- fichas que se atualizam sozinhas ---------- */
@@ -84,7 +84,7 @@ export function abrir(ent, item = {}) {
   let mais1 = false; const grava = () => { const r = ler(); if (sub) r.subtarefas = sub.ler().filter((x) => x.nome); if (filhos) r.filhos = filhos.ler().filter((x) => x.nome);
     if (ent === "parcelas" && ehNovo) return lancar(r, +vezes.ler(), freq.ler().startsWith("Fixa"));
     return salvarReg(ent, r, ehNovo ? null : item, prod?.checked ? [op("producao", { titulo: r.titulo, cliente: r.cliente, contrato: r.contrato || "", etapa: colunas()[0], prioridade: "Média", tipo: r.tipo, trabalho: r.data, vencimento: somaDias(r.data, Number(cfg.entrega) || 120), tags: "", obs: "", subtarefas: [] })] : []); };
-  d = janela(ehNovo ? (ent === "parcelas" && item.natureza ? `Nova ${item.natureza.toLowerCase()}` : e.novo) : { producao: "Detalhes da tarefa", parcelas: "Editar parcela" }[ent] || `Editar ${e.um}`, h("form", { onsubmit: (ev) => { const o = mais1; mais1 = false; salvarForm(() => d, grava, o ? "Salvo. Pode preencher o próximo." : "Salvo.")(ev).then((r) => r && o && abrir(ent, ent === "parcelas" ? { natureza: C.natureza.ler(), categoria: C.categoria.ler() } : ent === "agenda" ? { data: C.data.ler() } : {})); } }, cx, pe(() => d, ehNovo ? "Criar" : "Salvar alterações", !ehNovo && bt("Excluir", () => excluir(ent, item, () => fechar(d)), "x"), ehNovo && OUTRO.includes(ent) && bt("Criar e fazer outro", () => { const f = $("form", d); if (f.reportValidity()) { mais1 = true; f.requestSubmit(); } }))));
+  d = janela(ehNovo ? (ent === "parcelas" && item.natureza ? `Nova ${item.natureza.toLowerCase()}` : e.novo) : { producao: "Detalhes da tarefa", parcelas: "Editar parcela" }[ent] || `Editar ${e.um}`, h("form", { onsubmit: (ev) => { const o = mais1; mais1 = false; if (ent === "clientes" && C.documento.ler() && C.documento.ler() !== (item.documento || "") && !docCerto(C.documento.ler())) { ev.preventDefault(); return erroEm(C.documento, "Este CPF ou CNPJ não é válido. Confira os números."); } salvarForm(() => d, grava, o ? "Salvo. Pode preencher o próximo." : "Salvo.")(ev).then((r) => r && o && abrir(ent, ent === "parcelas" ? { natureza: C.natureza.ler(), categoria: C.categoria.ler() } : ent === "agenda" ? { data: C.data.ler() } : {})); } }, cx, pe(() => d, ehNovo ? "Criar" : "Salvar alterações", !ehNovo && bt("Excluir", () => excluir(ent, item, () => fechar(d)), "x"), ehNovo && OUTRO.includes(ent) && bt("Criar e fazer outro", () => { const f = $("form", d); if (f.reportValidity()) { mais1 = true; f.requestSubmit(); } }))));
   return d;
 }
 export async function excluir(ent, item, fim = () => {}) {
