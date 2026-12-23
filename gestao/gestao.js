@@ -1,20 +1,21 @@
-import { ligarAvisos, painelAvisos, abrirAvisosApp, convite } from "./avisos.js?v=29";
-import { RAMOS, LISTA, TELAS } from "./ramos.js?v=29";
-import { BASES } from "./contratos.js?v=29";
-import { baixarPdf, imprimirDoc } from "./pdf.js?v=29";
-import { DEMO, $, h, iso, brl, curto, hoje, dia, MESES, MESL, norm, soma, somaDias, somaMeses, dias, E, ENTS, cfg, colunas, ehFinal, funil, db, lixeira, aoMudar, gravar, salvarCfg, ligar, receitas, despesas, vendidos, despesasDe, itensDe, deve, contratosDe, situacao, salvarReg, restaurar, apagarDeVez, varios, semTarefa, sincronizar, proximoContato, novo as op, lerCSV, novosDe, sess, PAPEIS, gere, vencida, equipe, estado, conta as K, linkDe, acompanhar, aoChegar, googleAgenda, arquivoAgenda, chavePix, linkGoogle, temGaleria, contratoDaGaleria, semGaleria, galeriaParecida, ligarGaleria, tarefasDe, galeria, faz, coisas, PERFIS, aoSair, trocarRamos, mostra } from "./nucleo.js?v=29";
-import { VERDE, AZUL, FERRO, barrasH, barrasV, rosca, faisca, linhas, tabelaDe, esconde } from "./graficos.js?v=29";
+import { ligarGestos } from "./gestos.js?v=30";
+import { ligarAvisos, painelAvisos, abrirAvisosApp, convite } from "./avisos.js?v=30";
+import { RAMOS, LISTA, TELAS } from "./ramos.js?v=30";
+import { BASES } from "./contratos.js?v=30";
+import { baixarPdf, imprimirDoc } from "./pdf.js?v=30";
+import { DEMO, $, h, iso, brl, curto, hoje, dia, MESES, MESL, norm, soma, somaDias, somaMeses, dias, E, ENTS, cfg, colunas, ehFinal, funil, db, lixeira, aoMudar, gravar, salvarCfg, ligar, receitas, despesas, vendidos, despesasDe, itensDe, deve, contratosDe, situacao, salvarReg, restaurar, apagarDeVez, varios, semTarefa, sincronizar, proximoContato, novo as op, lerCSV, novosDe, sess, PAPEIS, gere, vencida, equipe, estado, conta as K, linkDe, acompanhar, aoChegar, googleAgenda, arquivoAgenda, chavePix, linkGoogle, temGaleria, contratoDaGaleria, semGaleria, galeriaParecida, ligarGaleria, tarefasDe, galeria, faz, coisas, PERFIS, aoSair, trocarRamos, mostra } from "./nucleo.js?v=30";
+import { VERDE, AZUL, FERRO, barrasH, barrasV, rosca, faisca, linhas, tabelaDe, esconde } from "./graficos.js?v=30";
 import { mudouVisual } from "../visual.js?v=66";
-import { camposLocal, docCerto, erroEm, menu, parado, ic, toast, tentar, bt, bi, bz, linkSite, selo, fechar, janela, perguntar, num2, campo, cp, copiar, lerImagem, lerFotoLeve } from "./ui.js?v=29";
-import { editarModelo, atualizarFichas, abrir, ver, verContrato, verDoc, pagar, cobrar, seloP, excluir, virar, perder, moverOrc, iniciais, gerarDoc, modelos, criarBase, criarIlustrado, faltamIlustrados, modelosAntigos, renovarModelos, verModelo, seloDoc, lembrar, gerirColunas, gerirEtapas, gerirTags, gerirCadencias, formularioDe, linkDoc, enviarLink, minhaAssinatura, formContrato } from "./fichas.js?v=29";
-import { ligarSuporte, telaSuporte, atualizarSuporte, novas, sup, irPara } from "./suporte.js?v=29";
-import { verPedido } from "./pedido.js?v=29";
-import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=29";
-import { agendarPortais, avisosCliente, telaAvaliacoes } from "./portal.js?v=29";
-import { abrirAjuda, escrever } from "./ajuda.js?v=29";
-import { abrirSeguranca, campoCodigo, limpo, erro2 } from "./seguranca.js?v=29";
-import { painelCopia, copiaSozinha, copiarAgora, copiaAtrasada, baixarCopia, aoCopiar } from "./copia.js?v=29";
-import { podeG, minhaG, ligadoG, estadoG, conectarG, desligarG, sincronizarG, agendarG, aoSincronizar, confirmarG } from "./gcal.js?v=29";
+import { camposLocal, docCerto, erroEm, menu, parado, ic, toast, tentar, bt, bi, bz, linkSite, selo, fechar, janela, perguntar, num2, campo, cp, copiar, lerImagem, lerFotoLeve } from "./ui.js?v=30";
+import { editarModelo, atualizarFichas, abrir, ver, verContrato, verDoc, pagar, cobrar, seloP, excluir, virar, perder, moverOrc, iniciais, gerarDoc, modelos, criarBase, criarIlustrado, faltamIlustrados, modelosAntigos, renovarModelos, verModelo, seloDoc, lembrar, gerirColunas, gerirEtapas, gerirTags, gerirCadencias, formularioDe, linkDoc, enviarLink, minhaAssinatura, formContrato } from "./fichas.js?v=30";
+import { ligarSuporte, telaSuporte, atualizarSuporte, novas, sup, irPara } from "./suporte.js?v=30";
+import { verPedido } from "./pedido.js?v=30";
+import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=30";
+import { agendarPortais, avisosCliente, telaAvaliacoes } from "./portal.js?v=30";
+import { abrirAjuda, escrever } from "./ajuda.js?v=30";
+import { abrirSeguranca, campoCodigo, limpo, erro2 } from "./seguranca.js?v=30";
+import { painelCopia, copiaSozinha, copiarAgora, copiaAtrasada, baixarCopia, aoCopiar } from "./copia.js?v=30";
+import { podeG, minhaG, ligadoG, estadoG, conectarG, desligarG, sincronizarG, agendarG, aoSincronizar, confirmarG } from "./gcal.js?v=30";
 
 /* ---------- período ---------- */
 let per = "mes", busca = "", tela = "", vista = {}, filtros = {}, ordem = {}, mesAg = hoje().slice(0, 7), diaAg = hoje(), anoFunil = +hoje().slice(0, 4), previsto = false, abaP = "Todas", preOrc = false, marcados = new Set();
@@ -331,13 +332,13 @@ function ajustes() {
 let MARCA = null, marcaCx = null;
 function telaMarca() {
   // A tela se refaz sozinha quando chega um dado novo. O que a pessoa está escolhendo não pode sumir por isso.
-  if (marcaCx?.isConnected && marcaCx.querySelector(".mc1")) return marcaCx; const cx = marcaCx = h("div", { class: "mc0" }, h("p", { class: "carrega" }, h("i"), "Abrindo…")); (MARCA ||= import("./marca.js?v=29")).then((m) => cx.isConnected !== undefined && cx.replaceChildren(m.painelMarca(fotosCtr)), (x) => { console.error(x); MARCA = null; cx.replaceChildren(h("p", { class: "fraco" }, "Não consegui abrir. Confira a internet e tente de novo.")); }); return cx; }
+  if (marcaCx?.isConnected && marcaCx.querySelector(".mc1")) return marcaCx; const cx = marcaCx = h("div", { class: "mc0" }, h("p", { class: "carrega" }, h("i"), "Abrindo…")); (MARCA ||= import("./marca.js?v=30")).then((m) => cx.isConnected !== undefined && cx.replaceChildren(m.painelMarca(fotosCtr)), (x) => { console.error(x); MARCA = null; cx.replaceChildren(h("p", { class: "fraco" }, "Não consegui abrir. Confira a internet e tente de novo.")); }); return cx; }
 /* ---------- assinantes: só para quem administra a plataforma ---------- */
 // O painel só é baixado por quem administra.
 let NEG = null, negIndo = false;
 const csv = (nome, L) => { const q = (v) => { v = String(v ?? ""); if (/^[=+\-@\t]/.test(v) && !/^[+-]?[\d\s().,-]+$/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }; baixar(`${nome}-${hoje()}.csv`, "\ufeff" + L.map((l) => l.map(q).join(";")).join("\r\n"), "text/csv"); };
 function assinantes() {
-  if (!NEG) { if (!negIndo) { negIndo = true; import("./assinantes.js?v=29").then((m) => { NEG = m; aoSair(m.esquecerNegocio); }, (x) => { console.error(x); toast("Não consegui abrir o painel. Confira a internet.", "erro"); }).finally(() => { negIndo = false; if (NEG) desenhar(); }); } return [topo("coroa", "Assinantes", "Carregando…")]; }
+  if (!NEG) { if (!negIndo) { negIndo = true; import("./assinantes.js?v=30").then((m) => { NEG = m; aoSair(m.esquecerNegocio); }, (x) => { console.error(x); toast("Não consegui abrir o painel. Confira a internet.", "erro"); }).finally(() => { negIndo = false; if (NEG) desenhar(); }); } return [topo("coroa", "Assinantes", "Carregando…")]; }
   return NEG.telaAssinantes({ desenhar, topo, qtd, kpis, bloco, vazio, abas, sel, vBusca, acha, pct, csv, aba: () => vista.neg, ir: (v) => { vista.neg = v; desenhar(); } });
 }
 /* ---------- busca geral ---------- */
@@ -356,12 +357,10 @@ function importar(ent) { const a = h("input", { type: "file", accept: ".csv,.jso
 /* ---------- casca ---------- */
 const T = { suporte: () => telaSuporte({ topo, onde: () => antesS, email: escrever("Suporte") }), assinantes, inicio, orcamentos, contratos, agenda, clientes, esteiras, vendas, financas, parcelas, analise, producao, produtos, digitais, galerias, avaliacoes: () => telaAvaliacoes(topo, kpis, bloco), lixeira: telaLixeira, ajustes };
 const MENU = [["inicio", "Início"], "Comercial", ["orcamentos", "Orçamentos"], ["contratos", "Contratos fechados"], ["agenda", "Agenda"], ["clientes", "Clientes"], ["esteiras", "Esteira de produtos"], ["vendas", "Análise de vendas"], "Financeiro", ["financas", "Minhas finanças"], ["parcelas", "Minhas parcelas"], ["analise", "Análise financeira"], "Administração", ["producao", "Produção"], ["produtos", "Produtos"], ["digitais", "Contratos digitais"], ["galerias", "Galerias"], ["avaliacoes", "Avaliações"], "Sistema", ["lixeira", "Lixeira"], ["ajustes", "Configurações"], ["suporte", "Suporte"]];
-// Menu do celular: gaveta na lateral. Fecha ao tocar fora, escolher uma tela, apertar Esc ou arrastar para a esquerda.
-function gaveta(abre) { const c = $(".casca"); if (!c || c.classList.contains("aberto") === abre) return; c.classList.toggle("aberto", abre); document.documentElement.classList.toggle("preso", abre); $(".mn").setAttribute("aria-expanded", String(abre)); (abre ? $(".lado a.on") || $(".lado a") : $(".mn"))?.focus({ preventScroll: true }); }
+// Menu do celular: gaveta na lateral. Fecha ao tocar fora, escolher uma tela, apertar Esc ou arrastar (gestos.js).
+function gaveta(abre) { const c = $(".casca"); if (!c || c.classList.contains("aberto") === abre) return; c.classList.toggle("aberto", abre); document.documentElement.classList.toggle("preso", abre); $(".mn").setAttribute("aria-expanded", String(abre)); (abre ? $(".lado a.on") || $(".lado a") : $(".mn"))?.focus({ preventScroll: true }); vigiaMenu(abre); }
 addEventListener("keydown", (e) => e.key === "Escape" && !$("dialog") && gaveta(false));
-let toqueX = null;
-addEventListener("touchstart", (e) => { toqueX = $(".casca.aberto") ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
-addEventListener("touchend", (e) => { if (!toqueX) return; const t = e.changedTouches[0], x = t.clientX - toqueX[0], y = Math.abs(t.clientY - toqueX[1]); toqueX = null; if (x < -50 && y < -x) gaveta(false); }, { passive: true });
+const vigiaMenu = ligarGestos({ gaveta, ocupado: () => !!arrasta });
 // Grupo que ficou sem nenhuma tela perde também o título.
 const semTitulo = (L) => L.filter((x, i) => Array.isArray(x) || Array.isArray(L[i + 1]));
 let antesS = "";   // a tela em que a pessoa estava antes de abrir o suporte

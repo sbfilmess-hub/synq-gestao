@@ -1,7 +1,7 @@
 // Criar e editar contrato: quatro passos curtos, com o resumo sempre à vista.
-import { $, h, brl, hoje, dia, dias, norm, soma, somaDias, somaMeses, FORMAS, E, cfg, db, todos, gravar, parcelasDe, totalDe, numeroNovo, fatiar, contratoNovo, salvarReg, eventoDe, ramoDe, servicoDe, servicoDito, jeitoDe, prazoDe, PERFIS } from "./nucleo.js?v=29";
-import { ligarCep, ic, toast, tentar, bt, fechar, janela, perguntar, campo, cp, lista, erroEm, parado, colarDados, docCerto } from "./ui.js?v=29";
-import { avisarData, fonte, verContrato, gerarDoc } from "./fichas.js?v=29";
+import { $, h, brl, hoje, dia, dias, norm, soma, somaDias, somaMeses, FORMAS, E, cfg, db, todos, gravar, parcelasDe, totalDe, numeroNovo, fatiar, contratoNovo, salvarReg, eventoDe, ramoDe, servicoDe, servicoDito, jeitoDe, prazoDe, PERFIS } from "./nucleo.js?v=30";
+import { ligarCep, ic, toast, tentar, bt, fechar, janela, perguntar, campo, cp, lista, erroEm, parado, colarDados, docCerto } from "./ui.js?v=30";
+import { avisarData, fonte, verContrato, gerarDoc } from "./fichas.js?v=30";
 
 const CAD = ["telefone", "email", "documento", "nascimento", "instagram", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf"];
 const semana = (d) => new Date(d + "T12:00").toLocaleDateString("pt-BR", { weekday: "long" });

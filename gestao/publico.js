@@ -1,10 +1,10 @@
 // Página que o cliente abre pelo link: assinar um documento ou preencher os dados. Não pede senha.
-import { $, h, dia, resumoDe, abrirPublico, publicos, linkDe, avisarEvento } from "./nucleo.js?v=29";
-import { ic, docFmt, toast, campo, cp, secao, ligarCep, quadroAssinatura, docCerto, erroEm } from "./ui.js?v=29";
+import { $, h, dia, resumoDe, abrirPublico, publicos, linkDe, avisarEvento } from "./nucleo.js?v=30";
+import { ic, docFmt, toast, campo, cp, secao, ligarCep, quadroAssinatura, docCerto, erroEm } from "./ui.js?v=30";
 import { vestir, logotipo } from "../visual.js?v=66";
-import { areaDoCliente, desenhaArea, avaliacao } from "./area.js?v=29";
-import { papel, assinado, ilustrado } from "./papel.js?v=29";
-import { baixarPdf, imprimirDoc } from "./pdf.js?v=29";
+import { areaDoCliente, desenhaArea, avaliacao } from "./area.js?v=30";
+import { papel, assinado, ilustrado } from "./papel.js?v=30";
+import { baixarPdf, imprimirDoc } from "./pdf.js?v=30";
 const Q = new URLSearchParams(location.search), token = Q.get("t") || "", area = Q.get("c") || "", de = /^[A-Za-z0-9]{24,}$/.test(Q.get("de") || "") && Q.get("de"), app = $("#app"), img = (s, c, alt) => /^data:image\/(png|jpeg|webp);base64,/.test(s || "") && h("img", { src: s, class: c, alt });
 const pagina = (p, ...k) => { vestir(p?.visual); $("#toast")?.classList.remove("on"); app.replaceChildren(h("div", { class: "pub" }, h("header", {}, logotipo(p?.logo, p?.nomeEmpresa) || h("b", {}, p?.nomeEmpresa || "")), h("main", {}, de && h("a", { class: "volta", href: linkDe("publico.html?c=" + de) }, "‹ Área do cliente"), k))); };
 const aviso = (p, t, d, ...k) => pagina(p, h("section", { class: "bloco fimp" }, h("h1", {}, t), h("p", {}, d), k));

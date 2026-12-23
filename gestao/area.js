@@ -1,7 +1,7 @@
 // O que o cliente vê: a área dele (tudo em um link) e a página de avaliação.
-import { $, h, brl, hoje, dias, qr, dia, diaDe, zap, DEMO, linkDe, abrirPortal, abrirPublico, linkGoogle } from "./nucleo.js?v=29";
+import { $, h, brl, hoje, dias, qr, dia, diaDe, zap, DEMO, linkDe, abrirPortal, abrirPublico, linkGoogle } from "./nucleo.js?v=30";
 import { vestir, fundo, logotipo, contatos } from "../visual.js?v=66";
-import { ic, toast, campo, cp, copiar, bt, janela } from "./ui.js?v=29";
+import { ic, toast, campo, cp, copiar, bt, janela } from "./ui.js?v=30";
 const certo = (k) => /^[\w-]{8,64}$/.test(k || ""), COD = /^[A-Za-z0-9]{24,64}$/, vivo = async (k) => { try { return COD.test(k) ? await abrirPublico(k) : null; } catch { return null; } };
 
 // Uma linha grande de toque: ícone, nome, situação e seta. Com "abre", o conteúdo aparece logo abaixo.
@@ -83,7 +83,7 @@ export function avaliacao(p, token, { pagina, enviar }) {
     if (A.some((x) => !x.nome || String(x.telefone).replace(/\D/g, "").length < 10)) return toast("Complete o nome e o telefone com DDD de quem você indicou.");
     if (A.length && !sabe.checked) return toast("Confirme que as pessoas indicadas concordam com o contato.");
     const r = { nome: nome.ler(), nota: Number(est.querySelector("input:checked").value), texto: txt.ler() || "", publicar: pub.checked, indicacoes: A };
-    if (await enviar(b, () => import("./nucleo.js?v=29").then((m) => m.publicos.responder(token, r)))) { p = { ...p, status: "respondido", resposta: r }; obrigado(); scrollTo(0, 0); }
+    if (await enviar(b, () => import("./nucleo.js?v=30").then((m) => m.publicos.responder(token, r)))) { p = { ...p, status: "respondido", resposta: r }; obrigado(); scrollTo(0, 0); }
   } }, h("h1", {}, "Como foi a sua experiência?"), h("p", { class: "fraco" }, `${p.nomeEmpresa} quer saber a sua opinião. Leva 1 minuto.`), est, h("div", { class: "campos" }, cp("Conte como foi", txt, 1), cp("Seu nome *", nome, 1)), h("label", { class: "marca1" }, pub, `${p.nomeEmpresa} pode publicar meu texto e meu nome no site e nas redes sociais.`),
     h("section", {}, h("h3", {}, "Conhece alguém que vai precisar?"), h("p", { class: "fraco" }, `Se quiser, indique até 3 pessoas. Os contatos vão só para ${p.nomeEmpresa}.`), cx, mais, aceite), b));
 }

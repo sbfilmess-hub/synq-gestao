@@ -629,3 +629,7 @@ dialog>.papel.curto{margin-inline:28px}@media(max-width:699px){dialog>.papel.cur
 
 /* App e notificações */
 .avs1 section+section{margin-top:28px}.avs1 h3{margin-bottom:6px}.avs1 .pontos{margin-top:12px}.avs1 .pe{padding:0;margin-top:14px;justify-content:flex-start}.avs1 .alerta{margin:0}.comp1{display:inline}.avs1 .comp1 .ic{display:inline-block;width:18px;height:18px;vertical-align:-4px}.cvt1>span:first-child{flex:1 1 200px}
+
+/* Gestos do celular (gestos.js) */
+html{overscroll-behavior-x:none}
+@media(max-width:760px){.pano{touch-action:none}dialog:not(.previa)>header{touch-action:pan-x}dialog:not(.previa)>header::before{content:"";position:absolute;top:8px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--lin2)}}
