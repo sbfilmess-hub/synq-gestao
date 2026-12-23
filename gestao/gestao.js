@@ -1,13 +1,13 @@
-import { DEMO, $, h, iso, brl, curto, hoje, dia, MESES, MESL, norm, soma, somaDias, somaMeses, dias, E, ENTS, cfg, colunas, ehFinal, funil, db, lixeira, aoMudar, gravar, salvarCfg, ligar, receitas, despesas, vendidos, despesasDe, itensDe, deve, contratosDe, situacao, salvarReg, restaurar, apagarDeVez, varios, semTarefa, sincronizar, proximoContato, novo as op, lerCSV, novosDe, sess, PAPEIS, gere, vencida, equipe, estado, conta as K, linkDe, acompanhar, aoChegar, googleAgenda, arquivoAgenda, chavePix, linkGoogle, temGaleria, contratoDaGaleria, semGaleria, galeriaParecida, ligarGaleria, tarefasDe, galeria, faz, coisas, PERFIS, trocarPerfil, aoSair } from "./nucleo.js?v=20";
-import { VERDE, AZUL, FERRO, barrasH, barrasV, rosca, faisca, linhas, tabelaDe, esconde } from "./graficos.js?v=20";
-import { parado, ic, toast, tentar, bt, bi, bz, linkSite, selo, fechar, janela, perguntar, num2, campo, cp, copiar, lerImagem, lerFotoLeve } from "./ui.js?v=20";
-import { atualizarFichas, abrir, ver, verContrato, verDoc, pagar, cobrar, seloP, excluir, virar, perder, moverOrc, iniciais, gerarDoc, modelos, criarBase, criarIlustrado, faltamIlustrados, verModelo, seloDoc, lembrar, gerirColunas, gerirEtapas, gerirTags, gerirCadencias, formularioDe, enviarLink, minhaAssinatura, formContrato } from "./fichas.js?v=20";
-import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=20";
-import { agendarPortais, avisosCliente, telaAvaliacoes } from "./portal.js?v=20";
-import { abrirAjuda, escrever } from "./ajuda.js?v=20";
-import { abrirSeguranca, campoCodigo, limpo, erro2 } from "./seguranca.js?v=20";
-import { painelCopia, copiaSozinha, copiarAgora, copiaAtrasada, baixarCopia, aoCopiar } from "./copia.js?v=20";
-import { podeG, minhaG, ligadoG, estadoG, conectarG, desligarG, sincronizarG, agendarG, aoSincronizar, confirmarG } from "./gcal.js?v=20";
+import { DEMO, $, h, iso, brl, curto, hoje, dia, MESES, MESL, norm, soma, somaDias, somaMeses, dias, E, ENTS, cfg, colunas, ehFinal, funil, db, lixeira, aoMudar, gravar, salvarCfg, ligar, receitas, despesas, vendidos, despesasDe, itensDe, deve, contratosDe, situacao, salvarReg, restaurar, apagarDeVez, varios, semTarefa, sincronizar, proximoContato, novo as op, lerCSV, novosDe, sess, PAPEIS, gere, vencida, equipe, estado, conta as K, linkDe, acompanhar, aoChegar, googleAgenda, arquivoAgenda, chavePix, linkGoogle, temGaleria, contratoDaGaleria, semGaleria, galeriaParecida, ligarGaleria, tarefasDe, galeria, faz, coisas, PERFIS, trocarPerfil, aoSair } from "./nucleo.js?v=21";
+import { VERDE, AZUL, FERRO, barrasH, barrasV, rosca, faisca, linhas, tabelaDe, esconde } from "./graficos.js?v=21";
+import { parado, ic, toast, tentar, bt, bi, bz, linkSite, selo, fechar, janela, perguntar, num2, campo, cp, copiar, lerImagem, lerFotoLeve } from "./ui.js?v=21";
+import { atualizarFichas, abrir, ver, verContrato, verDoc, pagar, cobrar, seloP, excluir, virar, perder, moverOrc, iniciais, gerarDoc, modelos, criarBase, criarIlustrado, faltamIlustrados, verModelo, seloDoc, lembrar, gerirColunas, gerirEtapas, gerirTags, gerirCadencias, formularioDe, enviarLink, minhaAssinatura, formContrato } from "./fichas.js?v=21";
+import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=21";
+import { agendarPortais, avisosCliente, telaAvaliacoes } from "./portal.js?v=21";
+import { abrirAjuda, escrever } from "./ajuda.js?v=21";
+import { abrirSeguranca, campoCodigo, limpo, erro2 } from "./seguranca.js?v=21";
+import { painelCopia, copiaSozinha, copiarAgora, copiaAtrasada, baixarCopia, aoCopiar } from "./copia.js?v=21";
+import { podeG, minhaG, ligadoG, estadoG, conectarG, desligarG, sincronizarG, agendarG, aoSincronizar, confirmarG } from "./gcal.js?v=21";
 
 /* ---------- período ---------- */
 let per = "mes", busca = "", tela = "", vista = {}, filtros = {}, ordem = {}, mesAg = hoje().slice(0, 7), diaAg = hoje(), anoFunil = +hoje().slice(0, 4), previsto = false, abaP = "Todas", preOrc = false, marcados = new Set();
@@ -261,7 +261,7 @@ function ajustes() {
 let NEG = null, negIndo = false;
 const csv = (nome, L) => { const q = (v) => { v = String(v ?? ""); if (/^[=+\-@\t]/.test(v) && !/^[+-]?[\d\s().,-]+$/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }; baixar(`${nome}-${hoje()}.csv`, "\ufeff" + L.map((l) => l.map(q).join(";")).join("\r\n"), "text/csv"); };
 function assinantes() {
-  if (!NEG) { if (!negIndo) { negIndo = true; import("./assinantes.js?v=20").then((m) => { NEG = m; aoSair(m.esquecerNegocio); }, (x) => { console.error(x); toast("Não consegui abrir o painel. Confira a internet.", "erro"); }).finally(() => { negIndo = false; if (NEG) desenhar(); }); } return [topo("coroa", "Assinantes", "Carregando…")]; }
+  if (!NEG) { if (!negIndo) { negIndo = true; import("./assinantes.js?v=21").then((m) => { NEG = m; aoSair(m.esquecerNegocio); }, (x) => { console.error(x); toast("Não consegui abrir o painel. Confira a internet.", "erro"); }).finally(() => { negIndo = false; if (NEG) desenhar(); }); } return [topo("coroa", "Assinantes", "Carregando…")]; }
   return NEG.telaAssinantes({ desenhar, topo, qtd, kpis, bloco, vazio, abas, sel, vBusca, acha, pct, csv, aba: () => vista.neg });
 }
 /* ---------- busca geral ---------- */
@@ -355,9 +355,11 @@ ligar({
       const s = h("input", { type: "password", autocomplete: novo ? "new-password" : "current-password", required: true, minlength: novo ? 8 : null }), b = h("button", { class: "bt p" }, conta ? "Criar conta grátis" : novo ? "Criar meu acesso" : "Entrar"), cx = (t, i) => h("label", { class: "cp" }, h("span", {}, t), i); e.textContent = "";
       const aba = (k, t) => h("button", { type: "button", "aria-pressed": String(modo === k), onclick: () => modo === k || tela(k, true) }, t);
       const enviar = async (ev) => {
-        ev.preventDefault(); e.textContent = ""; if (novo && !letras(s.value)) return (e.textContent = "Use letras e números na senha."); if (conta && !(n.value.trim() && emp.value.trim())) return (e.textContent = "Preencha seu nome e o nome da empresa."); b.disabled = true;
+        ev.preventDefault(); e.textContent = ""; if (novo && !letras(s.value)) return (e.textContent = "Use letras e números na senha."); if (conta && !(n.value.trim() && emp.value.trim())) return (e.textContent = "Preencha seu nome e o nome da empresa."); const rotulo = b.textContent; b.disabled = true; b.textContent = conta ? "Criando sua conta…" : "Entrando…";
+        // A senha pode ser aceita e os dados demorarem: a pessoa precisa saber o que está acontecendo.
+        setTimeout(() => { if (b.isConnected && b.disabled) e.textContent = "Está demorando mais que o normal. Confira a internet; se continuar, recarregue a página."; }, 15000);
         try { await (conta ? novaConta({ nome: n.value.trim(), empresa: emp.value.trim(), telefone: tel.value.trim(), email: m.value.trim(), senha: s.value }) : novo ? cadastrar(n.value.trim(), m.value.trim(), s.value) : entrar(m.value.trim(), s.value, codigo2)); }
-        catch (x) { console.error(x.code); const t = ruim(x); e.textContent = conta && t === "E-mail ou senha não conferem." ? "Não foi possível criar a conta. Tente de novo em alguns minutos." : t; b.disabled = false; }
+        catch (x) { console.error(x.code); const t = ruim(x); e.textContent = conta && t === "E-mail ou senha não conferem." ? "Não foi possível criar a conta. Tente de novo em alguns minutos." : t; b.disabled = false; b.textContent = rotulo; }
       };
       porta(h("h1", {}, conta ? "Teste grátis" : novo ? "Criar acesso" : "Entrar"), c === "invalido" && h("p", { class: "alerta" }, "Este convite já foi usado ou venceu."), vale && h("p", { class: "alerta calmo" }, `Convite para ${c.nomeEmpresa}, como ${PAPEIS[c.papel].toLowerCase()}.`),
         !vale && h("div", { class: "abas0", role: "group", "aria-label": "Entrar ou criar conta" }, aba("entrar", "Já tenho conta"), aba("conta", "Criar conta")),

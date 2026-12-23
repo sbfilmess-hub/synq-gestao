@@ -1,8 +1,8 @@
 // Área do cliente, pedido de alteração e avaliação, do lado da empresa.
-import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, nomeItem, proximoContato, aoSair } from "./nucleo.js?v=20";
-import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=20";
-import { linkG, pronta, situacaoG, capaG } from "./galeria.js?v=20";
-import { fonte, enviarLink, verContrato, abrir } from "./fichas.js?v=20";
+import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, nomeItem, proximoContato, aoSair } from "./nucleo.js?v=21";
+import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=21";
+import { linkG, pronta, situacaoG, capaG } from "./galeria.js?v=21";
+import { fonte, enviarLink, verContrato, abrir } from "./fichas.js?v=21";
 
 export const ehAlteracao = (t) => String(t.id).startsWith("alt");
 const linkArea = (ct) => linkDe("publico.html?c=" + ct.portal);

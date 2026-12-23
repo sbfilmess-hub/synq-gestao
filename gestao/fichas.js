@@ -1,9 +1,9 @@
 // Formulários e fichas de detalhes.
-import { $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, lixeira, restaurar, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, montarTexto, temEtiqueta, eventoDe, EVENTOS, perfilDe, PERFIS, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe } from "./nucleo.js?v=20";
-import { ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista, nomear, abrirJanela } from "./ui.js?v=20";
-import { papel, assinado, ilustrado, CONTRATO, IMAGEM, ICONES } from "./papel.js?v=20";
-import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=20";
-import { secaoCliente } from "./portal.js?v=20";
+import { $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, lixeira, restaurar, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, montarTexto, temEtiqueta, eventoDe, EVENTOS, perfilDe, PERFIS, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe } from "./nucleo.js?v=21";
+import { ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista, nomear, abrirJanela } from "./ui.js?v=21";
+import { papel, assinado, ilustrado, CONTRATO, IMAGEM, ICONES } from "./papel.js?v=21";
+import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=21";
+import { secaoCliente } from "./portal.js?v=21";
 
 /* ---------- fichas que se atualizam sozinhas ---------- */
 const abertas = new Set();
