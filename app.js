@@ -1,6 +1,6 @@
 import { firebaseConfig, googleDriveConfig } from "./firebase-config.js";
-import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=57";
-import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=57";
+import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=58";
+import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=58";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 // filmes.html usa este mesmo código com a marca da empresa assinante. Em index.html, nada muda.
@@ -164,19 +164,19 @@ async function driveFailCode(id, mediaError) {
     const r = await fetch(driveStreamUrl(id), { headers: { Range: "bytes=0-" }, referrerPolicy: "strict-origin-when-cross-origin" });
     if (r.ok) { r.body?.cancel?.(); return mediaError === 4 || mediaError === 3 ? "FORMATO" : "INTERNET"; }
     const why = await r.json().then((j) => j?.error?.errors?.[0]?.reason || "").catch(() => "");
-    if (/quota|limit/i.test(why)) return "COTA";
+    if (/quota|limit/i.test(why)) return "RECUSA";
     if (r.status === 404 || /notFound|permission/i.test(why)) return "ACESSO";
     return "DRIVE " + r.status;
   } catch {
-    // A recusa por limite chega sem CORS e parece queda de rede: se o arquivo existe e está liberado, é o limite.
+    // A recusa do Google (limite do arquivo ou bloqueio da rede) chega sem CORS e parece queda: se o arquivo existe e está liberado, foi recusa.
     try {
       const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=id&key=${googleDriveConfig.apiKey}`);
-      return r.ok ? "COTA" : r.status === 404 ? "ACESSO" : "DRIVE " + r.status;
+      return r.ok ? "RECUSA" : r.status === 404 ? "ACESSO" : "DRIVE " + r.status;
     } catch { return "REDE"; }
   }
 }
 const FALHAS = {
-  COTA: "Este filme foi assistido muitas vezes hoje e o Google pausou por algumas horas. Ele volta sozinho: tente mais tarde ou amanhã.",
+  RECUSA: "O Google não liberou o filme para esta internet agora. Tente em outra conexão, como o 4G do celular, ou volte mais tarde.",
   FORMATO: "Este aparelho não conseguiu tocar o arquivo. Tente em outro navegador ou baixe o filme.",
   ACESSO: "O arquivo não está liberado. Avise quem enviou a galeria para você.",
   INTERNET: "A conexão está instável. Confira a internet e tente de novo.",
@@ -1432,7 +1432,6 @@ function openPlayer(item, opts = {}) {
         driveFailCode(v.id, videoEl?.error?.code).then((c) => {
           code.textContent = "Código: " + c;
           txt.textContent = FALHAS[c] || "O Google não entregou o arquivo. Tente de novo em alguns minutos.";
-          if (c === "COTA" && dlu.includes(v.id)) btBaixar?.remove(); // o mesmo bloqueio vale para baixar
         });
       };
       const load = () => {

@@ -1,14 +1,14 @@
 // Galeria de fotos e filmes dentro do sistema: ficha, editor, envio ao Drive, prévia e link do cliente.
-import { DEMO, $, h, hoje, dia, norm, cfg, colunas, ehFinal, db, vendidos, salvarReg, trocarTexto, novoId, galeria, contratoDaGaleria, ligarGaleria, tarefasDe, temGaleria, zap, daCasa, salvarCfg, faz, coisas } from "./nucleo.js?v=11";
-import { ic, selo, toast, tentar, bt, bi, fechar, janela, perguntar, campo, cp, secao, copiar } from "./ui.js?v=11";
-import { ficha, cab, dado, dados, fonte, verContrato } from "./fichas.js?v=11";
+import { DEMO, $, h, hoje, dia, norm, cfg, colunas, ehFinal, db, vendidos, salvarReg, trocarTexto, novoId, galeria, contratoDaGaleria, ligarGaleria, tarefasDe, temGaleria, zap, daCasa, salvarCfg, faz, coisas } from "./nucleo.js?v=12";
+import { ic, selo, toast, tentar, bt, bi, fechar, janela, perguntar, campo, cp, secao, copiar } from "./ui.js?v=12";
+import { ficha, cab, dado, dados, fonte, verContrato } from "./fichas.js?v=12";
 import { googleDriveConfig } from "../firebase-config.js";
-import { MAX_FOTOS, lerFotos, textoFotos, porNome, urlFoto, gradeFotos, abrirFoto } from "../fotos.js?v=57";
-import { estadoDrive, connectGoogleDrive, desligarDrive, loadGisScript, quandoPedir, fmtBytes } from "./drive.js?v=11";
-import { criarLeve, pesado } from "./leve.js?v=11";
+import { MAX_FOTOS, lerFotos, textoFotos, porNome, urlFoto, gradeFotos, abrirFoto } from "../fotos.js?v=58";
+import { estadoDrive, connectGoogleDrive, desligarDrive, loadGisScript, quandoPedir, fmtBytes } from "./drive.js?v=12";
+import { criarLeve, pesado } from "./leve.js?v=12";
 
 const TIPOS = ["Filme Completo", "Teaser", "Cerimônia na Íntegra", "Pré-Wedding", "Same Day", "Making Of", "Festa", "Recepção", "Votos", "Trailer"];
-const pasta = () => import("./drive.js?v=11");
+const pasta = () => import("./drive.js?v=12");
 
 /* ---------- links ---------- */
 const seguro = (u) => { u = String(u || "").trim(); return /^https:\/\//i.test(u) || (DEMO && u.startsWith("blob:")) ? u : ""; };
@@ -39,7 +39,7 @@ export const seloG = (g) => { const s = situacaoG(g); return selo(s, { Montando:
 const quantos = (n) => `${n} ${n === 1 ? "filme" : "filmes"}`;
 
 /* ---------- tocar e conferir ---------- */
-const LIMITE = "Este arquivo passou do limite diário do Google Drive e volta sozinho em até 24 horas. Para não repetir, use a versão leve.";
+const LIMITE = "O Google recusou entregar este filme agora. Pode ser o limite diário do arquivo ou um bloqueio desta internet: teste pelo 4G do celular. Costuma voltar sozinho em algumas horas.";
 async function motivo(v) {
   const p = lerVideo(v.url); if (!p) return "O link não foi reconhecido."; if (p.onde !== "Drive") return "O arquivo não abriu. Confira o link.";
   try { const r = await fetch(toca(v), { headers: { Range: "bytes=0-" } }), pq = r.ok ? "" : await r.text().catch(() => ""); r.ok && r.body?.cancel?.(); if (/quota/i.test(pq)) return LIMITE; if (r.ok) return "O navegador não conseguiu ler este arquivo. Use MP4 em H.264."; if (r.status === 404) return "O arquivo está privado ou foi apagado. No Drive, libere para “Qualquer pessoa com o link”."; if (r.status === 403) return "O Drive recusou agora. Confira se o arquivo está liberado para “Qualquer pessoa com o link”."; return `O Drive respondeu com o erro ${r.status}.`; } catch { return (await pasta()).fichaDoArquivo(p.id).then(() => LIMITE, (x) => (/404/.test(x.message) ? "O arquivo está privado ou foi apagado. No Drive, libere para “Qualquer pessoa com o link”." : "Sem resposta do Drive. Confira a internet.")); }
