@@ -239,7 +239,7 @@ function authError(e) {
   if (c.includes("invalid-credential") || c.includes("wrong-password") || c.includes("user-not-found")) return "E-mail ou senha incorretos.";
   if (c.includes("too-many-requests")) return "Muitas tentativas. Aguarde alguns minutos e tente de novo.";
   if (c.includes("email-already-in-use")) return "Já existe uma conta com esse e-mail.";
-  if (c.includes("weak-password")) return "A senha precisa ter pelo menos 6 caracteres.";
+  if (c.includes("weak-password") || c.includes("password-does-not-meet")) return "A senha precisa ter pelo menos 8 caracteres.";
   if (c.includes("invalid-email")) return "E-mail inválido.";
   if (c.includes("network")) return "Sem conexão. Verifique sua internet.";
   if (c.includes("permission-denied")) return "Sem permissão para essa ação.";
@@ -403,13 +403,13 @@ async function renderInvite(code) {
     return;
   }
   const err = h("div", { class: "error-msg" });
-  const p1 = h("input", { type: "password", autocomplete: "new-password", required: true, minlength: "6", placeholder: "Mínimo 6 caracteres" });
-  const p2 = h("input", { type: "password", autocomplete: "new-password", required: true, minlength: "6", placeholder: "Repita a senha" });
+  const p1 = h("input", { type: "password", autocomplete: "new-password", required: true, minlength: "8", placeholder: "Mínimo 8 caracteres" });
+  const p2 = h("input", { type: "password", autocomplete: "new-password", required: true, minlength: "8", placeholder: "Repita a senha" });
   const user = h("input", { type: "email", autocomplete: "username", value: inv.email, readonly: true });
   const btn = h("button", { class: "btn btn-gold", type: "submit" }, "Criar senha e assistir");
   const form = h("form", { class: "login-card", onsubmit: async (e) => {
       e.preventDefault(); err.textContent = "";
-      if (p1.value.length < 6) return (err.textContent = "A senha precisa ter pelo menos 6 caracteres.");
+      if (p1.value.length < 8) return (err.textContent = "A senha precisa ter pelo menos 8 caracteres.");
       if (p1.value !== p2.value) return (err.textContent = "As senhas não são iguais.");
       if (currentUser && !currentUser.isAnonymous && currentUser.uid !== inv.uid &&
           !confirm(`Você está conectado como ${currentUser.email}. Continuar vai sair dessa conta. Continuar?`)) return;

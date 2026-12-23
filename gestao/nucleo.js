@@ -126,6 +126,10 @@ export async function gravar(ops) {
   if (!DEMO && vencida()) throw Object.assign(new Error("plano vencido"), { code: "plano" });
   salvando++; avisar(); try { for (let i = 0; i < ops.length; i += 400) await enviar(ops.slice(i, i + 400)); } finally { salvando--; avisar(); }
 }
+// O banco devolve os campos em outra ordem: compara sem depender dela.
+const ordenado = (v) => (Array.isArray(v) ? v.map(ordenado) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordenado(v[k])])) : v), iguais = (a, b) => JSON.stringify(ordenado(a)) === JSON.stringify(ordenado(b));
+// O que a equipe de produção precisa ver. O resto das configurações (Pix, assinatura, metas, mensagens) fica só com dono e gestor.
+const paraProducao = (g) => ({ id: "producao", ...JSON.parse(JSON.stringify(Object.fromEntries(["empresa", "logo", "perfil", "colunas", "tags", "tipos", "equipe"].map((k) => [k, g[k] ?? PADRAO[k] ?? ""])))) });
 export const salvarCfg = (x) => gravar([{ ent: "config", reg: { ...cfg, ...x, id: "geral" } }]);
 
 // Links que o cliente abre sem senha (assinatura e formulário). Na demonstração ficam só neste navegador.
@@ -195,7 +199,7 @@ let esquecer = () => {}; export const aoSair = (f) => (esquecer = f);
 export let conta = {};   // equipe, convites e assinantes
 export async function ligar({ login, recado, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=9")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
+    const d = (await import("./demo.js?v=10")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }];
     conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo() }; E0 = [...E0, e]; return e; }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; } };
@@ -241,7 +245,7 @@ export async function ligar({ login, recado, pronto }) {
       await ouvir(D("empresas", e, "membros", u.uid), (s) => { const m = s.data(); if (!m) { fim = true; soltar.forEach((f) => f()); soltar = []; return recado("Seu acesso a esta empresa foi encerrado.", sai); } const mudou = sess.uid === u.uid && sess.papel !== m.papel; Object.assign(sess, { uid: u.uid, nome: m.nome, email: u.email, papel: m.papel }); if (mudou) location.reload(); });
       if (fim) return;
       await ouvir(D("empresas", e), (s) => { sess.empresa = dataDe({ ...s.data(), id: e }); avisar(); });
-      enviar = async (ops) => { const b = F.writeBatch(fs); for (const o of ops) { const r = F.doc(col(o.ent), o.reg.id); if (o.apagar) b.delete(r); else b.set(r, o.reg); } await b.commit(); };
+      enviar = async (ops) => { const b = F.writeBatch(fs); for (const o of ops) { const r = F.doc(col(o.ent), o.reg.id); if (o.apagar) b.delete(r); else b.set(r, o.reg); if (o.ent === "config") b.set(F.doc(col("config"), "producao"), paraProducao(o.reg)); } await b.commit(); };
       const casa = daCasa(), G = (id) => (casa ? D("galleries", id) : D("empresas", e, "galerias", id)), S = (t) => D("shares", t), V = (t) => D("galleryFavorites", t), agora = F.serverTimestamp;
       cofre = {
         criar: async (id, t, g) => { const b = F.writeBatch(fs), pub = await linkPronto(id, g); b.set(G(id), { ...g, shareToken: t, createdAt: agora(), updatedAt: agora() }); b.set(S(t), { ...pub, createdAt: agora(), updatedAt: agora() }); await b.commit(); },
@@ -262,7 +266,12 @@ export async function ligar({ login, recado, pronto }) {
         fechar: async () => { for (const g of db.galerias) if (g.galleryPassword && g.shareToken) { const s = await F.getDoc(S(g.shareToken)); if (s.data()?.galleryPassword) await F.setDoc(S(g.shareToken), { ...await linkPronto(g.id, g), updatedAt: agora() }, { merge: true }); } },
       };
       const vejo = gere() ? ENTS : ["producao", "agenda"];
-      await Promise.all([...vejo.map((k) => ouvir(col(k), lista((L) => trocar(k, L)))), ouvir(col("config"), lista((L) => { const g = L.find((x) => x.id === "geral"); if (g) Object.assign(cfg, roxo(g)); cfg.empresa = g?.empresa || sess.empresa.nome; avisar(); /* nunca a marca de outra empresa */ })), ouvir(col("membros"), lista((L) => { sess.membros = L; avisar(); })), ...(temGaleria() ? [ouvir(casa ? C("galleries") : col("galerias"), lista((L) => trocar("galerias", L)))] : [])]);
+      await Promise.all([...vejo.map((k) => ouvir(col(k), lista((L) => trocar(k, L)))), gere()
+        ? ouvir(col("config"), lista((L) => {
+          const g = L.find((x) => x.id === "geral"), p = L.find((x) => x.id === "producao"); if (g) Object.assign(cfg, roxo(g)); cfg.empresa = g?.empresa || sess.empresa.nome; avisar(); /* nunca a marca de outra empresa */
+          const novo = paraProducao(cfg), igual = p && Object.keys(novo).every((k) => iguais(novo[k], p[k])); if (!igual && !vencida()) F.setDoc(F.doc(col("config"), "producao"), novo).catch((x) => console.error("produção", x.code));
+        }))
+        : ouvir(F.doc(col("config"), "producao"), (d) => { const p = d.data(); if (p) Object.assign(cfg, p, { id: "geral" }); cfg.empresa = p?.empresa || sess.empresa.nome; avisar(); }), ouvir(col("membros"), lista((L) => { sess.membros = L; avisar(); })), ...(temGaleria() ? [ouvir(casa ? C("galleries") : col("galerias"), lista((L) => trocar("galerias", L)))] : [])]);
       if (temGaleria() && !vencida()) cofre.fechar().catch((x) => console.error("links", x.code));
       pronto(sai);
     } catch (x) { if (x?.code === "convite") return recado("Este convite já foi usado ou venceu. Peça um novo.", sai); falha(x); }

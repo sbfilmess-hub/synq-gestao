@@ -111,7 +111,7 @@ service cloud.firestore {
       }
 
       match /{colecao}/{id} {
-        allow read: if colecaoValida(colecao) && ehMembro(e) && (papel(e) in ['dono', 'gestor'] || daProducao(colecao) || colecao == 'config');
+        allow read: if colecaoValida(colecao) && ehMembro(e) && (papel(e) in ['dono', 'gestor'] || daProducao(colecao) || (colecao == 'config' && id == 'producao'));   // a produção não vê Pix, assinatura nem metas
         allow write: if colecaoValida(colecao) && ehMembro(e) && ativa(e) && (papel(e) in ['dono', 'gestor'] || daProducao(colecao));
       }
     }
