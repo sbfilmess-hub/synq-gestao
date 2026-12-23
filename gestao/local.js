@@ -3,7 +3,7 @@
 const DIA = 864e5, VALE = 7 * DIA, FOLGA = DIA;   // a folga cobre relógios errados entre aparelhos
 const porId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-export function sincronia({ F, loja, ocupado = () => false, agora = Date.now }) {
+export function sincronia({ F, loja, ocupado = () => false, agora = Date.now, fora = () => !navigator.onLine }) {
   const guardar = [], tiras = {}, fins = []; let morto = false;
   // Entrega a lista inteira a cada mudança, igual a ouvir a coleção toda.
   const ouvir = async (nome, colecao, entrega, erro) => {
@@ -14,21 +14,24 @@ export function sincronia({ F, loja, ocupado = () => false, agora = Date.now }) 
     fins.push(() => { clearTimeout(vez); parar(); }); guardar.push(guarda); tiras[nome] = (id) => { if (M.delete(id)) { mostra(); guarda(); } };   // apagado de vez: a consulta do que mudou não avisa
     // Saiu da consulta do que mudou: foi apagado ou uma gravação recusada voltou atrás. O banco é que diz.
     const confere = (d) => F.getDoc(d.ref).then((x) => { if (morto) return; x.exists() ? M.set(d.id, { ...x.data(), id: d.id }) : M.delete(d.id); mostra(); guarda(); }, () => {});
-    const seguir = (q, tudo, aoPrimeiro) => new Promise((ok, no) => {
-      let primeiro = true;
-      parar = F.onSnapshot(q, (s) => {
-        if (morto) return;
-        if (tudo && primeiro) M = new Map();
-        for (const c of s.docChanges()) c.type === "removed" ? (tudo ? M.delete(c.doc.id) : confere(c.doc)) : M.set(c.doc.id, { ...c.doc.data(), id: c.doc.id });
-        const doBanco = !s.metadata.fromCache; if (doBanco) visto = agora(); if (tudo && doBanco && !cheio) cheio = agora();
-        if (primeiro) { primeiro = false; if (aoPrimeiro) return ok(); certo = doBanco; mostra(); ok(); } else { if (tudo && doBanco) certo = true; if (!aoPrimeiro || certo) mostra(); }
+    // O Firebase pode entregar parte dos registros antes de dizer que a lista está completa. Só confia depois desse aviso;
+    // sem internet, segue com o que tiver.
+    const seguir = (q, tudo) => new Promise((ok, no) => {
+      let limpo = !tudo, pronto = false, espera = 0;
+      const abre = () => { if (pronto || morto) return; pronto = true; clearTimeout(espera); if (tudo) mostra(); ok(); };
+      parar = F.onSnapshot(q, { includeMetadataChanges: true }, (s) => {
+        if (morto) return; if (!limpo) { M = new Map(); limpo = true; }
+        const L = s.docChanges(), doBanco = !s.metadata.fromCache;
+        for (const c of L) c.type === "removed" ? (tudo ? M.delete(c.doc.id) : confere(c.doc)) : M.set(c.doc.id, { ...c.doc.data(), id: c.doc.id });
+        if (doBanco) { visto = agora(); if (tudo) { cheio ||= agora(); certo = true; } }
+        if (!pronto) { if (doBanco || fora()) abre(); else espera ||= setTimeout(abre, 4000); } else if (L.length && (tudo || certo)) mostra();
         if (doBanco && !s.metadata.hasPendingWrites) guarda();
-      }, (x) => { no(x); if (!morto) erro(x); });
+      }, (x) => { clearTimeout(espera); no(x); if (!morto) erro(x); });
     });
     const salvo = await loja.ler(nome).catch(() => null), t = agora(); if (morto) return;
     if (salvo?.L?.length && salvo.cheio <= t && t - salvo.cheio < VALE && salvo.visto <= t && salvo.L.every((x) => x.id)) try {
       M = new Map(salvo.L.map((x) => [x.id, x])); cheio = salvo.cheio;
-      const [, n] = await Promise.all([seguir(F.query(colecao, F.where("mudou", ">", new Date(salvo.visto - FOLGA).toISOString())), false, true), F.getCountFromServer(colecao)]);
+      const [, n] = await Promise.all([seguir(F.query(colecao, F.where("mudou", ">", new Date(salvo.visto - FOLGA).toISOString())), false), F.getCountFromServer(colecao)]);
       if (n.data().count !== M.size) throw new Error("contagem");   // algo foi apagado de vez ou escapou
       if (morto) return; certo = true; mostra(); guarda(); return;
     } catch (x) { if (morto) return; if (x?.code === "permission-denied" || x?.code === "resource-exhausted") throw x; parar(); cheio = 0; certo = false; }
