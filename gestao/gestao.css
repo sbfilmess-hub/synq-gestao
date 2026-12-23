@@ -625,3 +625,4 @@ dialog form>.fraco+section,dialog form .cp+.fraco{margin-top:8px}
 @media(max-width:640px){.emp0 .dir:has(.bt+.bt){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.emp0 .dir:has(.bt+.bt) .selo{grid-column:1/-1;justify-self:start}.emp0 .dir:has(.bt+.bt) .bt{margin:0;justify-content:center}}
 
 dialog>.papel.curto{margin-inline:28px}@media(max-width:699px){dialog>.papel.curto{margin-inline:18px}}
+.dentro1 span{min-width:0;overflow-wrap:anywhere}.dentro1 .limpar{flex:none}

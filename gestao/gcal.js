@@ -1,8 +1,8 @@
 // Google Agenda. O sistema cria uma agenda separada na conta da pessoa e só enxerga essa agenda: a permissão pedida não dá acesso aos compromissos pessoais.
 // Sistema e Google conversam assim: o que nasce aqui vai para lá; o que a pessoa cria ou muda lá, nessa agenda, volta para cá.
 import { googleDriveConfig } from "../firebase-config.js";
-import { DEMO, sess, cfg, db, hoje, somaDias, somaMeses, salvarCfg, gravar, novo as op, vendidos, aoSair, gere, vencida } from "./nucleo.js?v=26";
-import { loadGisScript } from "./drive.js?v=26";
+import { DEMO, sess, cfg, db, hoje, somaDias, somaMeses, salvarCfg, gravar, novo as op, vendidos, aoSair, gere, vencida } from "./nucleo.js?v=27";
+import { loadGisScript } from "./drive.js?v=27";
 
 const ESCOPO = "https://www.googleapis.com/auth/calendar.app.created", API = "https://www.googleapis.com/calendar/v3/calendars";
 const fusoDaqui = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";

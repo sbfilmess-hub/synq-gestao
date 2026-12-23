@@ -1,13 +1,13 @@
 // Núcleo: formatos, cadastros, banco e automações. Nunca guarde dados de clientes neste repositório.
-import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=26";
-import { fecharLink } from "../fechadura.js?v=63";
-import { lerVisual, mudouVisual } from "../visual.js?v=63";
+import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=27";
+import { fecharLink } from "../fechadura.js?v=64";
+import { lerVisual, mudouVisual } from "../visual.js?v=64";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
 // Única exceção: a prévia de "Sua marca", na página pública com dados de exemplo, quando a moldura é a do próprio sistema.
 const nossa = () => { try { return parent === top && parent.location.origin === location.origin && /\/publico(\.html)?$/.test(location.pathname) && /[?&]demo=1&previa=(contrato|area)$/.test(location.search); } catch { return false; } };
 if (top !== self && !nossa()) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
-import { sincronia, lojaLocal, novaChave, limparCopia } from "./local.js?v=26";
+import { sincronia, lojaLocal, novaChave, limparCopia } from "./local.js?v=27";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 export const $ = (s, e = document) => e.querySelector(s);
 export const h = (tag, at = {}, ...kids) => {
@@ -257,12 +257,12 @@ export let conta = {};   // equipe, convites e assinantes
 const DIAS_TESTE = 365;   // validade de quem se cadastra sozinho; o painel de assinantes muda caso a caso
 export async function ligar({ login, recado, confirmar, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=26")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
+    const d = (await import("./demo.js?v=27")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
-    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=26"), import("./fichas.js?v=26"), import("./nucleo.js?v=26"), import("./portal.js?v=26")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
+    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=27"), import("./fichas.js?v=27"), import("./nucleo.js?v=27"), import("./portal.js?v=27")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
     if (!gere()) for (const k in bruto) if (k !== "producao" && k !== "agenda") bruto[k] = db[k] = [];   // como no sistema real: quem é da produção não recebe o resto
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365), criado: somaDias(hoje(), -400) }], N0 = [], aberto = true;
-    if (sess.admin && !zero) { const x = (await import("./demo.js?v=26")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
+    if (sess.admin && !zero) { const x = (await import("./demo.js?v=27")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
     conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo(), criado: hoje() }; E0 = [...E0, e]; return e; }, negocio: async () => structuredClone(N0), negociar: async (ops, emp) => { for (const o of ops) { N0 = N0.filter((y) => y.id !== o.id); if (!o.apagar) N0.push({ ...semId(o.reg), id: o.id }); } if (emp) await conta.mudarEmpresa(emp.id, emp); }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; }, cadastroAberto: async () => aberto, abrirCadastro: async (x) => { aberto = x; } };
     let ap = [], ver = !q.has("semconfirmar"); const certo = (c) => { if (c !== "123456") throw { code: "auth/invalid-verification-code" }; };   // na demonstração, o código é 123456
     conta.duas = { lista: () => ap, verificado: () => ver, confirmarEmail: async () => {}, recarregar: async () => { ver = true; }, iniciar: async (s, pedir) => { if (ap.length) certo(await pedir()); return { chave: "DEMONSTRACAONAOUSAR234567", url: "otpauth://totp/demonstracao", confirmar: async (c, nome) => { certo(c); ap = [...ap, { uid: novoId(), nome, desde: hoje() }]; } }; }, desligar: async (u, s, pedir) => { certo(await pedir()); ap = ap.filter((x) => x.uid !== u); } };
@@ -317,6 +317,10 @@ export async function ligar({ login, recado, confirmar, pronto }) {
     const b = F.writeBatch(fs); b.set(D("empresas", c.empresa, "membros", u.uid), { nome: (nome || u.displayName || u.email).slice(0, 200), email: u.email, papel: c.papel, convite: cod, entrou: hoje() }); b.update(D("convites", cod), { usado: u.uid }); b.set(D("usuarios", u.uid), { empresa: c.empresa }); await b.commit();
     history.replaceState(null, "", location.pathname + "#/inicio");
   };
+  // "Teste grátis" sempre abre o cadastro, mesmo com uma conta já aberta neste navegador. Ela só sai quando a pessoa entra em outra ou cria outra.
+  let quer = !conv && new URLSearchParams(location.search).has("cadastro");
+  const larga = () => { quer = false; if (new URLSearchParams(location.search).has("cadastro")) history.replaceState(null, "", location.pathname + location.hash); };
+  const trocaConta = async () => { larga(); if (auth.currentUser && !auth.currentUser.isAnonymous) { esquecer(); await limparCopia(); } };   // nada da conta anterior (Drive, cópia dos dados) passa para a outra
   let criando = false, aberta = null;   // aberta: a conta que está entrando ou já entrou
   /* Cadastro pelo site: cria a conta, confirma o e-mail e só então abre a empresa. O endereço da empresa é o da própria conta, então cada conta abre uma só. */
   const PED = "gestao-cadastro", pedido = (u) => { try { const x = JSON.parse(localStorage.getItem(PED)); return x?.uid === u.uid ? x : {}; } catch { return {}; } };
@@ -344,14 +348,15 @@ export async function ligar({ login, recado, confirmar, pronto }) {
   const entrar = async (u) => {
     aberta = u && !u.isAnonymous ? u.uid : null;
     soltar.forEach((f) => f()); soltar = []; for (const k in bruto) { bruto[k] = []; db[k] = []; } for (const k in cfg) delete cfg[k]; Object.assign(cfg, structuredClone(PADRAO), { id: "geral" });
-    if (!u || u.isAnonymous) {
-      limparCopia();
-      const c = conv ? await F.getDoc(D("convites", conv)).then((x) => x.data(), () => null) : null;
-      return login({ convite: conv && (c || "invalido"), entrar: async (m, s, pedir) => {
+    const pedeLogin = (c, logada) => login({ convite: conv && (c || "invalido"), logada, entrar: async (m, s, pedir) => {
+        await trocaConta();
         const r = await U.signInWithEmailAndPassword(auth, m, s).catch((x) => doisPassos(x, pedir));
         // O Firebase não avisa quando a conta já era a conectada (cadastro interrompido, por exemplo). Sem isto, a tela ficaria parada.
         setTimeout(() => { if (aberta !== r.user.uid && auth.currentUser) entrar(auth.currentUser); }, 400); return r;
-      }, esqueci: (m) => U.sendPasswordResetEmail(auth, m), novaConta, cadastrar: async (nome, m, s) => { criando = true; try { const r = await U.createUserWithEmailAndPassword(auth, m, s); await U.updateProfile(r.user, { displayName: nome }); await aceitar(r.user, conv, nome); } finally { criando = false; } await entrar(auth.currentUser); } });
+      }, esqueci: (m) => U.sendPasswordResetEmail(auth, m), novaConta: async (x) => { await trocaConta(); return novaConta(x); }, cadastrar: async (nome, m, s) => { criando = true; try { const r = await U.createUserWithEmailAndPassword(auth, m, s); await U.updateProfile(r.user, { displayName: nome }); await aceitar(r.user, conv, nome); } finally { criando = false; } await entrar(auth.currentUser); } });
+    if (!u || u.isAnonymous) {
+      limparCopia();
+      return pedeLogin(conv ? await F.getDoc(D("convites", conv)).then((x) => x.data(), () => null) : null);
     }
     // Sai sozinho depois de 3 dias sem uso, e leva junto a permissão do Drive e a cópia dos dados que estava na memória.
     const USO = "gestao-uso-" + u.uid, sai = async () => { esquecer(); soltar.forEach((f) => f()); soltar = []; await limparCopia(); try { localStorage.removeItem(USO); } catch {} await U.signOut(auth); };
@@ -363,6 +368,7 @@ export async function ligar({ login, recado, confirmar, pronto }) {
       if (!us && conv) { await aceitar(u, conv); us = (await F.getDoc(D("usuarios", u.uid))).data(); }
       if (!us && sess.admin) { const b = F.writeBatch(fs); b.set(D("empresas", "sbfilmes"), { nome: "SB Filmes", status: "ativa", validade: T("2099-12-31"), criado: hoje() }); b.set(D("empresas", "sbfilmes", "membros", u.uid), { nome: u.displayName || "SB Filmes", email: u.email, papel: "dono", entrou: hoje() }); b.set(D("usuarios", u.uid), { empresa: "sbfilmes" }); await b.commit(); us = { empresa: "sbfilmes" }; }
       if (!us) return await semEmpresa(u, sai);
+      if (quer) { aberta = null; return pedeLogin(null, { email: u.email, seguir: () => { larga(); return entrar(auth.currentUser); } }); }
       const e = us.empresa, col = (k) => C("empresas", e, k); let fim = false;
       const ouvir = (q, f) => new Promise((ok, no) => soltar.push(F.onSnapshot(q, (s) => { f(s); ok(); }, (x) => { no(x); if (!fim) falha(x); })));
       const lista = (f) => (s) => f(s.docs.map((x) => ({ ...x.data(), id: x.id })));

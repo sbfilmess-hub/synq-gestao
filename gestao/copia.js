@@ -1,9 +1,9 @@
 // Cópia de segurança: uma por dia, no Google Drive da própria empresa, com volta pelo próprio sistema.
 // A volta nunca apaga nada: traz o que falta e, só se a pessoa marcar, o que mudou.
-import { DEMO, h, hoje, somaDias, E, ENTS, cfg, db, todos, sess, gere, vencida, salvarCfg, gravar, novo as op } from "./nucleo.js?v=26";
-import { bt, selo, toast, fechar, janela } from "./ui.js?v=26";
-import { driveQuieto, ensureDriveToken, listarCopias, lerCopia, guardarCopia, fmtBytes } from "./drive.js?v=26";
-import { drive, pedirDrive } from "./galeria.js?v=26";
+import { DEMO, h, hoje, somaDias, E, ENTS, cfg, db, todos, sess, gere, vencida, salvarCfg, gravar, novo as op } from "./nucleo.js?v=27";
+import { bt, selo, toast, fechar, janela } from "./ui.js?v=27";
+import { driveQuieto, ensureDriveToken, listarCopias, lerCopia, guardarCopia, fmtBytes } from "./drive.js?v=27";
+import { drive, pedirDrive } from "./galeria.js?v=27";
 
 let rodando = null, avisar = () => {}, demo = [];
 export const aoCopiar = (f) => (avisar = f);

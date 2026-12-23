@@ -1,19 +1,19 @@
-import { RAMOS, LISTA, TELAS } from "./ramos.js?v=26";
-import { BASES } from "./contratos.js?v=26";
-import { baixarPdf, imprimirDoc } from "./pdf.js?v=26";
-import { DEMO, $, h, iso, brl, curto, hoje, dia, MESES, MESL, norm, soma, somaDias, somaMeses, dias, E, ENTS, cfg, colunas, ehFinal, funil, db, lixeira, aoMudar, gravar, salvarCfg, ligar, receitas, despesas, vendidos, despesasDe, itensDe, deve, contratosDe, situacao, salvarReg, restaurar, apagarDeVez, varios, semTarefa, sincronizar, proximoContato, novo as op, lerCSV, novosDe, sess, PAPEIS, gere, vencida, equipe, estado, conta as K, linkDe, acompanhar, aoChegar, googleAgenda, arquivoAgenda, chavePix, linkGoogle, temGaleria, contratoDaGaleria, semGaleria, galeriaParecida, ligarGaleria, tarefasDe, galeria, faz, coisas, PERFIS, aoSair, trocarRamos, mostra } from "./nucleo.js?v=26";
-import { VERDE, AZUL, FERRO, barrasH, barrasV, rosca, faisca, linhas, tabelaDe, esconde } from "./graficos.js?v=26";
-import { mudouVisual } from "../visual.js?v=63";
-import { camposLocal, docCerto, erroEm, menu, parado, ic, toast, tentar, bt, bi, bz, linkSite, selo, fechar, janela, perguntar, num2, campo, cp, copiar, lerImagem, lerFotoLeve } from "./ui.js?v=26";
-import { editarModelo, atualizarFichas, abrir, ver, verContrato, verDoc, pagar, cobrar, seloP, excluir, virar, perder, moverOrc, iniciais, gerarDoc, modelos, criarBase, criarIlustrado, faltamIlustrados, modelosAntigos, renovarModelos, verModelo, seloDoc, lembrar, gerirColunas, gerirEtapas, gerirTags, gerirCadencias, formularioDe, linkDoc, enviarLink, minhaAssinatura, formContrato } from "./fichas.js?v=26";
-import { ligarSuporte, telaSuporte, atualizarSuporte, novas, sup, irPara } from "./suporte.js?v=26";
-import { verPedido } from "./pedido.js?v=26";
-import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=26";
-import { agendarPortais, avisosCliente, telaAvaliacoes } from "./portal.js?v=26";
-import { abrirAjuda, escrever } from "./ajuda.js?v=26";
-import { abrirSeguranca, campoCodigo, limpo, erro2 } from "./seguranca.js?v=26";
-import { painelCopia, copiaSozinha, copiarAgora, copiaAtrasada, baixarCopia, aoCopiar } from "./copia.js?v=26";
-import { podeG, minhaG, ligadoG, estadoG, conectarG, desligarG, sincronizarG, agendarG, aoSincronizar, confirmarG } from "./gcal.js?v=26";
+import { RAMOS, LISTA, TELAS } from "./ramos.js?v=27";
+import { BASES } from "./contratos.js?v=27";
+import { baixarPdf, imprimirDoc } from "./pdf.js?v=27";
+import { DEMO, $, h, iso, brl, curto, hoje, dia, MESES, MESL, norm, soma, somaDias, somaMeses, dias, E, ENTS, cfg, colunas, ehFinal, funil, db, lixeira, aoMudar, gravar, salvarCfg, ligar, receitas, despesas, vendidos, despesasDe, itensDe, deve, contratosDe, situacao, salvarReg, restaurar, apagarDeVez, varios, semTarefa, sincronizar, proximoContato, novo as op, lerCSV, novosDe, sess, PAPEIS, gere, vencida, equipe, estado, conta as K, linkDe, acompanhar, aoChegar, googleAgenda, arquivoAgenda, chavePix, linkGoogle, temGaleria, contratoDaGaleria, semGaleria, galeriaParecida, ligarGaleria, tarefasDe, galeria, faz, coisas, PERFIS, aoSair, trocarRamos, mostra } from "./nucleo.js?v=27";
+import { VERDE, AZUL, FERRO, barrasH, barrasV, rosca, faisca, linhas, tabelaDe, esconde } from "./graficos.js?v=27";
+import { mudouVisual } from "../visual.js?v=64";
+import { camposLocal, docCerto, erroEm, menu, parado, ic, toast, tentar, bt, bi, bz, linkSite, selo, fechar, janela, perguntar, num2, campo, cp, copiar, lerImagem, lerFotoLeve } from "./ui.js?v=27";
+import { editarModelo, atualizarFichas, abrir, ver, verContrato, verDoc, pagar, cobrar, seloP, excluir, virar, perder, moverOrc, iniciais, gerarDoc, modelos, criarBase, criarIlustrado, faltamIlustrados, modelosAntigos, renovarModelos, verModelo, seloDoc, lembrar, gerirColunas, gerirEtapas, gerirTags, gerirCadencias, formularioDe, linkDoc, enviarLink, minhaAssinatura, formContrato } from "./fichas.js?v=27";
+import { ligarSuporte, telaSuporte, atualizarSuporte, novas, sup, irPara } from "./suporte.js?v=27";
+import { verPedido } from "./pedido.js?v=27";
+import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=27";
+import { agendarPortais, avisosCliente, telaAvaliacoes } from "./portal.js?v=27";
+import { abrirAjuda, escrever } from "./ajuda.js?v=27";
+import { abrirSeguranca, campoCodigo, limpo, erro2 } from "./seguranca.js?v=27";
+import { painelCopia, copiaSozinha, copiarAgora, copiaAtrasada, baixarCopia, aoCopiar } from "./copia.js?v=27";
+import { podeG, minhaG, ligadoG, estadoG, conectarG, desligarG, sincronizarG, agendarG, aoSincronizar, confirmarG } from "./gcal.js?v=27";
 
 /* ---------- período ---------- */
 let per = "mes", busca = "", tela = "", vista = {}, filtros = {}, ordem = {}, mesAg = hoje().slice(0, 7), diaAg = hoje(), anoFunil = +hoje().slice(0, 4), previsto = false, abaP = "Todas", preOrc = false, marcados = new Set();
@@ -329,13 +329,13 @@ function ajustes() {
 let MARCA = null, marcaCx = null;
 function telaMarca() {
   // A tela se refaz sozinha quando chega um dado novo. O que a pessoa está escolhendo não pode sumir por isso.
-  if (marcaCx?.isConnected && marcaCx.querySelector(".mc1")) return marcaCx; const cx = marcaCx = h("div", { class: "mc0" }, h("p", { class: "carrega" }, h("i"), "Abrindo…")); (MARCA ||= import("./marca.js?v=26")).then((m) => cx.isConnected !== undefined && cx.replaceChildren(m.painelMarca(fotosCtr)), (x) => { console.error(x); MARCA = null; cx.replaceChildren(h("p", { class: "fraco" }, "Não consegui abrir. Confira a internet e tente de novo.")); }); return cx; }
+  if (marcaCx?.isConnected && marcaCx.querySelector(".mc1")) return marcaCx; const cx = marcaCx = h("div", { class: "mc0" }, h("p", { class: "carrega" }, h("i"), "Abrindo…")); (MARCA ||= import("./marca.js?v=27")).then((m) => cx.isConnected !== undefined && cx.replaceChildren(m.painelMarca(fotosCtr)), (x) => { console.error(x); MARCA = null; cx.replaceChildren(h("p", { class: "fraco" }, "Não consegui abrir. Confira a internet e tente de novo.")); }); return cx; }
 /* ---------- assinantes: só para quem administra a plataforma ---------- */
 // O painel só é baixado por quem administra.
 let NEG = null, negIndo = false;
 const csv = (nome, L) => { const q = (v) => { v = String(v ?? ""); if (/^[=+\-@\t]/.test(v) && !/^[+-]?[\d\s().,-]+$/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }; baixar(`${nome}-${hoje()}.csv`, "\ufeff" + L.map((l) => l.map(q).join(";")).join("\r\n"), "text/csv"); };
 function assinantes() {
-  if (!NEG) { if (!negIndo) { negIndo = true; import("./assinantes.js?v=26").then((m) => { NEG = m; aoSair(m.esquecerNegocio); }, (x) => { console.error(x); toast("Não consegui abrir o painel. Confira a internet.", "erro"); }).finally(() => { negIndo = false; if (NEG) desenhar(); }); } return [topo("coroa", "Assinantes", "Carregando…")]; }
+  if (!NEG) { if (!negIndo) { negIndo = true; import("./assinantes.js?v=27").then((m) => { NEG = m; aoSair(m.esquecerNegocio); }, (x) => { console.error(x); toast("Não consegui abrir o painel. Confira a internet.", "erro"); }).finally(() => { negIndo = false; if (NEG) desenhar(); }); } return [topo("coroa", "Assinantes", "Carregando…")]; }
   return NEG.telaAssinantes({ desenhar, topo, qtd, kpis, bloco, vazio, abas, sel, vBusca, acha, pct, csv, aba: () => vista.neg, ir: (v) => { vista.neg = v; desenhar(); } });
 }
 /* ---------- busca geral ---------- */
@@ -443,18 +443,20 @@ const porta = (...k) => {
   const arte = h("div", { class: "arte", "aria-hidden": "true" }); arte.innerHTML = ARTE; $("#app").replaceChildren(h("main", { class: "porta" }, novo, arte));
 };
 ligar({
-  login: ({ convite: c, entrar, cadastrar, novaConta, esqueci }) => {
+  login: ({ convite: c, logada, entrar, cadastrar, novaConta, esqueci }) => {
     const e = h("p", { class: "erro", role: "alert" }), ruim = (x) => ({ "auth/network-request-failed": "Sem conexão. Confira a internet.", "auth/too-many-requests": "Muitas tentativas. Aguarde alguns minutos.", "auth/email-already-in-use": "Este e-mail já tem conta. Use a opção de entrar.", "auth/weak-password": "A senha precisa de pelo menos 8 caracteres.", "auth/password-does-not-meet-requirements": "A senha precisa de pelo menos 8 caracteres.", "auth/invalid-email": "Confira o e-mail.", convite: "Este convite já foi usado ou venceu.", "permission-denied": "O convite não foi aceito. Peça um novo.", cancelou: " " })[x?.code] || (/verification-code|code-expired|totp/.test(x?.code) && erro2(x)) || "E-mail ou senha não conferem.";
     // Conta com duas etapas: a senha já foi aceita e falta o código. Código errado volta para o começo, com o motivo.
     const codigo2 = () => new Promise((ok, no) => { const k = campoCodigo(), volta = document.querySelector(".cartao"), f = h("form", { onsubmit: (ev) => { ev.preventDefault(); f.querySelector(".bt").disabled = true; fim(); ok(limpo(k)); } }, h("label", { class: "cp" }, h("span", {}, "Código do aplicativo autenticador"), k), h("button", { class: "bt p" }, "Entrar")), cx = cartao(h("h1", {}, "Falta o código"), f, h("div", { class: "opc" }, h("button", { class: "limpar", onclick: () => { fim(); no({ code: "cancelou" }); } }, "Voltar"))), fim = () => cx.replaceWith(volta); volta.replaceWith(cx); k.focus(); });
     const vale = c && c !== "invalido", letras = (s) => /[a-z]/i.test(s) && /\d/.test(s);
     // Três jeitos: entrar, aceitar um convite ("convite") ou abrir uma empresa nova pelo site ("conta").
     const m = h("input", { type: "email", autocomplete: "username", required: true, maxlength: 200 }), G0 = {}, D0 = {}; let R0 = { ramos: [], perfil: "" };   // o que já foi preenchido não se perde ao voltar
+    // Quem clicou em "Teste grátis" já com uma conta aberta: o cadastro aparece, e voltar para ela é um toque.
+    const jaDentro = (fim) => logada && h("p", { class: "seu1 dentro1" }, h("span", {}, "Você já entrou com ", h("b", {}, logada.email), fim ? ". Ao criar outra conta, você sai desta." : "."), h("button", { type: "button", class: "limpar", onclick: logada.seguir }, "Usar esta conta"));
     const tela = (modo, foco) => {
       // Antes dos dados, o ramo: a conta já nasce do jeito da empresa.
       if (modo === "conta" && !R0.ramos.length) {
         const q = escolheRamos(R0.antes, R0.perfil, () => (e.textContent = "")); e.textContent = "";
-        porta(h("h1", {}, "O que você faz?"), h("p", { class: "fraco" }, "O sistema mostra o que é do seu trabalho. Dá para mudar depois."), h("form", { onsubmit: (ev) => { ev.preventDefault(); const x = q.ler(); if (q.falta()) return (e.textContent = q.falta()); R0 = x; D0.ok = false; tela("conta"); document.querySelector(".cartao form input")?.focus({ preventScroll: true }); scrollTo(0, 0); } }, q.el, e, h("button", { class: "bt p" }, "Continuar")), h("div", { class: "opc" }, h("button", { class: "limpar", onclick: () => tela("entrar") }, "Já tenho conta"), h("small", { class: "leg" }, h("a", { href: "sobre.html" }, "Conheça"), h("a", { href: "privacidade.html" }, "Privacidade"), h("a", { href: "termos.html" }, "Termos"))));
+        porta(h("h1", {}, "O que você faz?"), h("p", { class: "fraco" }, "O sistema mostra o que é do seu trabalho. Dá para mudar depois."), jaDentro(), h("form", { onsubmit: (ev) => { ev.preventDefault(); const x = q.ler(); if (q.falta()) return (e.textContent = q.falta()); R0 = x; D0.ok = false; tela("conta"); document.querySelector(".cartao form input")?.focus({ preventScroll: true }); scrollTo(0, 0); } }, q.el, e, h("button", { class: "bt p" }, "Continuar")), h("div", { class: "opc" }, h("button", { class: "limpar", onclick: () => tela("entrar") }, "Já tenho conta"), h("small", { class: "leg" }, h("a", { href: "sobre.html" }, "Conheça"), h("a", { href: "privacidade.html" }, "Privacidade"), h("a", { href: "termos.html" }, "Termos"))));
         document.querySelector(".cartao").classList.add("cart1"); if (foco) document.querySelector(".ramos1 input").focus({ preventScroll: true }); return;
       }
       // Depois, os dados da empresa: são eles que entram nas cláusulas e no rodapé dos contratos.
@@ -479,6 +481,7 @@ ligar({
       };
       porta(h("h1", {}, conta ? "Teste grátis" : novo ? "Criar acesso" : "Entrar"), c === "invalido" && h("p", { class: "alerta" }, "Este convite já foi usado ou venceu."), vale && h("p", { class: "alerta calmo" }, `Convite para ${c.nomeEmpresa}, como ${PAPEIS[c.papel].toLowerCase()}.`),
         !vale && h("div", { class: "abas0", role: "group", "aria-label": "Entrar ou criar conta" }, aba("entrar", "Já tenho conta"), aba("conta", "Criar conta")),
+        jaDentro(conta),
         conta && h("p", { class: "seu1" }, h("span", {}, `${emp.value.trim()}, ${D0.O.ler().cidade}`), h("button", { type: "button", class: "limpar", onclick: () => { D0.ok = false; tela("conta"); } }, "Voltar")),
         h("form", { onsubmit: enviar }, novo && cx("Seu nome", n), cx("E-mail", m), cx(novo ? "Crie uma senha, com 8 caracteres ou mais, letras e números" : "Senha", s), e, b,
           conta && h("p", { class: "fraco" }, "Período de teste: uso totalmente gratuito, sem cartão. O sistema será pago no futuro, e nada vira cobrança sozinho. Ao criar a conta, você concorda com os ", h("a", { href: "termos.html" }, "Termos"), " e a ", h("a", { href: "privacidade.html" }, "Política de Privacidade"), ".")),
