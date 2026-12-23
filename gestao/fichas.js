@@ -1,7 +1,7 @@
 // Formulários e fichas de detalhes.
-import { $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe } from "./nucleo.js?v=12";
-import { ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista } from "./ui.js?v=12";
-import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=12";
+import { $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe } from "./nucleo.js?v=13";
+import { ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista } from "./ui.js?v=13";
+import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=13";
 
 /* ---------- fichas que se atualizam sozinhas ---------- */
 const abertas = new Set();
@@ -33,6 +33,13 @@ export function cobrar(p) {
 }
 const linhasP = (L) => h("div", { class: "rol" }, h("table", {}, h("thead", {}, h("tr", {}, ["Parcela", "Vencimento", "Valor", "Situação", "Ações"].map((x, i) => h("th", { class: i > 3 && "d" }, x)))), h("tbody", {}, L.map((p) => h("tr", {}, h("td", {}, h("b", {}, p.descricao), p.forma && h("small", {}, p.forma)), h("td", {}, dia(p.vencimento), p.pago && h("small", {}, "paga em " + dia(p.pago))), h("td", {}, h("b", {}, brl(p.valor))), h("td", {}, seloP(p)), h("td", { class: "d" }, h("span", { class: "dir" }, !p.pago && p.natureza !== "Despesa" && bi("zap", "Cobrar com Pix ou WhatsApp", () => cobrar(p), "vz"), bi("lapis", "Editar parcela", () => abrir("parcelas", p)), bi(p.pago ? "girar" : "ok", p.pago ? "Desfazer pagamento" : "Registrar pagamento", () => pagar(p), p.pago ? "" : "n"))))))));
 
+/* ---------- data ocupada ---------- */
+// Avisa na hora se já existe trabalho ou compromisso no dia. Só avisa: quem decide é a pessoa.
+export function avisarData(c, eu = {}) {
+  const o = h("small", { class: "ocup", role: "status" }), ver = () => { const d = c.ler(), L = d ? [...db.contratos.filter((x) => x.status !== "Cancelado" && x.data === d && x.id !== eu.id).map((x) => [x.titulo || x.cliente, x.hora]), ...db.agenda.filter((x) => x.data === d && x.id !== eu.id).map((x) => [x.titulo, x.hora])] : []; o.replaceChildren(...(L.length ? [ic("alerta"), `Neste dia: ${L.slice(0, 3).map(([t, hr]) => t + (hr ? ` às ${hr}` : "")).join("; ")}${L.length > 3 ? ` e mais ${L.length - 3}` : ""}`] : [])); };
+  c.in.addEventListener("input", ver); c.in.addEventListener("change", ver); ver(); return o;
+}
+const comAviso = (el, c, eu) => (c.in.after(avisarData(c, eu)), el);
 /* ---------- formulário geral ---------- */
 export function abrir(ent, item = {}) {
   if (ent === "contratos") return item.id ? verContrato(item.id) : formContrato(item); if (ent === "galerias") return verGaleria(item.id);
@@ -43,6 +50,7 @@ export function abrir(ent, item = {}) {
     if (f.sec || !g) { g = h("div", { class: "campos" }); cx.push(secao(f.sec, g)); }
     C[f.k] = campo(f, v); g.append(cp(f.nome + (f.ob ? " *" : ""), C[f.k], f.t === "area" || f.tudo));
   }
+  if (["agenda", "orcamentos"].includes(ent)) C.data.in.after(avisarData(C.data, item));
   const ler = () => ({ ...item, ...Object.fromEntries(Object.entries(C).map(([k, c]) => [k, c.ler()])) });
   C.produto?.in.addEventListener("change", () => { const p = db.produtos.find((x) => x.nome === C.produto.ler()); if (!p) return; if (!C.valor.ler()) C.valor.por(p.preco); C.tipo.por(p.modalidade); });
   ligarCep(C);
@@ -99,7 +107,7 @@ export function formContrato(item = {}, orc) {
     const L = contratoNovo(r, { orc, ficha: Object.fromEntries(Object.entries(fc).map(([k, x]) => [k, x.ler()])), datas: datas.ler(), despesas: despesas.ler(), parcelas: parc.ler().filter((p) => p.valor).map(({ paga, ...p }) => ({ ...p, pago: paga === "Sim" ? (p.vencimento < hoje() ? p.vencimento : hoje()) : "" })) }); return gravar(L).then((x) => { criado = L.find((o) => o.ent === "contratos" || o.reg?.numero === r.numero)?.reg.id; return x; }); };
   d = janela(novo ? "Novo contrato" : "Editar contrato", h("form", { onsubmit: async (e) => { const n = C.numero.ler(); e.preventDefault(); if (todos("contratos").some((x) => x.numero === n && x.id !== item.id)) return toast("Já existe um contrato com esse número."); if (novo && soma1.classList.contains("mal")) { soma1.scrollIntoView({ block: "center" }); return toast("Acerte as parcelas: a soma não bate com o total."); } if (novo && parc.ler().some((p) => p.valor && !p.vencimento)) return toast("Toda parcela precisa de vencimento."); if (novo && !total() && !await perguntar("Criar contrato sem valor?", "O contrato está sem valor, então não entra no financeiro. Se for esquecimento, volte e preencha o produto e o valor.", "Criar sem valor")) return; salvarForm(() => d, grava, novo ? "Contrato criado, com parcelas, agenda e produção." : "Contrato salvo.")(e).then(() => { if (criado) verContrato(criado); }); } },
     secao("Dados do cliente", h("div", { class: "campos" }, cp("Cliente *", C.cliente, 1)), aviso, novo && h("div", { class: "campos" }, [["Telefone", "telefone"], ["E-mail", "email"], ["CPF/CNPJ", "documento"], ["Data de nascimento", "nascimento"], ["Instagram", "instagram"], ["CEP", "cep"], ["Logradouro", "logradouro"], ["Nº", "numero"], ["Complemento", "complemento"], ["Bairro", "bairro"], ["Cidade", "cidade"], ["UF", "uf"]].map(([n, k]) => cp(n, fc[k]))), h("label", { class: "marca1" }, tw, " Adicionar testemunha ao contrato"), cxT),
-    secao("Dados do trabalho", h("div", { class: "campos" }, cp("Origem do contrato", C.origem), cp("Tipo de trabalho", C.tipo), cp("Data de fechamento (mude se for um contrato antigo)", C.fechado), cp("Número *", C.numero), cp("Título do agendamento", C.titulo, 1)), h("h4", {}, "Produtos do contrato"), itens.el, h("div", { class: "campos" }, cp("Desconto", desc)), tot, h("div", { class: "campos" }, cp("Data do trabalho", C.data), cp("Data de entrega", C.entrega), cp("Horário de início", C.hora), cp("Horário de término", C.fim), cp("Local do trabalho", C.local, 1), cp("Galeria", C.galeria, 1))),
+    secao("Dados do trabalho", h("div", { class: "campos" }, cp("Origem do contrato", C.origem), cp("Tipo de trabalho", C.tipo), cp("Data de fechamento (mude se for um contrato antigo)", C.fechado), cp("Número *", C.numero), cp("Título do agendamento", C.titulo, 1)), h("h4", {}, "Produtos do contrato"), itens.el, h("div", { class: "campos" }, cp("Desconto", desc)), tot, h("div", { class: "campos" }, comAviso(cp("Data do trabalho", C.data), C.data, item), cp("Data de entrega", C.entrega), cp("Horário de início", C.hora), cp("Horário de término", C.fim), cp("Local do trabalho", C.local, 1), cp("Galeria", C.galeria, 1))),
     datas && secao("Datas adicionais", h("p", { class: "fraco" }, "Cada data entra sozinha na agenda e na produção."), datas.el),
     secao("Vendas extras", h("p", { class: "fraco" }, "Somam no total do contrato."), vendas.el), despesas && secao("Despesas extras", h("p", { class: "fraco" }, "Custos deste contrato. Entram nas suas contas a pagar."), despesas.el),
     novo ? secao("Dados financeiros", h("div", { class: "campos" }, cp("Como o cliente vai pagar", modo, 1), cE, cEF, cQ, cp("Forma de pagamento", forma), cp("Primeiro vencimento", prim)), h("h4", {}, "Parcelas"), parc.el, soma1) : null,
