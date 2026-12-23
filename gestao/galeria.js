@@ -1,14 +1,14 @@
 // Galeria de fotos e filmes dentro do sistema: ficha, editor, envio ao Drive, prévia e link do cliente.
-import { DEMO, $, h, hoje, dia, norm, cfg, colunas, ehFinal, db, vendidos, salvarReg, trocarTexto, novoId, galeria, contratoDaGaleria, ligarGaleria, tarefasDe, temGaleria, zap, daCasa, salvarCfg, faz, coisas } from "./nucleo.js?v=16";
-import { ic, selo, toast, tentar, bt, bi, fechar, janela, perguntar, campo, cp, secao, copiar } from "./ui.js?v=16";
-import { ficha, cab, dado, dados, fonte, verContrato } from "./fichas.js?v=16";
+import { DEMO, $, h, hoje, dia, norm, cfg, colunas, ehFinal, db, vendidos, salvarReg, trocarTexto, novoId, galeria, contratoDaGaleria, ligarGaleria, tarefasDe, temGaleria, zap, daCasa, salvarCfg, faz, coisas } from "./nucleo.js?v=17";
+import { ic, selo, toast, tentar, bt, bi, fechar, janela, perguntar, campo, cp, secao, copiar } from "./ui.js?v=17";
+import { ficha, cab, dado, dados, fonte, verContrato } from "./fichas.js?v=17";
 import { googleDriveConfig } from "../firebase-config.js";
 import { MAX_FOTOS, lerFotos, textoFotos, porNome, urlFoto, gradeFotos, abrirFoto } from "../fotos.js?v=60";
-import { estadoDrive, connectGoogleDrive, desligarDrive, loadGisScript, quandoPedir, fmtBytes } from "./drive.js?v=16";
-import { criarLeve, pesado } from "./leve.js?v=16";
+import { estadoDrive, connectGoogleDrive, desligarDrive, loadGisScript, quandoPedir, fmtBytes } from "./drive.js?v=17";
+import { criarLeve, pesado } from "./leve.js?v=17";
 
 const TIPOS = ["Filme Completo", "Teaser", "Cerimônia na Íntegra", "Pré-Wedding", "Same Day", "Making Of", "Festa", "Recepção", "Votos", "Trailer"];
-const pasta = () => import("./drive.js?v=16");
+const pasta = () => import("./drive.js?v=17");
 
 /* ---------- links ---------- */
 const seguro = (u) => { u = String(u || "").trim(); return /^https:\/\//i.test(u) || (DEMO && u.startsWith("blob:")) ? u : ""; };

@@ -1,13 +1,13 @@
-import { DEMO, $, h, iso, brl, curto, hoje, dia, MESES, MESL, norm, soma, somaDias, somaMeses, dias, E, ENTS, cfg, colunas, ehFinal, funil, db, lixeira, aoMudar, gravar, salvarCfg, ligar, receitas, despesas, vendidos, despesasDe, itensDe, deve, contratosDe, situacao, salvarReg, restaurar, apagarDeVez, varios, semTarefa, sincronizar, proximoContato, novo as op, lerCSV, novosDe, sess, PAPEIS, gere, vencida, equipe, estado, conta as K, linkDe, acompanhar, aoChegar, googleAgenda, arquivoAgenda, chavePix, linkGoogle, temGaleria, contratoDaGaleria, semGaleria, galeriaParecida, ligarGaleria, tarefasDe, galeria, faz, coisas, PERFIS, trocarPerfil } from "./nucleo.js?v=16";
-import { VERDE, AZUL, FERRO, barrasH, barrasV, rosca, faisca, linhas, tabelaDe, esconde } from "./graficos.js?v=16";
-import { parado, ic, toast, tentar, bt, bi, bz, linkSite, selo, fechar, janela, perguntar, num2, campo, cp, copiar, lerImagem, lerFotoLeve } from "./ui.js?v=16";
-import { atualizarFichas, abrir, ver, verContrato, verDoc, pagar, cobrar, seloP, excluir, virar, perder, moverOrc, iniciais, gerarDoc, modelos, criarBase, criarIlustrado, faltamIlustrados, verModelo, seloDoc, lembrar, gerirColunas, gerirEtapas, gerirTags, gerirCadencias, formularioDe, enviarLink, minhaAssinatura, formContrato } from "./fichas.js?v=16";
-import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=16";
-import { agendarPortais, avisosCliente, telaAvaliacoes } from "./portal.js?v=16";
+import { DEMO, $, h, iso, brl, curto, hoje, dia, MESES, MESL, norm, soma, somaDias, somaMeses, dias, E, ENTS, cfg, colunas, ehFinal, funil, db, lixeira, aoMudar, gravar, salvarCfg, ligar, receitas, despesas, vendidos, despesasDe, itensDe, deve, contratosDe, situacao, salvarReg, restaurar, apagarDeVez, varios, semTarefa, sincronizar, proximoContato, novo as op, lerCSV, novosDe, sess, PAPEIS, gere, vencida, equipe, estado, conta as K, linkDe, acompanhar, aoChegar, googleAgenda, arquivoAgenda, chavePix, linkGoogle, temGaleria, contratoDaGaleria, semGaleria, galeriaParecida, ligarGaleria, tarefasDe, galeria, faz, coisas, PERFIS, trocarPerfil } from "./nucleo.js?v=17";
+import { VERDE, AZUL, FERRO, barrasH, barrasV, rosca, faisca, linhas, tabelaDe, esconde } from "./graficos.js?v=17";
+import { parado, ic, toast, tentar, bt, bi, bz, linkSite, selo, fechar, janela, perguntar, num2, campo, cp, copiar, lerImagem, lerFotoLeve } from "./ui.js?v=17";
+import { atualizarFichas, abrir, ver, verContrato, verDoc, pagar, cobrar, seloP, excluir, virar, perder, moverOrc, iniciais, gerarDoc, modelos, criarBase, criarIlustrado, faltamIlustrados, verModelo, seloDoc, lembrar, gerirColunas, gerirEtapas, gerirTags, gerirCadencias, formularioDe, enviarLink, minhaAssinatura, formContrato } from "./fichas.js?v=17";
+import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=17";
+import { agendarPortais, avisosCliente, telaAvaliacoes } from "./portal.js?v=17";
 
-import { abrirSeguranca, campoCodigo, limpo, erro2 } from "./seguranca.js?v=16";
-import { painelCopia, copiaSozinha, copiarAgora, copiaAtrasada, baixarCopia, aoCopiar } from "./copia.js?v=16";
-import { podeG, minhaG, ligadoG, estadoG, conectarG, desligarG, sincronizarG, agendarG, aoSincronizar, confirmarG } from "./gcal.js?v=16";
+import { abrirSeguranca, campoCodigo, limpo, erro2 } from "./seguranca.js?v=17";
+import { painelCopia, copiaSozinha, copiarAgora, copiaAtrasada, baixarCopia, aoCopiar } from "./copia.js?v=17";
+import { podeG, minhaG, ligadoG, estadoG, conectarG, desligarG, sincronizarG, agendarG, aoSincronizar, confirmarG } from "./gcal.js?v=17";
 
 /* ---------- período ---------- */
 let per = "mes", busca = "", tela = "", vista = {}, filtros = {}, ordem = {}, mesAg = hoje().slice(0, 7), diaAg = hoje(), anoFunil = +hoje().slice(0, 4), previsto = false, abaP = "Todas", preOrc = false, marcados = new Set();
