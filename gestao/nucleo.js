@@ -1,5 +1,5 @@
 // Núcleo: formatos, cadastros, banco e automações. Nunca guarde dados de clientes neste repositório.
-import { fecharLink } from "../fechadura.js?v=55";
+import { fecharLink } from "../fechadura.js?v=57";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
 if (top !== self) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
@@ -199,7 +199,7 @@ let esquecer = () => {}; export const aoSair = (f) => (esquecer = f);
 export let conta = {};   // equipe, convites e assinantes
 export async function ligar({ login, recado, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=10")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
+    const d = (await import("./demo.js?v=11")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }];
     conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo() }; E0 = [...E0, e]; return e; }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; } };

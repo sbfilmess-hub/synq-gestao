@@ -1,6 +1,6 @@
 import { firebaseConfig, googleDriveConfig } from "./firebase-config.js";
-import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=55";
-import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=55";
+import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=57";
+import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=57";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 // filmes.html usa este mesmo código com a marca da empresa assinante. Em index.html, nada muda.
@@ -158,17 +158,30 @@ function driveStreamUrl(id) {
     ? `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${key}`
     : `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
 }
-/* Motivo da falha, para o aviso do player: pede só 1 byte do arquivo e lê a resposta do Google. */
+/* Motivo da falha, para o aviso do player: pede o arquivo como o player pede, lê só a resposta e para. */
 async function driveFailCode(id, mediaError) {
   try {
-    const r = await fetch(driveStreamUrl(id), { headers: { Range: "bytes=0-0" }, referrerPolicy: "strict-origin-when-cross-origin" });
+    const r = await fetch(driveStreamUrl(id), { headers: { Range: "bytes=0-" }, referrerPolicy: "strict-origin-when-cross-origin" });
     if (r.ok) { r.body?.cancel?.(); return mediaError === 4 || mediaError === 3 ? "FORMATO" : "INTERNET"; }
     const why = await r.json().then((j) => j?.error?.errors?.[0]?.reason || "").catch(() => "");
     if (/quota|limit/i.test(why)) return "COTA";
     if (r.status === 404 || /notFound|permission/i.test(why)) return "ACESSO";
     return "DRIVE " + r.status;
-  } catch { return "REDE"; }
+  } catch {
+    // A recusa por limite chega sem CORS e parece queda de rede: se o arquivo existe e está liberado, é o limite.
+    try {
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=id&key=${googleDriveConfig.apiKey}`);
+      return r.ok ? "COTA" : r.status === 404 ? "ACESSO" : "DRIVE " + r.status;
+    } catch { return "REDE"; }
+  }
 }
+const FALHAS = {
+  COTA: "Este filme foi assistido muitas vezes hoje e o Google pausou por algumas horas. Ele volta sozinho: tente mais tarde ou amanhã.",
+  FORMATO: "Este aparelho não conseguiu tocar o arquivo. Tente em outro navegador ou baixe o filme.",
+  ACESSO: "O arquivo não está liberado. Avise quem enviou a galeria para você.",
+  INTERNET: "A conexão está instável. Confira a internet e tente de novo.",
+  REDE: "Sem resposta agora. Confira a internet e tente de novo.",
+};
 const driveAltUrl = (id) => `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
 const coverOf = (item) => normalizeCoverUrl(item?.cover) || autoCover(parseVideo(item?.url));
 function applyCover(el, item, customCover = "", fallbackBg = "") {
@@ -1239,10 +1252,14 @@ const QUALITY_OPTS = [
   { id: "auto", label: "Automática", pill: "Auto · 4K", desc: "Dá prioridade ao 4K. Muda sozinha se a internet não aguentar." },
 ];
 
+const DUPLA = [
+  { id: "leve", label: "Recomendada", desc: "Full HD. Abre rápido no celular, no 4G e na TV." },
+  { id: "original", label: "Original", desc: "O arquivo completo, na qualidade máxima. Só para internet bem rápida." },
+];
 function openQualityModal(provider, currentQ, onPick) {
   let ov;
-  const opts = provider === "youtube"
-    ? QUALITY_OPTS.map((q) => h("button", {
+  const opts = provider === "youtube" || provider === "dupla"
+    ? (provider === "dupla" ? DUPLA : QUALITY_OPTS).map((q) => h("button", {
         class: "fp-opt" + (q.id === currentQ ? " on" : ""),
         type: "button",
         onclick: () => { onPick(q); closeOverlay(ov); }
@@ -1271,6 +1288,7 @@ function openPlayer(item, opts = {}) {
   let ytPlayer = null;
   let videoEl = null;
   let setQPill = null;
+  let trocaQ = null;
   let currentQ = "highres";
   let saveTimer = null;
   let nextTimer = null;
@@ -1379,7 +1397,16 @@ function openPlayer(item, opts = {}) {
       // para o leitor do Drive: se nenhum abrir, mostra um aviso curto no próprio player.
       const original = parseVideo(item.download);
       const sources = [driveStreamUrl(v.id), driveAltUrl(v.id)];
-      if (original?.provider === "drive" && original.id !== v.id) sources.push(driveStreamUrl(original.id));
+      if (original?.provider === "drive" && original.id !== v.id) {
+        const leve = [...sources], cheia = driveStreamUrl(original.id);
+        sources.push(cheia);
+        trocaQ = (q) => {
+          currentQ = q;
+          sources.splice(0, sources.length, ...(q === "original" ? [cheia, ...leve] : [...leve, cheia]));
+          resumeAt = videoEl.currentTime || 0; fails = 0; srcIdx = -1; load();
+        };
+        currentQ = "leve";
+      }
       let srcIdx = 0;
       let fails = 0;        // falhas seguidas; zera quando o filme volta a andar
       let resumeAt = 0;
@@ -1393,15 +1420,20 @@ function openPlayer(item, opts = {}) {
         hideBuf();
         content.classList.remove("idle");
         const dlu = downloadUrl(item);
-        const code = h("small", { class: "cx-pl-cod" });
+        const code = h("small", { class: "cx-pl-cod" }), txt = h("p", {}, "");
+        const btBaixar = dlu ? h("a", { class: "cx-pilula", href: dlu, target: "_blank", rel: "noopener" }, icon("down"), "Baixar filme") : null;
         failBox = h("div", { class: "cx-pl-erro", role: "alert" },
-          h("b", {}, "O filme não abriu agora"),
+          h("b", {}, "O filme não abriu agora"), txt,
           h("div", { class: "cx-pl-erro-bts" },
             h("button", { class: "cx-pilula", type: "button", onclick: () => { fails = 0; srcIdx = -1; load(); } }, "Tentar de novo"),
-            dlu ? h("a", { class: "cx-pilula", href: dlu, target: "_blank", rel: "noopener" }, icon("down"), "Baixar filme") : null),
+            btBaixar),
           code);
         wrap.append(failBox);
-        driveFailCode(v.id, videoEl?.error?.code).then((c) => { code.textContent = "Código: " + c; });
+        driveFailCode(v.id, videoEl?.error?.code).then((c) => {
+          code.textContent = "Código: " + c;
+          txt.textContent = FALHAS[c] || "O Google não entregou o arquivo. Tente de novo em alguns minutos.";
+          if (c === "COTA" && dlu.includes(v.id)) btBaixar?.remove(); // o mesmo bloqueio vale para baixar
+        });
       };
       const load = () => {
         clearTimeout(retryTimer);
@@ -1502,14 +1534,15 @@ function openPlayer(item, opts = {}) {
 
   saveTimer = setInterval(() => persistPos(false), 4000);
 
-  const qPillText = h("span", {}, "4K");
+  const qPillText = h("span", {}, trocaQ ? "HD" : "4K");
   setQPill = (t) => { qPillText.textContent = t; };
   const qBtn = h("button", {
     class: "cx-pilula cx-pl-q",
     type: "button",
     title: "Qualidade",
     "aria-label": "Qualidade",
-    onclick: () => openQualityModal(v.provider, currentQ, (q) => {
+    onclick: () => openQualityModal(trocaQ ? "dupla" : v.provider, currentQ, (q) => {
+      if (trocaQ) { if (q.id !== currentQ) { trocaQ(q.id); toast("Qualidade: " + q.label); } return; }
       currentQ = q.id;
       if (q.id === "auto") qPillText.replaceChildren(h("span", { class: "fp-auto" }, "Auto · "), "4K");
       else qPillText.textContent = q.pill;

@@ -1,6 +1,6 @@
 // Página que o cliente abre pelo link: assinar um documento ou preencher os dados. Não pede senha.
-import { $, h, dia, resumoDe, abrirPublico, publicos } from "./nucleo.js?v=10";
-import { toast, campo, cp, secao, ligarCep, quadroAssinatura, docCerto, erroEm } from "./ui.js?v=10";
+import { $, h, dia, resumoDe, abrirPublico, publicos } from "./nucleo.js?v=11";
+import { toast, campo, cp, secao, ligarCep, quadroAssinatura, docCerto, erroEm } from "./ui.js?v=11";
 const token = new URLSearchParams(location.search).get("t") || "", app = $("#app"), img = (s, c, alt) => /^data:image\/(png|jpeg|webp);base64,/.test(s || "") && h("img", { src: s, class: c, alt });
 const pagina = (p, ...k) => app.replaceChildren(h("div", { class: "pub" }, h("header", {}, img(p?.logo, "logo1", p?.nomeEmpresa) || h("b", {}, p?.nomeEmpresa || "")), h("main", {}, k)));
 const aviso = (p, t, d, ...k) => pagina(p, h("section", { class: "bloco fimp" }, h("h1", {}, t), h("p", {}, d), k));

@@ -253,7 +253,7 @@ dialog section>.cp+.campos,dialog section>.campos+.campos,dialog .campos~.campos
   dialog{width:100vw;max-width:none;max-height:94dvh;margin:auto 0 0;border-radius:16px 16px 0 0}dialog.previa{max-height:none;margin:0;border-radius:0}.larga,.geral{width:100vw}.geral{margin-top:auto}dialog>header{padding:18px 16px 12px;align-items:flex-start}dialog>:not(header){padding-left:16px;padding-right:16px}dialog>.linha{margin:0 16px;width:calc(100% - 32px)}dialog .bt{white-space:normal}dialog>:last-child{padding-bottom:max(20px,env(safe-area-inset-bottom))}
   .ficha0>section,.ficha0>.vendido,.ficha0>.contratou,.ficha0>.contas,.ficha0>.etapas,.ficha0>.alerta,.ficha0>.papel,.ficha0>.vinculo{margin-left:16px;margin-right:16px}.ficha0>.vinculo{width:calc(100% - 32px)}.pe.fixo{margin:0 -16px;padding:12px 16px max(12px,env(safe-area-inset-bottom))}form:has(.pe.fixo){margin-bottom:-20px}
   .capa{flex-wrap:wrap}.menu>div{right:auto;left:0}.eu>div,.alto0 .menu>div{left:auto;right:0}.filtros>div{max-width:calc(100vw - 32px)}.selbar .vai{margin:0;justify-content:flex-start}
-  .grade.gals{grid-template-columns:1fr}.gcapa{margin:0 16px 16px;min-height:190px}.edf,.edf0,.edf1{flex-wrap:wrap}.edf>.fl0{width:100%}.edf>div{flex:1 1 100%}.edf0{justify-content:flex-end}.edf0 input,.edf1 input{flex:1 1 100%}.edf1 .bt{flex:1}.fl .dir{width:100%}
+  .grade.gals{grid-template-columns:1fr}.gcapa{margin:0 16px 16px;min-height:190px}.edf>.fl0{width:84px}.edf1{flex-wrap:wrap}.edf1 input{flex:1 1 100%}.edf1 .bt{flex:1}@media(max-width:560px){.edf{flex-wrap:wrap}.edf>div{flex:1 1 100%}.edf>.fl0{width:112px}.edf0{flex-wrap:wrap;justify-content:flex-end}.edf0 input{flex:1 1 100%}}.fl .dir{width:100%}
   .assina{gap:16px}.pub .papel{padding:18px!important}.lucro strong{font-size:18px}.marca2{align-items:flex-start}.marca2 img,.marca2>span{width:84px;height:64px}
 }
 @media(max-width:560px){.agora .bt{width:100%}.caminho li{font-size:12px}}
@@ -280,3 +280,7 @@ dialog section>.cp+.campos,dialog section>.campos+.campos,dialog .campos~.campos
 .lado .synq{margin-top:auto;padding:22px 10px 4px;font-size:13.5px;gap:8px;letter-spacing:-.01em}.lado .synq i{width:22px;height:22px;border-radius:6px}.lado .synq svg{width:13px;height:13px}
 .escuro :is(.rubrica,img.logo,.logo1,.marca2 img){background:#fff;border-radius:6px;padding:4px}.escuro .marca2 img{padding:10px}
 @media(min-width:761px) and (max-width:1100px){.lado .synq{padding:22px 0 4px;justify-content:center}.lado .synq span{display:none}}
+
+.dobra details>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:44px}.dobra summary::-webkit-details-marker{display:none}.dobra summary small{margin-left:auto;color:var(--mut)}.dobra summary .ic{transition:transform .15s}.dobra details[open]>summary{margin-bottom:12px}.dobra details[open]>summary .ic{transform:rotate(180deg)}
+.edf .bt.p{justify-self:start}.junto{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.junto>span{flex:1 1 260px}
+@media(max-width:560px){.dir.ini{flex-wrap:wrap}.dir.ini .bt{flex:1 1 auto;white-space:nowrap}}

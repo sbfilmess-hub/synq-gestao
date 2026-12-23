@@ -1,7 +1,7 @@
 // Cada empresa envia para o PRÓPRIO Google Drive. A conexão automática (ponte) existe só para a SB Filmes e nunca é usada por outra empresa.
 // Envio para o Google Drive. Mesmo código do editor da galeria (app.js): pasta do casal, envio em partes, retomada e capa automática.
 import { googleDriveConfig } from "../firebase-config.js";
-import { h, meuToken, sess, cfg, daCasa, salvarCfg, aoSair } from "./nucleo.js?v=10";
+import { h, meuToken, sess, cfg, daCasa, salvarCfg, aoSair } from "./nucleo.js?v=11";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const DRIVE_CHUNK = 16 * 1024 * 1024; // 16 MB
@@ -566,3 +566,15 @@ export async function uploadFileToDrive({ file, coupleName, videoCategory, nameS
   }
 }
 
+
+// Tamanho e duração de um arquivo público do Drive, sem precisar conectar a conta.
+export async function fichaDoArquivo(id) {
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=size,videoMediaMetadata&key=${googleDriveConfig.apiKey}`); if (!r.ok) throw new Error("Drive " + r.status);
+  const j = await r.json(), m = j.videoMediaMetadata || {}; return { bytes: +j.size || 0, seg: (+m.durationMillis || 0) / 1000, altura: Math.min(+m.width || 0, +m.height || 0) };
+}
+// Lê um arquivo da própria empresa aos pedaços, com a conta dela.
+export async function origemDoDrive(id) {
+  const url = `https://www.googleapis.com/drive/v3/files/${id}`, buscar = async (u, o = {}) => { const h = new Headers(o.headers); h.set("Authorization", "Bearer " + await ensureDriveToken()); return fetch(u, { ...o, headers: h }); };
+  const r = await buscar(url + "?fields=size"); if (!r.ok) throw new Error(r.status === 404 ? "A conta do Drive conectada não é a dona deste arquivo. Envie o filme de novo por aqui para criar a versão leve." : `O Drive não deixou ler o arquivo (${r.status}). Tente de novo mais tarde.`);
+  return { url: url + "?alt=media", bytes: +(await r.json()).size || 0, buscar };
+}
