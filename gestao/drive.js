@@ -1,7 +1,7 @@
 // Cada empresa envia para o PRÓPRIO Google Drive. A conexão automática (ponte) existe só para a SB Filmes e nunca é usada por outra empresa.
 // Envio para o Google Drive. Mesmo código do editor da galeria (app.js): pasta do casal, envio em partes, retomada e capa automática.
 import { googleDriveConfig } from "../firebase-config.js";
-import { h, meuToken, sess, cfg, daCasa, salvarCfg, aoSair } from "./nucleo.js?v=23";
+import { h, meuToken, sess, cfg, daCasa, salvarCfg, aoSair } from "./nucleo.js?v=24";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const DRIVE_CHUNK = 16 * 1024 * 1024; // 16 MB

@@ -3,7 +3,7 @@ import { fecharLink } from "../fechadura.js?v=61";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
 if (top !== self) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
-import { sincronia, lojaLocal, novaChave, limparCopia } from "./local.js?v=23";
+import { sincronia, lojaLocal, novaChave, limparCopia } from "./local.js?v=24";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 export const $ = (s, e = document) => e.querySelector(s);
 export const h = (tag, at = {}, ...kids) => {
@@ -209,10 +209,10 @@ export let conta = {};   // equipe, convites e assinantes
 const DIAS_TESTE = 365;   // validade de quem se cadastra sozinho; o painel de assinantes muda caso a caso
 export async function ligar({ login, recado, confirmar, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=23")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
+    const d = (await import("./demo.js?v=24")).default({ hoje: hoje(), somaMeses, somaDias }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa" } : d[k]) : trocar(k, zero ? [] : d[k]);
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365), criado: somaDias(hoje(), -400) }], N0 = [], aberto = true;
-    if (sess.admin && !zero) { const x = (await import("./demo.js?v=23")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; }
+    if (sess.admin && !zero) { const x = (await import("./demo.js?v=24")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; }
     conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo(), criado: hoje() }; E0 = [...E0, e]; return e; }, negocio: async () => structuredClone(N0), negociar: async (ops, emp) => { for (const o of ops) { N0 = N0.filter((y) => y.id !== o.id); if (!o.apagar) N0.push({ ...semId(o.reg), id: o.id }); } if (emp) await conta.mudarEmpresa(emp.id, emp); }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; }, cadastroAberto: async () => aberto, abrirCadastro: async (x) => { aberto = x; } };
     let ap = [], ver = !q.has("semconfirmar"); const certo = (c) => { if (c !== "123456") throw { code: "auth/invalid-verification-code" }; };   // na demonstração, o código é 123456
     conta.duas = { lista: () => ap, verificado: () => ver, confirmarEmail: async () => {}, recarregar: async () => { ver = true; }, iniciar: async (s, pedir) => { if (ap.length) certo(await pedir()); return { chave: "DEMONSTRACAONAOUSAR234567", url: "otpauth://totp/demonstracao", confirmar: async (c, nome) => { certo(c); ap = [...ap, { uid: novoId(), nome, desde: hoje() }]; } }; }, desligar: async (u, s, pedir) => { certo(await pedir()); ap = ap.filter((x) => x.uid !== u); } };
@@ -526,4 +526,10 @@ export function mapear(ent, linhas) {
     return r; }).filter((r) => E[ent].f.every((f) => !f.ob || r[f.k]));
 }
 const chave = (ent, r) => ent === "contratos" ? norm(r.numero) : E[ent].f.filter((f) => f.t !== "area").map((f) => norm(r[f.k] ?? "")).join("|");
-export function novosDe(ent, linhas) { const ok = mapear(ent, linhas), tem = new Set(bruto[ent].map((r) => chave(ent, r))); return { ok, novos: ok.filter((r) => { const k = chave(ent, r); return !tem.has(k) && tem.add(k); }).map((r) => op(ent, r)) }; }
+// Cliente repetido é o mesmo nome com o mesmo documento, telefone ou e-mail (ou a linha só com o nome), mesmo que os outros campos sejam diferentes.
+const contatos = (r) => [["d", r.documento], ["t", r.telefone]].map(([k, v]) => [k, String(v || "").replace(/\D/g, "")]).concat([["e", norm(r.email || "")]]).filter(([, v]) => v).map(([k, v]) => `${norm(r.nome)}|${k}${v}`);
+export function novosDe(ent, linhas) {
+  const ok = mapear(ent, linhas), cli = ent === "clientes", tem = new Set(bruto[ent].map((r) => chave(ent, r))), ct = new Set(), nomes = new Set(), guarda = (r) => { nomes.add(norm(r.nome)); contatos(r).forEach((k) => ct.add(k)); };
+  if (cli) db.clientes.forEach(guarda);
+  return { ok, novos: ok.filter((r) => { const k = chave(ent, r); if (tem.has(k)) return false; if (cli) { const c = contatos(r); if (c.length ? c.some((x) => ct.has(x)) : nomes.has(norm(r.nome))) return false; guarda(r); } return tem.add(k); }).map((r) => op(ent, r)) };
+}

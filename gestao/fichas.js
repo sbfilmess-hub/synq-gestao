@@ -1,11 +1,11 @@
 // Formulários e fichas de detalhes.
-import { publicos, $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, lixeira, restaurar, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, montarTexto, temEtiqueta, eventoDe, EVENTOS, perfilDe, PERFIS, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe } from "./nucleo.js?v=23";
-import { colarDados, ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista, nomear, abrirJanela, menu, docFmt, docCerto, erroEm } from "./ui.js?v=23";
-import { papel, assinado, ilustrado, CONTRATO, IMAGEM, ICONES } from "./papel.js?v=23";
-import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=23";
-import { secaoCliente } from "./portal.js?v=23";
-import { formContrato } from "./contrato.js?v=23";
-import { baixarPdf, imprimirDoc } from "./pdf.js?v=23";
+import { publicos, $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, lixeira, restaurar, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, montarTexto, temEtiqueta, eventoDe, EVENTOS, perfilDe, PERFIS, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe } from "./nucleo.js?v=24";
+import { colarDados, ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista, nomear, abrirJanela, menu, docFmt, docCerto, erroEm } from "./ui.js?v=24";
+import { papel, assinado, ilustrado, CONTRATO, IMAGEM, ICONES } from "./papel.js?v=24";
+import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=24";
+import { secaoCliente } from "./portal.js?v=24";
+import { formContrato } from "./contrato.js?v=24";
+import { baixarPdf, imprimirDoc } from "./pdf.js?v=24";
 export { formContrato };
 
 /* ---------- fichas que se atualizam sozinhas ---------- */
