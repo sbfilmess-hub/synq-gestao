@@ -72,7 +72,7 @@ export async function abrirRevisao(pt, { h, toast, fmtTime, fb, demo }) {
     try {
       const resposta = { decisao, nome: nome.slice(0, 200), itens: decisao === "aprovado" ? [] : R.L, obs: decisao === "aprovado" ? "" : R.obs.trim().slice(0, 5000) };
       if (demo) { const T = banco(); if (T[pt]?.status !== "aberto") throw new Error("fechado"); Object.assign(T[pt], { status: "respondido", resposta, respondido: new Date().toISOString() }); localStorage.setItem(CH, JSON.stringify(T)); }
-      else await fb.updateDoc(ref, { status: "respondido", resposta, respondido: fb.serverTimestamp() });
+      else { await fb.updateDoc(ref, { status: "respondido", resposta, respondido: fb.serverTimestamp() }); fetch("/avisos/evento", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo: "cliente", t: pt }) }).catch(() => {}); }
       p = { ...p, status: "respondido", resposta }; try { localStorage.removeItem(guarda); } catch {} d.close(); pinta(); toast(decisao === "aprovado" ? "Aprovado! Obrigado." : "Pedido enviado!");
     } catch (e) {
       console.error(e); b.disabled = false; const q = await ler().catch(() => null);

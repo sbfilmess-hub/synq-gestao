@@ -1,13 +1,13 @@
 // Núcleo: formatos, cadastros, banco e automações. Nunca guarde dados de clientes neste repositório.
-import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=27";
-import { fecharLink } from "../fechadura.js?v=64";
-import { lerVisual, mudouVisual } from "../visual.js?v=64";
+import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=28";
+import { fecharLink } from "../fechadura.js?v=65";
+import { lerVisual, mudouVisual } from "../visual.js?v=65";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
 // Única exceção: a prévia de "Sua marca", na página pública com dados de exemplo, quando a moldura é a do próprio sistema.
 const nossa = () => { try { return parent === top && parent.location.origin === location.origin && /\/publico(\.html)?$/.test(location.pathname) && /[?&]demo=1&previa=(contrato|area)$/.test(location.search); } catch { return false; } };
 if (top !== self && !nossa()) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
-import { sincronia, lojaLocal, novaChave, limparCopia } from "./local.js?v=27";
+import { sincronia, lojaLocal, novaChave, limparCopia } from "./local.js?v=28";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 export const $ = (s, e = document) => e.querySelector(s);
 export const h = (tag, at = {}, ...kids) => {
@@ -189,6 +189,8 @@ export let conversas = {
   ler: async (id, lado) => { const x = lerS(); if (x[id]) { Object.assign(x[id], lado === "empresa" ? { naoEmp: 0, lidoEmp: new Date().toISOString() } : { naoSup: 0, lidoSup: new Date().toISOString() }); gravarS(x); } },
   situar: async (id, situacao) => { const x = lerS(); x[id].situacao = situacao; gravarS(x); }, pendurar: async (id, naoSup) => { const x = lerS(); x[id].naoSup = naoSup; gravarS(x); },
 };
+// Pede ao servidor de avisos que notifique quem interessa. Vai só o código do acontecimento; o servidor confere no banco e escreve o aviso. Se falhar, nada muda para quem está usando.
+export async function avisarEvento(corpo, comConta) { if (DEMO) return null; try { const r = await fetch("/avisos/evento", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", ...(comConta ? { Authorization: "Bearer " + await meuToken() } : {}) }, body: JSON.stringify(corpo) }); return r.ok ? await r.json() : null; } catch (x) { console.error("aviso", x.message); return null; } }
 let base;
 const firebase = () => (base ??= (async () => {
   const [A, U, F, conf] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-firestore.js"), import("../firebase-config.js")]);
@@ -196,7 +198,7 @@ const firebase = () => (base ??= (async () => {
   const limpa = (s) => { if (!s.exists()) return null; const x = s.data(); return { ...x, expira: data(x.expira), respondido: data(x.respondido) }; };
   publicos = {
     criar: (t, d) => F.setDoc(P(t), { ...d, status: "aberto", expira: F.Timestamp.fromDate(new Date(d.expira)) }), ler: async (t) => limpa(await F.getDoc(P(t))),
-    responder: (t, resposta) => F.updateDoc(P(t), { status: "respondido", resposta, respondido: F.serverTimestamp() }),
+    responder: async (t, resposta) => { await F.updateDoc(P(t), { status: "respondido", resposta, respondido: F.serverTimestamp() }); avisarEvento({ tipo: "cliente", t }); },
     ouvir: (t, f) => F.onSnapshot(P(t), (s) => s.metadata.hasPendingWrites || f(limpa(s)), (x) => console.error("link", x.code)), apagar: (t) => F.deleteDoc(P(t)), renovar: (t, expira) => F.updateDoc(P(t), { expira: F.Timestamp.fromDate(new Date(expira)) }),
   };
   const A1 = (t) => F.doc(fs, "portais", t);
@@ -257,12 +259,12 @@ export let conta = {};   // equipe, convites e assinantes
 const DIAS_TESTE = 365;   // validade de quem se cadastra sozinho; o painel de assinantes muda caso a caso
 export async function ligar({ login, recado, confirmar, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=27")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
+    const d = (await import("./demo.js?v=28")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
-    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=27"), import("./fichas.js?v=27"), import("./nucleo.js?v=27"), import("./portal.js?v=27")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
+    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=28"), import("./fichas.js?v=28"), import("./nucleo.js?v=28"), import("./portal.js?v=28")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
     if (!gere()) for (const k in bruto) if (k !== "producao" && k !== "agenda") bruto[k] = db[k] = [];   // como no sistema real: quem é da produção não recebe o resto
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365), criado: somaDias(hoje(), -400) }], N0 = [], aberto = true;
-    if (sess.admin && !zero) { const x = (await import("./demo.js?v=27")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
+    if (sess.admin && !zero) { const x = (await import("./demo.js?v=28")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
     conta = { convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo(), criado: hoje() }; E0 = [...E0, e]; return e; }, negocio: async () => structuredClone(N0), negociar: async (ops, emp) => { for (const o of ops) { N0 = N0.filter((y) => y.id !== o.id); if (!o.apagar) N0.push({ ...semId(o.reg), id: o.id }); } if (emp) await conta.mudarEmpresa(emp.id, emp); }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; }, cadastroAberto: async () => aberto, abrirCadastro: async (x) => { aberto = x; } };
     let ap = [], ver = !q.has("semconfirmar"); const certo = (c) => { if (c !== "123456") throw { code: "auth/invalid-verification-code" }; };   // na demonstração, o código é 123456
     conta.duas = { lista: () => ap, verificado: () => ver, confirmarEmail: async () => {}, recarregar: async () => { ver = true; }, iniciar: async (s, pedir) => { if (ap.length) certo(await pedir()); return { chave: "DEMONSTRACAONAOUSAR234567", url: "otpauth://totp/demonstracao", confirmar: async (c, nome) => { certo(c); ap = [...ap, { uid: novoId(), nome, desde: hoje() }]; } }; }, desligar: async (u, s, pedir) => { certo(await pedir()); ap = ap.filter((x) => x.uid !== u); } };
@@ -282,13 +284,16 @@ export async function ligar({ login, recado, confirmar, pronto }) {
       conv ? b.update(D("conversas", id), { ...r, [emp ? "naoSup" : "naoEmp"]: um() }) : b.set(D("conversas", id), { nome: nome || "", pessoa: "", tipo: "", ...r, [emp ? "naoSup" : "naoEmp"]: 1 });
       // A regra aceita uma mensagem por segundo. Se a resposta do outro lado caiu no mesmo segundo, espera e tenta de novo.
       try { await b.commit(); } catch (x) { if (!outra || x?.code !== "permission-denied") throw x; await new Promise((ok) => setTimeout(ok, 1300)); const s = await F.getDoc(D("conversas", id)); return conversas.enviar(id, m, lado, s.exists(), nome, false); }
+      avisarEvento({ tipo: "conversa", id }, true);
     },
     ler: (id, lado) => F.updateDoc(D("conversas", id), lado === "empresa" ? { naoEmp: 0, lidoEmp: ja() } : { naoSup: 0, lidoSup: ja() }), situar: (id, situacao) => F.updateDoc(D("conversas", id), { situacao }), pendurar: (id, naoSup) => F.updateDoc(D("conversas", id), { naoSup }),
   };
+  // Quem saiu da equipe ou mudou de função para de receber as notificações da empresa na hora.
+  const semAvisos = async (uid) => fetch("/avisos/tirar", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + await meuToken() }, body: JSON.stringify({ uid }) }).catch((x) => console.error("aviso", x.message));
   const convite = async (empresa, nomeEmpresa, papel) => { const c = codigo(); await F.setDoc(D("convites", c), { empresa, nomeEmpresa, papel, usado: null, expira: T(somaDias(hoje(), 7)) }); return c; };
   const dataDe = (x) => ({ ...x, validade: x.validade?.toDate ? iso(x.validade.toDate()) : x.validade || "" });
   conta = {
-    convidar: (papel) => convite(sess.empresa.id, sess.empresa.nome, papel), papel: (u, papel) => F.updateDoc(D("empresas", sess.empresa.id, "membros", u), { papel }), remover: (u) => F.deleteDoc(D("empresas", sess.empresa.id, "membros", u)),
+    convidar: (papel) => convite(sess.empresa.id, sess.empresa.nome, papel), papel: async (u, papel) => { await F.updateDoc(D("empresas", sess.empresa.id, "membros", u), { papel }); semAvisos(u); }, remover: async (u) => { await F.deleteDoc(D("empresas", sess.empresa.id, "membros", u)); semAvisos(u); },
     // O código do convite de dono nunca fica na ficha da empresa, que a equipe toda lê. O que sobrou de versões antigas é apagado aqui.
     empresas: async () => (await F.getDocs(C("empresas"))).docs.map((x) => { const { convite: velho, ...d } = x.data(); if (velho) F.updateDoc(x.ref, { convite: F.deleteField() }).catch(() => {}); return dataDe({ ...d, id: x.id }); }),
     criarEmpresa: async (x) => { const id = novoId(); await F.setDoc(D("empresas", id), { nome: x.nome, contato: x.contato || "", status: "ativa", validade: T(x.validade), criado: hoje() }); return { ...x, id, convite: await convite(id, x.nome, "dono") }; },

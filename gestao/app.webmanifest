@@ -1,0 +1,17 @@
+{
+  "id": "/gestao/",
+  "name": "SYNQ Gestão",
+  "short_name": "SYNQ",
+  "description": "Orçamentos, contratos, agenda, produção e galeria",
+  "lang": "pt-BR",
+  "start_url": "/gestao/",
+  "scope": "/gestao/",
+  "display": "standalone",
+  "background_color": "#f7f8f9",
+  "theme_color": "#f7f8f9",
+  "icons": [
+    { "src": "img/marca/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/marca/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/marca/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

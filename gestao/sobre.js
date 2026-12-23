@@ -97,7 +97,7 @@ const situar = () => { sala.classList.toggle("parado", !quer); pausa.setAttribut
 const passar = (b) => {
   if (b.hasAttribute("aria-current") && video.src) { quer = video.paused; return situar(); }
   caps.forEach((x) => { x.removeAttribute("aria-current"); x.style.removeProperty("--m"); }); b.setAttribute("aria-current", "true"); video.classList.add("troca");
-  setTimeout(() => { video.style.setProperty("--foco", b.dataset.foco); video.poster = `img/casal/${b.dataset.f}.jpg?v=27`; video.src = `img/casal/${b.dataset.f}.mp4?v=27`; video.classList.remove("troca"); situar(); }, querMenos.matches ? 0 : 280);
+  setTimeout(() => { video.style.setProperty("--foco", b.dataset.foco); video.poster = `img/casal/${b.dataset.f}.jpg?v=28`; video.src = `img/casal/${b.dataset.f}.mp4?v=28`; video.classList.remove("troca"); situar(); }, querMenos.matches ? 0 : 280);
 };
 caps.forEach((b) => b.addEventListener("click", () => { if (!b.hasAttribute("aria-current")) quer = true; passar(b); }));
 pausa.addEventListener("click", () => { quer = !quer; situar(); });

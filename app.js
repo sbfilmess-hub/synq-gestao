@@ -1,7 +1,7 @@
 import { firebaseConfig, googleDriveConfig } from "./firebase-config.js";
-import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=64";
-import { vestir, fundo, logotipo, contatos } from "./visual.js?v=64";
-import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=64";
+import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=65";
+import { vestir, fundo, logotipo, contatos } from "./visual.js?v=65";
+import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=65";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 // filmes.html usa este mesmo código com a marca da empresa assinante. Em index.html, nada muda.
@@ -619,7 +619,7 @@ async function renderDirectGallery(token, pedido = "") {
     if (NEUTRA) { BRAND = shareData.marca || "Galeria"; usaVisual(shareData); }
     try { localStorage.setItem(LAST_GALLERY_KEY, JSON.stringify({ token, galleryId })); } catch {}
     if (pedido) try {
-      const m = await import("./alteracao.js?v=64"), veio = location.hash;
+      const m = await import("./alteracao.js?v=65"), veio = location.hash;
       const r = await m.abrirRevisao(pedido, { h, toast, fmtTime, fb, demo: DEMO_G });
       if (location.hash === veio) { revisao?.sair(); revisao = r; }
       if (!r) toast("O pedido de alterações não está mais disponível. A galeria continua normal.");
