@@ -1,6 +1,6 @@
 // Conexão com o Claude e o ChatGPT. A IA só consulta: quem cuida disso é o servidor (nuvem/_worker.js).
-import { DEMO, h, sess, gere, conta } from "./nucleo.js?v=32";
-import { bt, janela, fechar, perguntar, tentar, copiar, toast, ic, selo } from "./ui.js?v=32";
+import { DEMO, h, sess, gere, conta } from "./nucleo.js?v=33";
+import { bt, janela, fechar, perguntar, tentar, copiar, toast, ic, selo } from "./ui.js?v=33";
 const ENDERECO = "https://synqgestao.com.br/ia";
 const PASSOS = {
   Claude: ["Abra o Claude, no site ou no programa, e entre em Conectores, nas configurações.", "Escolha adicionar um conector personalizado, dê o nome SYNQ Gestão e cole o endereço acima.", "Clique em Conectar. O SYNQ abre e pergunta se você autoriza.", "Pronto. Pergunte, por exemplo: o que tenho para receber neste mês?"],

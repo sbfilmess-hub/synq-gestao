@@ -1,6 +1,6 @@
 // Ajuda dentro do sistema: respostas curtas e o caminho para falar com o suporte.
-import { h, sess, gere, temGaleria } from "./nucleo.js?v=32";
-import { janela, copiar, bt } from "./ui.js?v=32";
+import { h, sess, gere, temGaleria } from "./nucleo.js?v=33";
+import { janela, copiar, bt } from "./ui.js?v=33";
 export const SUPORTE = "suporte@synqgestao.com.br";
 export const escrever = (assunto) => `mailto:${SUPORTE}?subject=${encodeURIComponent(assunto + (sess.empresa ? " · " + sess.empresa.nome : ""))}`;
 const DUVIDAS = () => [

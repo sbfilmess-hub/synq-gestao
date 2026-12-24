@@ -1,5 +1,5 @@
 // Núcleo: formatos, cadastros, banco e automações. Nunca guarde dados de clientes neste repositório.
-import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=32";
+import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=33";
 import { fecharLink } from "../fechadura.js?v=67";
 import { lerVisual, mudouVisual } from "../visual.js?v=67";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
@@ -7,7 +7,7 @@ import { lerVisual, mudouVisual } from "../visual.js?v=67";
 const nossa = () => { try { return parent === top && parent.location.origin === location.origin && /\/publico(\.html)?$/.test(location.pathname) && /[?&]demo=1&previa=(contrato|area)$/.test(location.search); } catch { return false; } };
 if (top !== self && !nossa()) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
-import { sincronia, lojaLocal, novaChave, limparCopia, temCopia } from "./local.js?v=32";
+import { sincronia, lojaLocal, novaChave, limparCopia, temCopia } from "./local.js?v=33";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 export const $ = (s, e = document) => e.querySelector(s);
 export const h = (tag, at = {}, ...kids) => {
@@ -161,8 +161,13 @@ const op = (ent, reg) => ({ ent, reg: JSON.parse(JSON.stringify({ ...reg, id: re
 export async function gravar(ops) {
   if (!DEMO && !navigator.onLine) throw new Error("sem internet");
   if (!DEMO && vencida()) throw Object.assign(new Error("plano vencido"), { code: "plano" });
-  salvando++; avisar(); try { for (let i = 0; i < ops.length; i += 400) await enviar(ops.slice(i, i + 400)); } finally { salvando--; avisar(); }
+  const eram = diario && ops.map((o) => ({ ent: o.ent, id: o.reg.id, mudou: o.reg.mudou, antes: bruto[o.ent]?.find((x) => x.id === o.reg.id) || null }));
+  salvando++; avisar(); try { for (let i = 0; i < ops.length; i += 400) { await enviar(ops.slice(i, i + 400)); if (eram) diario.push(...eram.slice(i, i + 400)); } } finally { salvando--; avisar(); }
 }
+// O chat anota o que gravou para poder desfazer. O que outra pessoa mudou depois fica como está.
+let diario = null;
+export async function anotar(f) { const L = diario = []; try { return { L, valor: await f() }; } catch (erro) { if (!L.length) throw erro; return { L, erro }; } finally { diario = null; } }
+export async function desfazer(L) { const visto = new Map(); for (const x of L) if (bruto[x.ent]) { const k = x.ent + x.id, a = visto.get(k); visto.set(k, a ? { ...a, mudou: x.mudou } : x); } const lote = novoId(), fim = []; let pulou = 0; for (const x of visto.values()) { const at = bruto[x.ent].find((y) => y.id === x.id); if (!at || at.mudou !== x.mudou) { pulou++; continue; } fim.push(op(x.ent, x.antes || { ...at, excluido: new Date().toISOString(), lote })); } if (fim.length) await gravar(fim); return { pulou }; }
 // O banco devolve os campos em outra ordem: compara sem depender dela.
 const ordenado = (v) => (Array.isArray(v) ? v.map(ordenado) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordenado(v[k])])) : v), iguais = (a, b) => JSON.stringify(ordenado(a)) === JSON.stringify(ordenado(b));
 // O que a equipe de produção precisa ver. O resto das configurações (Pix, assinatura, metas, mensagens) fica só com dono e gestor.
@@ -264,12 +269,12 @@ export let conta = {};   // equipe, convites e assinantes
 const DIAS_TESTE = 365;   // validade de quem se cadastra sozinho; o painel de assinantes muda caso a caso
 export async function ligar({ login, recado, confirmar, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=32")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
+    const d = (await import("./demo.js?v=33")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
-    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=32"), import("./fichas.js?v=32"), import("./nucleo.js?v=32"), import("./portal.js?v=32")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
+    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=33"), import("./fichas.js?v=33"), import("./nucleo.js?v=33"), import("./portal.js?v=33")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
     if (!gere()) for (const k in bruto) if (k !== "producao" && k !== "agenda") bruto[k] = db[k] = [];   // como no sistema real: quem é da produção não recebe o resto
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365), criado: somaDias(hoje(), -400) }], N0 = [], aberto = true;
-    if (sess.admin && !zero) { const x = (await import("./demo.js?v=32")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
+    if (sess.admin && !zero) { const x = (await import("./demo.js?v=33")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
     conta = { ia: async () => ({ lista: [] }), convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo(), criado: hoje() }; E0 = [...E0, e]; return e; }, negocio: async () => structuredClone(N0), negociar: async (ops, emp) => { for (const o of ops) { N0 = N0.filter((y) => y.id !== o.id); if (!o.apagar) N0.push({ ...semId(o.reg), id: o.id }); } if (emp) await conta.mudarEmpresa(emp.id, emp); }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; }, cadastroAberto: async () => aberto, abrirCadastro: async (x) => { aberto = x; } };
     let ap = [], ver = !q.has("semconfirmar"); const certo = (c) => { if (c !== "123456") throw { code: "auth/invalid-verification-code" }; };   // na demonstração, o código é 123456
     conta.duas = { lista: () => ap, verificado: () => ver, confirmarEmail: async () => {}, recarregar: async () => { ver = true; }, iniciar: async (s, pedir) => { if (ap.length) certo(await pedir()); return { chave: "DEMONSTRACAONAOUSAR234567", url: "otpauth://totp/demonstracao", confirmar: async (c, nome) => { certo(c); ap = [...ap, { uid: novoId(), nome, desde: hoje() }]; } }; }, desligar: async (u, s, pedir) => { certo(await pedir()); ap = ap.filter((x) => x.uid !== u); } };

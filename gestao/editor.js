@@ -1,9 +1,9 @@
 // Editor do contrato: a pessoa vê a folha pronta, toca na cláusula e muda ali mesmo. Números e citações se acertam sozinhos.
-import { $, h, cfg, norm, montarTexto, EVENTOS } from "./nucleo.js?v=32";
-import { ic, bt, bi, menu, toast, fechar, janela, perguntar, campo, cp, parado } from "./ui.js?v=32";
-import { lerContrato, escreverContrato, escreverItens, todas, numeros, temCapa, organizar, novaClausula, soTexto } from "./clausulas.js?v=32";
-import { PRONTAS } from "./contratos.js?v=32";
-import { desenharDoc, cenario, EXEMPLO, verModelo } from "./fichas.js?v=32";
+import { $, h, cfg, norm, montarTexto, EVENTOS } from "./nucleo.js?v=33";
+import { ic, bt, bi, menu, toast, fechar, janela, perguntar, campo, cp, parado } from "./ui.js?v=33";
+import { lerContrato, escreverContrato, escreverItens, todas, numeros, temCapa, organizar, novaClausula, soTexto } from "./clausulas.js?v=33";
+import { PRONTAS } from "./contratos.js?v=33";
+import { desenharDoc, cenario, EXEMPLO, verModelo } from "./fichas.js?v=33";
 
 // Na tela, os dados que entram sozinhos têm nome de gente: ‹Nome do cliente› em vez de {cliente}.
 const DADOS = { cliente: "Nome do cliente", documento: "CPF ou CNPJ do cliente", endereco: "Endereço do cliente", telefone: "Telefone do cliente", email: "E-mail do cliente", cliente2: "Segundo contratante", documento2: "CPF do segundo contratante", telefone2: "Telefone do segundo contratante", aniversariante: "Aniversariante", nascimento: "Nascimento da aniversariante", testemunha: "Testemunha", numero: "Número do contrato", trabalho: "Título do trabalho", produtos: "Produtos", inclui: "O que inclui", data: "Data do trabalho", horario: "Horário", local: "Local", entrega: "Data de entrega", total: "Valor total", forma: "Forma de pagamento", parcelas: "Parcelas", parcelas_lista: "Lista de parcelas", empresa: "Nome da empresa", empresa_documento: "CPF ou CNPJ da empresa", empresa_endereco: "Endereço da empresa", empresa_telefone: "Telefone da empresa", empresa_email: "E-mail da empresa", representante: "Representante da empresa", representante_documento: "CPF do representante", cidade: "Cidade da empresa", servico: "Serviço", hoje: "Data de hoje", hoje_extenso: "Data de hoje por extenso", participantes: "Quem participa", qtd_fotos: "Fotos incluídas", trocas: "Trocas de roupa", imovel: "Imóvel", area: "Área", acesso: "Quem abre o imóvel", projeto: "Projeto", uso: "Onde o material vai aparecer", uso_prazo: "Prazo de uso", formatos: "Formatos de entrega", duracao: "Duração final", material: "Como o material chega", funcao: "Função", equipamento: "Equipamento", entrega_material: "Como o material é entregue" };
