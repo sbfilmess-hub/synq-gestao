@@ -17,6 +17,7 @@ const SOLTOS = [[.2, .5, -5, .38, .43], [.78, .47, 4, .6, .51], [.47, .6, -2, .4
 telasFoco(); function telasFoco() { for (const t of document.querySelectorAll(".tela")) t.style.setProperty("--foco", t.dataset.foco); }
 const querMenos = matchMedia("(prefers-reduced-motion:reduce)");
 const hist = $(".historia"), palco = $(".palco"), folha = $(".folha"), cenas = $$(".cena"), marcas = $$(".marcas button"), telas = $$(".tela"), itens = $$(".item"), zero = $(".preco"), fecho = $(".fecho"), janelaI = $(".janela"), sala = $(".sala"), bag = $(".bagunca"), mesa = $(".mesa"), papeis = $$(".linhas li"), passagens = $$(".passagens li"), ecras = $$(".ecra"), frase = $(".manifesto p");
+const fita = $(".fita");
 const N = cenas.length, TROCA = .2;
 frase.replaceChildren(...frase.textContent.split(" ").flatMap((w) => { const s = document.createElement("span"); s.textContent = w; return [s, " "]; })); const palavras = [...frase.children];
 let assento = null, formas = [], q = 0, alvo = 0, rodando = false;
@@ -59,6 +60,7 @@ const ler = () => {
   papeis.forEach((li, i) => { const p = suave(lim((t - .2 - i * .055) / .26)); li.style.setProperty("--p", p.toFixed(4)); li.style.setProperty("--r", lim((p - .78) / .22).toFixed(3)); });
   acompanhar();
   const fr = frase.getBoundingClientRect(), lido = lim((vh * .86 - fr.top) / (fr.height + vh * .34)) * (palavras.length + 5); palavras.forEach((e, k) => e.style.setProperty("--o", lim(.2 + (lido - k) / 5, .2).toFixed(2)));
+  const ft = fita.getBoundingClientRect(); fita.style.setProperty("--m", lim((vh - ft.top) / (vh + ft.height)).toFixed(4));
   const g = fecho.getBoundingClientRect(); fecho.style.setProperty("--e", lim((vh - g.top) / Math.min(g.height, vh) * 1.25));
 };
 // A história persegue a rolagem com um leve atraso: a roda do mouse anda aos saltos, o desenho não.
@@ -104,3 +106,29 @@ pausa.addEventListener("click", () => { quer = !quer; situar(); });
 video.addEventListener("timeupdate", () => $(".cap[aria-current]").style.setProperty("--m", video.duration ? (video.currentTime / video.duration).toFixed(3) : 0));
 video.addEventListener("ended", () => passar(caps[(caps.findIndex((x) => x.hasAttribute("aria-current")) + 1) % caps.length]));
 new IntersectionObserver(([e]) => { naTela = e.isIntersecting; situar(); }, { threshold: .15 }).observe($(".tela-f"));
+
+/* ---------- menu que recolhe ao descer e volta ao subir ---------- */
+const topo = $(".topo"); let yA = scrollY;
+addEventListener("scroll", () => { const y = scrollY; topo.classList.toggle("solto", y > 80); if (Math.abs(y - yA) > 6) { topo.classList.toggle("some", y > yA && y > 260 && !topo.contains(document.activeElement)); yA = y; } }, { passive: true });
+topo.addEventListener("focusin", () => topo.classList.remove("some"));
+
+/* ---------- luz que acompanha o mouse nos cartões ---------- */
+addEventListener("pointermove", (e) => { const c = e.target.closest?.(".pc,.caixa-p,.liga>div"); if (!c || e.pointerType === "touch") return; const b = c.getBoundingClientRect(); c.style.setProperty("--mx", e.clientX - b.left + "px"); c.style.setProperty("--my", e.clientY - b.top + "px"); }, { passive: true });
+
+/* ---------- partes que acordam uma vez, quando aparecem ---------- */
+const olho = new IntersectionObserver((L) => L.forEach((e) => { e.target.classList.toggle("perto", e.isIntersecting); if (e.isIntersecting) e.target.classList.add("viu"); }), { threshold: .3 });
+$$(".pc,.liga,.moldura,.caixa-p,.letreiro").forEach((e) => olho.observe(e));
+
+/* ---------- pedir por escrito: mostra o que o sistema faz, sem salvar nada ---------- */
+const PEDIDOS = [["Reunião com Ana", [["Dia", "Sexta-feira"], ["Horário", "15:00"]], "Na agenda"], ["Três gastos", [["Uber", "R$ 50,00"], ["Almoço", "R$ 120,00"], ["Gasolina", "R$ 300,00"]], "Nas finanças"], ["Cliente novo: Ana Souza", [["Trabalho", "Casamento"], ["Data", "12/09"]], "Cadastrada"]];
+const papo = $(".caixa-p"), eu = $(".eu"), ele = $(".ele"), ideias = $$(".ideias button"); let digita, comecou = false;
+const pedir = (i, anda = !querMenos.matches) => {
+  clearInterval(digita); const [t, L, f] = PEDIDOS[i], frase = ideias[i].textContent; ideias.forEach((b, k) => b.setAttribute("aria-pressed", String(k === i))); ele.className = "ele";
+  ele.querySelector("b").textContent = t; ele.querySelector("dl").replaceChildren(...L.map(([a, b]) => { const d = document.createElement("div"), x = document.createElement("dt"), y = document.createElement("dd"); x.textContent = a; y.textContent = b; d.append(x, y); return d; })); ele.querySelector(".feito span").textContent = f;
+  const fim = () => { eu.classList.remove("digita"); ele.classList.add("veio"); };
+  if (!anda) { eu.textContent = frase; return fim(); }
+  let n = 0; eu.textContent = ""; eu.classList.add("digita"); digita = setInterval(() => { eu.textContent = frase.slice(0, ++n); if (n >= frase.length) { clearInterval(digita); digita = setTimeout(fim, 380); } }, 26);
+};
+ideias.forEach((b, i) => b.addEventListener("click", () => { comecou = true; pedir(i); }));
+$(".conf").addEventListener("click", () => { ele.classList.add("ok"); $(".desf").focus({ preventScroll: true }); }); $(".desf").addEventListener("click", () => { ele.classList.remove("ok"); $(".conf").focus({ preventScroll: true }); });
+pedir(0, false); new IntersectionObserver(([e], o) => { if (!e.isIntersecting) return; o.disconnect(); if (!comecou) pedir(0); }, { threshold: .45 }).observe(papo);

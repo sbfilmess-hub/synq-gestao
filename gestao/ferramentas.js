@@ -40,3 +40,11 @@ export function telaFerramentas({ vista, desenhar, pode, abrir, busca, acha, vaz
 // A luz acompanha o mouse na borda dos cartões que abrem alguma coisa.
 const LUZ = ".bt.p,.luz,.qd-md,.qd-cd,.tr-cd,.ata0>*,.bloco.atalho";
 if (matchMedia("(hover:hover) and (pointer:fine)").matches) document.addEventListener("pointermove", (e) => { const c = e.target.closest?.(LUZ); if (!c) return; const r = c.getBoundingClientRect(); c.style.setProperty("--mx", e.clientX - r.left + "px"); c.style.setProperty("--my", e.clientY - r.top + "px"); }, { passive: true });
+
+/* ---------- botões de escolha que deslizam e botões que mostram que estão trabalhando ---------- */
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("button"); if (!b) return;
+  const g = b.closest(".troca"), on = g?.querySelector(".on"), nome = b.textContent.trim();
+  if (on && on !== b && !parado()) { const a = on.getBoundingClientRect(); requestAnimationFrame(() => requestAnimationFrame(() => { const p = b.isConnected ? b : [...document.querySelectorAll(".troca .on")].find((x) => x.textContent.trim() === nome); if (!p?.classList.contains("on")) return; const c = p.getBoundingClientRect(); if (Math.abs(a.top - c.top) > 4) return; p.animate([{ transform: `translateX(${a.left - c.left}px)`, width: a.width + "px" }, { transform: "none", width: c.width + "px" }], { duration: 260, easing: "cubic-bezier(.22,1,.36,1)", pseudoElement: "::before" }); })); }
+  if (b.matches(".bt")) setTimeout(() => { if (!b.disabled || !b.textContent.trim().endsWith("…")) return; b.setAttribute("aria-busy", "true"); const t = setInterval(() => { if (b.disabled && b.isConnected) return; clearInterval(t); b.removeAttribute("aria-busy"); }, 150); }, 60);
+}, true);
