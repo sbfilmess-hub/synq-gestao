@@ -1,4 +1,5 @@
 // Área do cliente, pedido de alteração e avaliação, do lado da empresa.
+import { linkVale, formasDe } from "./cobranca.js?v=36";
 import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, comVisual, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, mostra, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, proximoContato, aoSair } from "./nucleo.js?v=36";
 import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=36";
 import { linkG, pronta, situacaoG, capaG, filmesDe } from "./galeria.js?v=36";
@@ -21,7 +22,7 @@ export function montar(ct) {
     empresa: sess.empresa.id, nomeEmpresa: cfg.empresa, logo: cfg.logo || "", ...comVisual(), recebe: cfg.pixNome || cfg.empresa, contato: zap(cfg.telefone).replace(/\D/g, ""), cliente: ct.cliente, titulo: ct.titulo || ct.cliente, tipo: ct.tipo || "", data: ct.data || "", hora: ct.hora || "", local: ct.local || "", numero: ct.numero || "", fechado: ct.fechado || "", entrega: ct.entrega || "", perfil: perfilDe(ct) || "ambos", fim: ct.status === "Finalizado",
     edicao: { etapa: falta?.etapa || "", ok: T.length > 0 && !falta },
     docs: db.documentos.filter((x) => x.contrato === ct.numero && ["Enviado", "Assinado"].includes(x.status)).map((x) => ({ t: x.titulo, s: x.status === "Assinado" ? "assinado" : "assinar", d: x.assinado || x.enviado || "", k: x.token || "" })),
-    parcelas: ct.portalSemValores ? [] : P.slice(0, 150).map((p) => ({ n: p.descricao || "Parcela", v: p.vencimento || "", r: p.valor, p: p.pago || "", x: p.pago ? "" : pixCodigo(p.valor) })),
+    parcelas: ct.portalSemValores ? [] : P.slice(0, 150).map((p) => ({ n: p.descricao || "Parcela", v: p.vencimento || "", r: p.valor, p: p.pago || "", x: p.pago || linkVale(p) ? "" : pixCodigo(p.valor), ...(linkVale(p) ? { l: p.cobUrl, f: formasDe() } : {}) })),
     gal: noAr(g, ct) ? { tem: [g.fotos && "f", filmesDe(g).length && "v"].filter(Boolean).join(""), t: g.shareToken, casa: daCasa(), senha: !!g.galleryPassword, capa: g.galleryPassword ? "" : capaLeve(g) } : null,
     rev: ct.revisao ? { k: ct.revisao.token, s: ct.revisao.status, so: !!ct.revisao.soAprovar, prazo: ct.revisao.status === "alterar" ? alt?.vencimento || "" : "" } : null,
     aval: ct.avalia ? { k: ct.avalia.token, s: ct.avaliacao ? "feita" : "aberta" } : null, quest: ct.roteiro ? { k: ct.roteiro.token || "", s: ct.roteiro.respostas ? "feito" : "aberto" } : null, expira: validade(ct),

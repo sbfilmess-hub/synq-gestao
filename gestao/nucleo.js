@@ -54,7 +54,7 @@ export const zap = (t) => { let d = String(t || "").replace(/\D/g, ""); if (d.le
 export const FORMAS = ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito", "Transferência", "Boleto"];
 export const GRUPOS = ["Não classificada", "Custo direto", "Despesa operacional"];
 export const CORES = ["#7c3aed", "#c77f0a", "#2b7bd6", "#12937f", "#c8463c", "#b04a78", "#2f8f94", "#8b929d"];
-const PADRAO = { visual: {}, cep: "", rua: "", numero: "", bairro: "", ramos: [], telas: {}, perfil: "ambos", logo: "", assinatura: "", pixChave: "", pixNome: "", pixCidade: "", copiaEm: "", copiaAuto: true, fotosContrato: [], endereco: "", cidade: "", representante: "", representanteDoc: "", driveEmail: "", drivePasta: "", passos: true, telefone: "", email: "", metaVendas: 10000, metaOrc: 15, metaContratos: 10, metaConv: 40, ticket: 5000, metaAno: 150000, imposto: 0, impostoFixo: 0, entrega: 120, empresa: "", documento: "",
+const PADRAO = { cobServ: "", visual: {}, cep: "", rua: "", numero: "", bairro: "", ramos: [], telas: {}, perfil: "ambos", logo: "", assinatura: "", pixChave: "", pixNome: "", pixCidade: "", copiaEm: "", copiaAuto: true, fotosContrato: [], endereco: "", cidade: "", representante: "", representanteDoc: "", driveEmail: "", drivePasta: "", passos: true, telefone: "", email: "", metaVendas: 10000, metaOrc: 15, metaContratos: 10, metaConv: 40, ticket: 5000, metaAno: 150000, imposto: 0, impostoFixo: 0, entrega: 120, empresa: "", documento: "",
   tipos: ["Casamento", "Ensaio", "Aniversário", "Eventos", "15 Anos", "Corporativo"], origens: ["Instagram", "Facebook", "Google", "Indicação", "WhatsApp", "Site", "Outro"], categorias: ["Equipamento", "Equipe", "Marketing", "Assinaturas", "Transporte", "Impostos"], equipe: [], motivos: ["Preço", "Data ocupada", "Fechou com outro", "Parou de responder", "Desistiu"],
   etapas: [{ nome: "Follow Up", cor: "#7c3aed" }, { nome: "Pré-Venda", cor: "#c77f0a" }], cadencias: [{ auto: 1, etapa: "Novo", dias: 0, nome: "Responder o pedido", texto: "Olá {cliente}! Aqui é da {empresa}. Recebi o seu pedido de {tipo} e já vou te passar os detalhes. Pode me confirmar a data e o local?" }, { auto: 1, etapa: "Novo", dias: 2, nome: "Saber se ficou alguma dúvida", texto: "Olá {cliente}! Ficou alguma dúvida sobre o orçamento de {tipo}? Estou à disposição. {empresa}" }, { auto: 1, etapa: "Follow Up", dias: 3, nome: "2º contato", texto: "Olá {cliente}! Conseguiu ver a proposta de {tipo}? Se quiser, ajustamos juntos. {empresa}" }, { auto: 1, etapa: "Pré-Venda", dias: 3, nome: "Confirmar o fechamento", texto: "Olá {cliente}! Podemos fechar o seu {tipo}? Assim que você confirmar, envio o contrato. {empresa}" }], tags: [], colunas: [{ nome: "Em espera", cor: "#7c3aed" }, { nome: "Edição", cor: "#c77f0a" }, { nome: "Entregue", cor: "#2b7bd6", final: true }],
   msgCobranca: "Olá {cliente}! Passando para lembrar da {parcela}, de {valor}, com vencimento em {vencimento}. Qualquer dúvida, estou à disposição. {empresa}",
@@ -334,6 +334,7 @@ export async function ligar({ login, recado, confirmar, pronto }) {
   };
   const provar = async (senha, pedir) => { const u = auth.currentUser; await U.reauthenticateWithCredential(u, U.EmailAuthProvider.credential(u.email, senha)).catch((x) => doisPassos(x, pedir)); return u; };
   conta.ia = pedirIA;
+  conta.cobranca = async (rota, x) => { const r = await fetch("/avisos/" + rota, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + await meuToken() }, body: JSON.stringify(x) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || "falhou"); return j; };
   conta.temSenha = () => auth.currentUser.providerData.some((p) => p.providerId === "password");
   conta.trocarSenha = async (atual, nova, pedir) => U.updatePassword(await provar(atual, pedir), nova);
   // Cada pessoa muda só os próprios dados: nome, cargo, telefone e foto. Função e e-mail ficam de fora, também na regra do banco.
@@ -626,7 +627,7 @@ export const varios = (ent, L) => { const m = new Date().toISOString(); return r
 // Pagamento menor que a parcela: o restante vira outra parcela com o mesmo vencimento.
 export function pagarParcela(p, { data, valor, forma }) {
   const resto = Math.round((p.valor - valor) * 100) / 100, L = [op("parcelas", { ...p, pago: data, forma, valor: resto > 0 ? valor : p.valor })];
-  if (resto > 0) L.push(op("parcelas", { ...p, id: "", descricao: p.descricao + " (restante)", valor: resto, pago: "" }));
+  if (resto > 0) L.push(op("parcelas", { ...p, id: "", descricao: p.descricao + " (restante)", valor: resto, pago: "", cobUrl: "", cobPago: "" }));
   return gravar(L);
 }
 // Lançamentos repetidos: parcelados (n vezes) ou fixos (12 meses), ligados por "serie".
