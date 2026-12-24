@@ -107,7 +107,7 @@ export async function enviarGaleria(g) {
   const ct = contratoDaGaleria(g), cl = fonte(ct?.cliente || g.coupleName), l = linkG(g), final = cfg.colunas.find((x) => x.final)?.nome, P = final ? pendentes(ct) : [], marca = P.map((t) => [t, h("input", { type: "checkbox", checked: true })]);
   const txt = h("textarea", { rows: 9, "aria-label": "Mensagem" }), mail = g.email || cl.email || ""; let d;
   txt.value = trocarTexto((cfg.msgGaleria || "").replace("{senha}", g.galleryPassword ? `\nSenha: ${g.galleryPassword.replace(/[{}]/g, "")}` : ""), { cliente: g.coupleName, link: l, empresa: cfg.empresa });
-  const feito = async () => { const ok = await tentar(async () => { await galeria.enviada(g); for (const [t, c] of marca) if (c.checked) await salvarReg("producao", { ...t, etapa: final }, t); }, "Galeria marcada como enviada."); if (ok) fechar(d); };
+  const feito = async () => { const ok = await tentar(async () => { await galeria.enviada(g); for (const [t0, c] of marca) { const t = db.producao.find((x) => x.id === t0.id); if (c.checked && t && t.etapa !== final) await salvarReg("producao", { ...t, etapa: final }, t); } }, "Galeria marcada como enviada."); if (ok) fechar(d); };
   const abre = (u) => { open(u, "_blank", "noopener,noreferrer"); feito(); }, tel = zap(cl.telefone);
   d = janela("Enviar para o cliente", h("div", { class: "linkc" }, h("input", { readonly: true, value: l, "aria-label": "Link da galeria", onfocus: (e) => e.target.select() }), bt("Copiar link", () => copiar(l, "Link copiado."), "", "copiar")), h("label", { class: "cp" }, h("span", {}, "Mensagem"), txt),
     marca.length ? h("div", { class: "marcas1" }, marca.map(([t, c]) => h("label", { class: "marca1" }, c, ` Marcar “${t.titulo}” como ${final} na Produção`))) : null,

@@ -54,7 +54,7 @@ export const zap = (t) => { let d = String(t || "").replace(/\D/g, ""); if (d.le
 export const FORMAS = ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito", "Transferência", "Boleto"];
 export const GRUPOS = ["Não classificada", "Custo direto", "Despesa operacional"];
 export const CORES = ["#7c3aed", "#c77f0a", "#2b7bd6", "#12937f", "#c8463c", "#b04a78", "#2f8f94", "#8b929d"];
-const PADRAO = { cobServ: "", cobDias: [-3, 0, 3, 7, 15],
+const PADRAO = { cobMeio: "conta", cobEnc: { multa: 0, juros: 0, carencia: 0, extra: 0, extraTipo: "R$", extraQuando: "sempre", extraNome: "" }, cobServ: "", cobDias: [-3, 0, 3, 7, 15],
   msgCobHoje: "Olá {cliente}! A {parcela}, de {valor}, vence hoje. Se já pagou, pode desconsiderar. {empresa}",
   msgCobAtraso: "Olá {cliente}! A {parcela}, de {valor}, venceu em {vencimento} e ainda aparece em aberto aqui. Se já pagou, me envie o comprovante, por favor. Se precisar conversar sobre o pagamento, é só me chamar. {empresa}",
   visual: {}, cep: "", rua: "", numero: "", bairro: "", ramos: [], telas: {}, perfil: "ambos", logo: "", assinatura: "", pixChave: "", pixNome: "", pixCidade: "", copiaEm: "", copiaAuto: true, fotosContrato: [], endereco: "", cidade: "", representante: "", representanteDoc: "", driveEmail: "", drivePasta: "", passos: true, telefone: "", email: "", metaVendas: 10000, metaOrc: 15, metaContratos: 10, metaConv: 40, ticket: 5000, metaAno: 150000, imposto: 0, impostoFixo: 0, entrega: 120, empresa: "", documento: "",
@@ -628,10 +628,17 @@ export const apagarDeVez = async (ent, r) => {
 };
 export const varios = (ent, L) => { const m = new Date().toISOString(); return recolher(L.flatMap((r) => { const x = { excluido: m, lote: novoId() }; return [op(ent, { ...r, ...x }), ...(ent === "contratos" ? arrastar(r, x) : [])]; })); };
 // Pagamento menor que a parcela: o restante vira outra parcela com o mesmo vencimento.
-export function pagarParcela(p, { data, valor, forma }) {
+// O que passar do valor (multa, juros, adicional) entra como outro lançamento, para o total do contrato continuar certo.
+export function pagarParcela(p, { data, valor, forma, mais = 0 }) {
   const resto = Math.round((p.valor - valor) * 100) / 100, L = [op("parcelas", { ...p, pago: data, forma, valor: resto > 0 ? valor : p.valor })];
-  if (resto > 0) L.push(op("parcelas", { ...p, id: "", descricao: p.descricao + " (restante)", valor: resto, pago: "", cobUrl: "", cobPago: "", cobrancas: [] }));
+  if (resto > 0) L.push(op("parcelas", { ...p, id: "", descricao: p.descricao + " (restante)", valor: resto, pago: "", cobUrl: "", cobPago: "", cobrancas: [], acresc: 0 }));
+  if (mais > 0) L.push(op("parcelas", { natureza: p.natureza || "Receita", descricao: "Acréscimos: " + (p.descricao || "parcela"), cliente: p.cliente || "", contrato: "", categoria: "Multa e juros", conta: p.conta || "Empresa", grupo: p.grupo || "", obs: p.contrato ? `Contrato ${p.contrato}` : "", vencimento: data, pago: data, forma, valor: Math.round(mais * 100) / 100, acrescimoDe: p.id }));
   return gravar(L);
+}
+// Nova data de vencimento. O histórico fica na parcela, e os avisos recomeçam a contar da data nova (menos o de hoje, para não repetir mensagem).
+export function adiarParcelas(p, { data, acresc = 0, motivo = "", junto = [] }) {
+  const n = p.vencimento ? dias(p.vencimento, data) : 0, um = (x, para, ac) => op("parcelas", { ...x, vencimento: para, acresc: ac, adiamentos: [...(Array.isArray(x.adiamentos) ? x.adiamentos : []), { de: x.vencimento || "", para, em: hoje(), por: sess.nome || "", motivo: String(motivo).slice(0, 200), antes: x.acresc || 0 }].slice(-20), cobrancas: (Array.isArray(x.cobrancas) ? x.cobrancas : []).filter((a) => a.d === hoje()).map((a) => ({ ...a, e: -999 })), semCobranca: false });
+  return gravar([um(p, data, Math.round(acresc * 100) / 100), ...junto.map((x) => um(x, somaDias(x.vencimento, n), x.acresc || 0))]);
 }
 // Lançamentos repetidos: parcelados (n vezes) ou fixos (12 meses), ligados por "serie".
 export function lancar(r, vezes, fixa) { const n = fixa ? 12 : Math.max(1, Math.min(120, vezes || 1)), serie = n > 1 ? novoId() : ""; return gravar(Array.from({ length: n }, (_, i) => op("parcelas", { ...r, vencimento: somaMeses(r.vencimento, i), pago: i ? "" : r.pago, descricao: n > 1 && !fixa ? `${r.descricao} (${i + 1}/${n})` : r.descricao, serie, fixa: !!fixa }))); }

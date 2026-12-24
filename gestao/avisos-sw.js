@@ -7,6 +7,8 @@ self.addEventListener("push", (e) => {
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close(); const ir = String(e.notification.data?.ir || "inicio");
+  const area = /^area:([A-Za-z0-9]{24,60})$/.exec(ir)?.[1];
+  if (area) return e.waitUntil((async () => { const c = (await self.clients.matchAll({ type: "window", includeUncontrolled: true })).find((x) => new URL(x.url).searchParams.get("c") === area); return c ? c.navigate(c.url).then((n) => (n || c).focus(), () => c.focus()) : self.clients.openWindow("publico.html?c=" + area); })());
   e.waitUntil((async () => {
     const L = await self.clients.matchAll({ type: "window", includeUncontrolled: true }), c = L.find((x) => /^\/gestao\/(index\.html)?$/.test(new URL(x.url).pathname) && !new URL(x.url).searchParams.has("demo"));
     if (c) { c.postMessage({ ir }); return c.focus(); } return self.clients.openWindow("./?ir=" + encodeURIComponent(ir));

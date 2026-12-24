@@ -1,4 +1,5 @@
 // O que o cliente vê: a área dele (tudo em um link) e a página de avaliação.
+import { avisosArea } from "./avisosarea.js?v=36";
 import { $, h, brl, hoje, dias, qr, dia, diaDe, zap, DEMO, linkDe, abrirPortal, abrirPublico, linkGoogle } from "./nucleo.js?v=36";
 import { vestir, fundo, logotipo, contatos } from "../visual.js?v=68";
 import { ic, toast, campo, cp, copiar, bt, janela } from "./ui.js?v=36";
@@ -11,10 +12,10 @@ const abre = (i, t, s, ...k) => h("details", { class: "op1" }, h("summary", { cl
 // O link vem da empresa, e só abre se for mesmo de um dos três serviços de pagamento.
 const linkP = (x) => { try { const u = new URL(x.l); return u.protocol === "https:" && (["asaas.com", "mercadopago.com.br", "mercadopago.com", "infinitepay.com.br", "infinitepay.io"].some((d) => u.hostname === d || u.hostname.endsWith("." + d)) || (DEMO && u.hostname === "exemplo.com")) ? x.l : ""; } catch { return ""; } };
 function pagar(x, p, zapE) {
-  if (linkP(x)) return void janela("Pagar", h("div", { class: "pix1" }, h("p", { class: "valor1" }, h("b", {}, brl(x.r)), h("small", {}, x.n)), h("a", { class: "bt p grandao", href: linkP(x), target: "_blank", rel: "noopener noreferrer" }, ic("cadeado"), "Escolher como pagar"),
+  if (linkP(x)) return void janela("Pagar", h("div", { class: "pix1" }, h("p", { class: "valor1" }, h("b", {}, brl(x.r)), h("small", {}, x.n)), h("a", { class: "bt p grandao", href: linkP(x), target: "_blank", rel: "noopener noreferrer" }, ic("cadeado"), "Escolher como pagar"), x.a && h("p", { class: "fraco" }, String(x.a).slice(0, 200)),
     h("p", { class: "fraco" }, `A página segura do serviço de pagamento abre em outra aba. Lá você escolhe entre ${String(x.f || "as formas disponíveis").slice(0, 120)}.`), h("p", { class: "fraco" }, `Quem recebe é ${p.recebe || p.nomeEmpresa}. Não precisa enviar comprovante. Depois de pagar, esta página pode levar um tempo para atualizar.`)));
   const q = h("div", { class: "qr1" }, "Gerando o QR code…"); qr(x.x).then((u) => q.replaceChildren(h("img", { src: u, alt: "QR code do Pix" }))).catch(() => q.remove());
-  janela("Pagar com Pix", h("div", { class: "pix1" }, h("p", { class: "valor1" }, h("b", {}, brl(x.r)), h("small", {}, x.n)), bt("Copiar código Pix", () => copiar(x.x, "Código copiado. Agora cole no app do seu banco."), "p grandao", "copiar"),
+  janela("Pagar com Pix", h("div", { class: "pix1" }, h("p", { class: "valor1" }, h("b", {}, brl(x.r)), h("small", {}, x.n)), bt("Copiar código Pix", () => copiar(x.x, "Código copiado. Agora cole no app do seu banco."), "p grandao", "copiar"), x.a && h("p", { class: "fraco" }, String(x.a).slice(0, 200)),
     h("ol", {}, h("li", {}, "Copie o código."), h("li", {}, "No app do banco, escolha Pix copia e cola."), h("li", {}, `Confira se quem recebe é ${p.recebe || p.nomeEmpresa} e pague.`)), q,
     zapE && h("a", { class: "bt grandao", href: zapE + "?text=" + encodeURIComponent(`Olá! Paguei ${x.n}, de ${brl(x.r)}. Segue o comprovante.`), target: "_blank", rel: "noopener noreferrer" }, ic("zap"), "Enviar comprovante")));
 }
@@ -59,7 +60,7 @@ export function desenhaArea(p, token) {
     p.quest?.s === "aberto" && COD.test(p.quest.k) && { t: "Conte os detalhes para a gente", s: "Algumas perguntas para tudo sair como você imagina.", b: "Responder", u: linkDe(`publico.html?t=${p.quest.k}&de=${token}`) },
     atraso && (prox.x || linkP(prox)) && { t: `${prox.n} venceu em ${dia(prox.v)}`, s: `${brl(prox.r)}. Se já pagou, desconsidere.`, b: linkP(prox) ? "Pagar" : "Pagar com Pix", f: () => pagar(prox, p, zapE) },
     revAberta && { t: r.so ? "A nova versão está pronta" : `${oque} para você conferir`, s: r.so ? (soFoto ? "Confira" : "Assista") + " e aprove para a entrega final." : "Se quiser mudar algo, comente. Se gostou, aprove.", b: r.so ? "Ver e aprovar" : "Ver agora", u: galeria + "/" + r.k },
-    prox?.x && !atraso && dias(h0, prox.v) <= 7 && { t: `${prox.n} vence ${prox.v === h0 ? "hoje" : "em " + dia(prox.v)}`, s: brl(prox.r), b: linkP(prox) ? "Pagar" : "Pagar com Pix", f: () => pagar(prox, p, zapE) },
+    prox && (prox.x || linkP(prox)) && !atraso && dias(h0, prox.v) <= 7 && { t: `${prox.n} vence ${prox.v === h0 ? "hoje" : "em " + dia(prox.v)}`, s: brl(prox.r), b: linkP(prox) ? "Pagar" : "Pagar com Pix", f: () => pagar(prox, p, zapE) },
     p.aval?.s === "aberta" && COD.test(p.aval.k) && { t: "Conte como foi", s: "Sua opinião em 1 minuto.", b: "Avaliar", u: linkDe(`publico.html?t=${p.aval.k}&de=${token}`) },
   ].filter(Boolean), [um, ...resto] = fazer;
   const calma = galeria ? [r?.s === "alterar" ? "Estamos fazendo as suas alterações" : `${oque} ${oque === "Seu filme" ? "está no ar" : "estão no ar"}`, r?.s === "alterar" ? "Avisamos quando a nova versão estiver pronta." : `${soFoto ? "Veja" : "Assista"}, baixe e compartilhe quando quiser.`, r?.s === "alterar" ? null : galeria] : passou ? ["Estamos cuidando de tudo", p.entrega && p.entrega >= h0 ? `Previsão de entrega até ${dia(p.entrega)}.` : `${oque} ${filme ? "está" : "estão"} em edição.`] : falta >= 0 ? edita ? [falta ? "Envie o seu material" : "O material chega hoje", `${falta ? `Até ${dia(p.data)}. ` : ""}${p.entrega ? `A entrega está prevista para ${dia(p.entrega)}.` : ""}`] : [falta ? "Está tudo certo por aqui" : "É hoje!", falta ? `${p.tipo || "Trabalho"} em ${dia(p.data)}${p.hora ? " às " + p.hora : ""}. Avisamos se precisarmos de algo.` : "Está tudo pronto do nosso lado."] : ["Está tudo certo por aqui", "Não há nada para você fazer agora."];
@@ -80,6 +81,7 @@ export function desenhaArea(p, token) {
         galeria && opcao("galerias", "Galeria", p.gal.senha ? "Abre com a sua senha" : `${soFoto ? "Ver" : "Assistir"}, baixar e compartilhar`, galeria),
         P.length > 0 && abre("parcelas", "Pagamentos", ab.length ? `Falta ${brl(ab.reduce((a, x) => a + x.r, 0))}` : "Tudo pago", quanto(P), ab.map(linhaP), pagas.length > 0 && ab.length > 0 ? h("details", { class: "pagas" }, h("summary", {}, `Ver ${pagas.length} ${pagas.length === 1 ? "paga" : "pagas"}`), pagas.map(linhaP)) : pagas.map(linhaP)),
         p.docs.length === 1 && docs.length === 1 ? opcao("contratos", "Contrato", sDoc(docs[0]), linkDoc(docs[0])) : p.docs.length > 0 && abre("contratos", p.docs.length > 1 ? "Contratos" : "Contrato", p.docs.length > 1 ? `${p.docs.length} documentos` : sDoc(p.docs[0]), p.docs.map((x) => h("div", { class: "pg" }, h("span", {}, h("b", {}, x.t), h("small", {}, sDoc(x))), COD.test(x.k) && h("a", { class: "bt", href: linkDoc(x) }, x.s === "assinado" ? "Ver" : "Assinar")))),
+        (DEMO || COD.test(token || "")) && avisosArea(token, p.nomeEmpresa),
         zapE && opcao("zap", "Falar com a gente", p.nomeEmpresa, zapE, true)),
       h("footer", {}, V.frase && h("p", { class: "frase1" }, V.frase), contatos(V).length > 0 && h("p", { class: "elos1" }, contatos(V).map(([t, u]) => h("a", { href: u, target: "_blank", rel: "noopener noreferrer" }, t))), "Este link é só seu. Não compartilhe."))));
 }
