@@ -1,14 +1,17 @@
 // Formulários e fichas de detalhes.
-import { publicos, $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, lixeira, restaurar, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, montarTexto, temEtiqueta, eventoDe, EVENTOS, perfilDe, PERFIS, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe, modelosDe, jeitoDe, prazoDe } from "./nucleo.js?v=34";
-import { RAMOS } from "./ramos.js?v=34";
-import { BASES } from "./contratos.js?v=34";
-import { camposLocal, colarDados, ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista, nomear, abrirJanela, menu, docFmt, docCerto, erroEm } from "./ui.js?v=34";
-import { papel, assinado, ilustrado } from "./papel.js?v=34";
-import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=34";
-import { verPedido } from "./pedido.js?v=34";
-import { secaoCliente } from "./portal.js?v=34";
-import { formContrato } from "./contrato.js?v=34";
-import { baixarPdf, imprimirDoc } from "./pdf.js?v=34";
+import { publicos, $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, lixeira, restaurar, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, montarTexto, temEtiqueta, eventoDe, EVENTOS, perfilDe, PERFIS, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe, modelosDe, jeitoDe, prazoDe } from "./nucleo.js?v=35";
+import { RAMOS } from "./ramos.js?v=35";
+import { BASES } from "./contratos.js?v=35";
+import { camposLocal, colarDados, ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista, nomear, abrirJanela, menu, docFmt, docCerto, erroEm } from "./ui.js?v=35";
+import { papel, assinado, ilustrado } from "./papel.js?v=35";
+import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=35";
+import { verPedido } from "./pedido.js?v=35";
+import { secaoCliente } from "./portal.js?v=35";
+import { roteiroDe } from "./questionario.js?v=35";
+import { temposDe, passar } from "./cronometro.js?v=35";
+import { backupsDe } from "./backup.js?v=35";
+import { formContrato } from "./contrato.js?v=35";
+import { baixarPdf, imprimirDoc } from "./pdf.js?v=35";
 export { formContrato };
 
 /* ---------- fichas que se atualizam sozinhas ---------- */
@@ -82,11 +85,12 @@ export function abrir(ent, item = {}) {
   if (ent === "parcelas" && !ehNovo && item.contrato) { const ct = db.contratos.find((x) => x.numero === item.contrato); if (ct) cx.unshift(h("button", { type: "button", class: "vinculo", onclick: () => { fechar(d); verContrato(ct.id); } }, ic("contratos"), "Ver contrato ", ct.numero)); }
   if (ent === "producao" && !ehNovo && String(item.id).startsWith("alt")) cx.unshift(h("button", { type: "button", class: "vinculo", onclick: () => verPedido({ tarefa: db.producao.find((t) => t.id === item.id) || item }) }, ic("tocar"), "Ver os quadros e o que o cliente pediu"));
   if (ent === "producao" && item.contrato) { const ct = db.contratos.find((x) => x.numero === item.contrato); if (ct) cx.unshift(h("button", { type: "button", class: "vinculo", onclick: () => { fechar(d); verContrato(ct.id); } }, ic("contratos"), "Ver contrato vinculado")); if (ct && temGaleria()) cx.push(secao("Galeria do cliente", blocoG(ct, galeriaDe(ct)))); }
+  if (ent === "producao" && !ehNovo) cx.push(...[roteiroDe(item), temposDe(item), backupsDe(item, () => fechar(d))].filter(Boolean));
   if (ent === "modelos" || ent === "documentos") cx.push(h("p", { class: "dir ini" }, bt("Ver como fica", () => { const r = ler(); verModelo(r.texto); }, "", "digitais")));
   if (extra.length) { const nomesX = e.f.filter((f) => pri && !pri.includes(f.k) && C[f.k]); cx.push(h("details", { class: "dobra1", open: !ehNovo || nomesX.some((f) => item[f.k]) }, h("summary", {}, ic("mais"), h("span", {}, "Mais detalhes"), h("small", {}, nomesX.slice(0, 3).map((f) => f.nome.replace(/ \(.*/, "")).join(", ").toLowerCase().replace("cpf/cnpj", "CPF/CNPJ") + (nomesX.length > 3 ? "…" : ""))), h("div", {}, extra))); }
   // Campo que sobrou sozinho na linha ocupa a largura toda.
   for (const q of [...cx, ...extra].flatMap((x) => [...(x?.querySelectorAll?.(".campos") || [])])) { let n = 0, u; for (const x of [...q.children, null]) { if (x && !x.classList.contains("tudo")) { n++; u = x; } else { if (n % 2) u.classList.add("tudo"); n = 0; } } }
-  let mais1 = false; const grava = () => { const r = ler(); if (sub) r.subtarefas = sub.ler().filter((x) => x.nome); if (filhos) r.filhos = filhos.ler().filter((x) => x.nome);
+  let mais1 = false; const grava = () => { let r = ler(); if (ent === "producao" && !ehNovo && r.etapa !== item.etapa) r = passar({ ...r, etapa: item.etapa }, r.etapa); if (sub) r.subtarefas = sub.ler().filter((x) => x.nome); if (filhos) r.filhos = filhos.ler().filter((x) => x.nome);
     if (ent === "parcelas" && ehNovo) return lancar(r, +vezes.ler(), freq.ler().startsWith("Fixa"));
     return salvarReg(ent, r, ehNovo ? null : item, prod?.checked ? [op("producao", { titulo: r.titulo, cliente: r.cliente, contrato: r.contrato || "", etapa: colunas()[0], prioridade: "Média", tipo: r.tipo, trabalho: r.data, vencimento: somaDias(r.data, prazoDe(r.tipo)), tags: "", obs: "", subtarefas: [] })] : []); };
   d = janela(ehNovo ? (ent === "parcelas" && item.natureza ? `Nova ${item.natureza.toLowerCase()}` : e.novo) : { producao: "Detalhes da tarefa", parcelas: "Editar parcela" }[ent] || `Editar ${e.um}`, h("form", { onsubmit: (ev) => { const o = mais1; mais1 = false; if (ent === "clientes" && C.documento.ler() && C.documento.ler() !== (item.documento || "") && !docCerto(C.documento.ler())) { ev.preventDefault(); return erroEm(C.documento, "Este CPF ou CNPJ não é válido. Confira os números."); } salvarForm(() => d, grava, o ? "Salvo. Pode preencher o próximo." : "Salvo.")(ev).then((r) => r && o && abrir(ent, ent === "parcelas" ? { natureza: C.natureza.ler(), categoria: C.categoria.ler() } : ent === "agenda" ? { data: C.data.ler() } : {})); } }, cx, pe(() => d, ehNovo ? "Criar" : "Salvar alterações", !ehNovo && bt("Excluir", () => excluir(ent, item, () => fechar(d)), "x"), ehNovo && OUTRO.includes(ent) && bt("Criar e fazer outro", () => { const f = $("form", d); if (f.reportValidity()) { mais1 = true; f.requestSubmit(); } }))));
@@ -210,14 +214,14 @@ const EXTRAS = Object.fromEntries(Object.values(RAMOS).flatMap((r) => r.campos).
 export const EXEMPLO = (perfil, evento) => ({ ...EXTRAS, entrega: "00/00/0000", ...daEmpresa(perfil), evento, aniversariante: "Nome da aniversariante", nascimento: "00/00/0000", cliente: "Nome do cliente", documento: "000.000.000-00", telefone: "(00) 00000-0000", email: "cliente@example.com", endereco: "Rua, número, bairro, cidade", cliente2: evento === "15anos" ? "Nome do outro responsável" : "Nome de quem contrata junto", documento2: "000.000.000-00", telefone2: "(00) 00000-0000", numero: "001", trabalho: EVENTOS[evento] || "Evento", produtos: "Pacote completo", inclui: "- Tudo o que está escrito em “O que inclui”, no cadastro do produto\n- Um item por linha", data: "00/00/0000", horario: "16:00", local: "Local do evento", total: "R$ 0,00", forma: "Pix", parcelas: "Entrada: R$ 0,00", parcelas_lista: "- Entrada: R$ 0,00, vencimento em 00/00/0000", testemunha: "Nome da testemunha" });
 export const desenharDoc = (texto) => papel(texto, { empresa: cfg.empresa, logo: cfg.logo, fotos: cfg.fotosContrato, visual: cfg.visual });
 // O editor só é baixado quando alguém vai mexer em um contrato.
-const editor = () => import("./editor.js?v=34").catch((x) => { console.error(x); toast("Não consegui abrir o editor. Confira a internet."); });
+const editor = () => import("./editor.js?v=35").catch((x) => { console.error(x); toast("Não consegui abrir o editor. Confira a internet."); });
 export async function editarModelo(m = {}) {
   const ed = await editor(); if (!ed) return;
   const salvar = (x) => tentar(() => salvarReg("modelos", { ...(m.id && !m.base ? m : {}), nome: x.nome, texto: x.texto, guardadas: x.guardadas, meu: true }, m.id && !m.base ? m : null), "Modelo salvo. Vale para os próximos contratos.");
   if (!m.id) return ed.novoModelo(BASE(), salvar);
   // Primeira mudança em um contrato que veio pronto: os da empresa passam a existir, e este abre para editar.
   if (m.base) { if (!await tentar(criarBase)) return; m = db.modelos.find((y) => y.nome === m.nome) || m; }
-  let texto = m.texto || ""; if (ed.precisaOrganizar(texto)) { const { organizar } = await import("./clausulas.js?v=34"); texto = organizar(texto, m.nome); }
+  let texto = m.texto || ""; if (ed.precisaOrganizar(texto)) { const { organizar } = await import("./clausulas.js?v=35"); texto = organizar(texto, m.nome); }
   return ed.abrirEditor({ titulo: "Editar modelo", nome: m.nome, texto, guardadas: m.guardadas || [], original: originalDe(m.nome), salvar, menuExtra: [["Excluir modelo", "lixeira", (sai) => excluir("modelos", m, sai)]] });
 }
 async function editarDoc(x) {

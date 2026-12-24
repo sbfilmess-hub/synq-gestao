@@ -1,9 +1,9 @@
 // Meu perfil, equipe e uso. As partes das Configurações que cuidam de pessoas e de limites.
-import { h, sess, cfg, db, hoje, conta as K, PAPEIS, linkDe } from "./nucleo.js?v=34";
-import { ic, bt, toast, tentar, janela, fechar, perguntar, campo, cp, selo, menu, cart, lerFotoLeve, erroEm, parado } from "./ui.js?v=34";
-import { iniciais, enviarLink } from "./fichas.js?v=34";
-import { abrirSeguranca, erro2, codigo } from "./seguranca.js?v=34";
-import { escrever } from "./ajuda.js?v=34";
+import { h, sess, cfg, db, hoje, conta as K, PAPEIS, linkDe } from "./nucleo.js?v=35";
+import { ic, bt, toast, tentar, janela, fechar, perguntar, campo, cp, selo, menu, cart, lerFotoLeve, erroEm, parado } from "./ui.js?v=35";
+import { iniciais, enviarLink } from "./fichas.js?v=35";
+import { abrirSeguranca, erro2, codigo } from "./seguranca.js?v=35";
+import { escrever } from "./ajuda.js?v=35";
 
 const eu = () => sess.membros.find((m) => m.id === sess.uid) || {};
 const FOTO = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;

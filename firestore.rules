@@ -239,10 +239,10 @@ service cloud.firestore {
     // Links enviados ao cliente: assinatura e formulário. Só abre quem tem o código; ninguém lista.
     match /publicos/{token} {
       allow get: if resource == null || gere(resource.data.empresa)
-        || (resource.data.expira > request.time && (resource.data.status == 'aberto' || resource.data.tipo in ['assinatura', 'alteracao', 'avaliacao']));
+        || (resource.data.expira > request.time && (resource.data.status == 'aberto' || resource.data.tipo in ['assinatura', 'alteracao', 'avaliacao', 'questionario']));
       allow list: if false;
       allow create: if token.size() >= 24 && gere(request.resource.data.empresa) && ativa(request.resource.data.empresa)
-        && request.resource.data.status == 'aberto' && request.resource.data.tipo in ['assinatura', 'formulario', 'alteracao', 'avaliacao']
+        && request.resource.data.status == 'aberto' && request.resource.data.tipo in ['assinatura', 'formulario', 'alteracao', 'avaliacao', 'questionario']
         && request.resource.data.expira is timestamp && request.resource.data.expira < request.time + duration.value(3660, 'd') && !('resposta' in request.resource.data);
       // O cliente responde uma única vez e não muda mais nada.
       allow update: if resource.data.status == 'aberto' && resource.data.expira > request.time
@@ -252,6 +252,7 @@ service cloud.firestore {
         && request.resource.data.resposta.keys().hasOnly(resource.data.tipo == 'assinatura'
           ? ['nome', 'documento', 'assinatura', 'aceite', 'aparelho']
           : resource.data.tipo == 'alteracao' ? ['nome', 'decisao', 'itens', 'obs']
+          : resource.data.tipo == 'questionario' ? ['nome', 'respostas']
           : resource.data.tipo == 'avaliacao' ? ['nome', 'nota', 'texto', 'publicar', 'indicacoes']
           : ['nome', 'documento', 'telefone', 'email', 'nascimento', 'instagram', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'data', 'local', 'pagamento', 'obs'])
         && (resource.data.tipo != 'assinatura' || (request.resource.data.resposta.aceite == true
@@ -260,6 +261,7 @@ service cloud.firestore {
           && request.resource.data.resposta.assinatura is string && request.resource.data.resposta.assinatura.size() <= 200000))
         && (resource.data.tipo != 'alteracao' || alteracaoCerta(resource.data, request.resource.data.resposta))
         && (resource.data.tipo != 'avaliacao' || avaliacaoCerta(request.resource.data.resposta))
+        && (resource.data.tipo != 'questionario' || (request.resource.data.resposta.respostas is list && request.resource.data.resposta.respostas.size() <= 30 && request.resource.data.resposta.respostas.join('').size() <= 90000))
         && (resource.data.tipo != 'formulario' || formularioCerto(request.resource.data.resposta))
         && request.resource.data.resposta.nome is string && request.resource.data.resposta.nome.size() >= 2 && request.resource.data.resposta.nome.size() <= 200;
       // O contrato assinado segue disponível para o cliente enquanto a área dele valer. A empresa só muda o prazo.
@@ -296,7 +298,7 @@ service cloud.firestore {
     }
     function portalCerto(d) {
       return d.empresa is string && gere(d.empresa) && ativa(d.empresa)
-        && d.keys().hasOnly(['empresa', 'nomeEmpresa', 'logo', 'recebe', 'contato', 'cliente', 'titulo', 'tipo', 'data', 'hora', 'local', 'numero', 'fechado', 'entrega', 'perfil', 'fim', 'edicao', 'docs', 'parcelas', 'gal', 'rev', 'aval', 'visual', 'expira', 'atualizado'])
+        && d.keys().hasOnly(['empresa', 'nomeEmpresa', 'logo', 'recebe', 'contato', 'cliente', 'titulo', 'tipo', 'data', 'hora', 'local', 'numero', 'fechado', 'entrega', 'perfil', 'fim', 'edicao', 'docs', 'parcelas', 'gal', 'rev', 'aval', 'quest', 'visual', 'expira', 'atualizado'])
         && visualCerto(d)
         && d.nomeEmpresa is string && d.nomeEmpresa.size() <= 200 && d.docs is list && d.parcelas is list && d.parcelas.size() <= 150
         && d.expira is timestamp && d.expira < request.time + duration.value(3660, 'd');

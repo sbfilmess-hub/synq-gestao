@@ -1,5 +1,5 @@
 // Núcleo: formatos, cadastros, banco e automações. Nunca guarde dados de clientes neste repositório.
-import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=34";
+import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=35";
 import { fecharLink } from "../fechadura.js?v=67";
 import { lerVisual, mudouVisual } from "../visual.js?v=67";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
@@ -7,7 +7,7 @@ import { lerVisual, mudouVisual } from "../visual.js?v=67";
 const nossa = () => { try { return parent === top && parent.location.origin === location.origin && /\/publico(\.html)?$/.test(location.pathname) && /[?&]demo=1&previa=(contrato|area)$/.test(location.search); } catch { return false; } };
 if (top !== self && !nossa()) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
-import { sincronia, lojaLocal, novaChave, limparCopia, temCopia } from "./local.js?v=34";
+import { sincronia, lojaLocal, novaChave, limparCopia, temCopia } from "./local.js?v=35";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 export const $ = (s, e = document) => e.querySelector(s);
 export const h = (tag, at = {}, ...kids) => {
@@ -60,7 +60,7 @@ const PADRAO = { visual: {}, cep: "", rua: "", numero: "", bairro: "", ramos: []
   msgCobranca: "Olá {cliente}! Passando para lembrar da {parcela}, de {valor}, com vencimento em {vencimento}. Qualquer dúvida, estou à disposição. {empresa}",
   msgForm: "Olá {cliente}! Para darmos andamento ao seu atendimento, preencha seus dados neste link: {link}\n\n{empresa}", msgAssinatura: "Olá {cliente}! O documento {documento} está pronto. Leia e assine por este link: {link}\n\n{empresa}",
   msgPortal: "Olá {cliente}! Esta é a sua área do cliente, com contrato, parcelas, andamento e galeria em um link só: {link}\n\nEle é só seu: guarde e não compartilhe.\n\n{empresa}", msgAlteracao: "Olá {cliente}! Assista com calma e veja se quer mudar algo. Quando algo chamar a sua atenção, toque em Pedir ajuste. O pedido é enviado uma única vez, então veja até o fim antes de enviar. Se estiver tudo certo, é só aprovar: {link}\n\n{empresa}", msgNova: "Olá {cliente}! A nova versão está pronta. Assista e aprove por este link: {link}\n\n{empresa}",
-  msgAvaliacao: "Olá {cliente}! Foi uma alegria fazer parte desse momento. Pode contar como foi a sua experiência? Leva 1 minuto: {link}\n\n{empresa}", linkGoogle: "",
+  msgAvaliacao: "Olá {cliente}! Foi uma alegria fazer parte desse momento. Pode contar como foi a sua experiência? Leva 1 minuto: {link}\n\n{empresa}", linkGoogle: "", perguntas: {},
   msgGaleria: "Olá {cliente}! Sua galeria está pronta.\n\nToque no link para abrir:\n{link}{senha}\n\n{empresa}" };
 export const cfg = structuredClone(PADRAO);
 // As cores de fábrica antigas eram azul e violeta: quem não escolheu outra passa para o roxo da identidade.
@@ -269,12 +269,12 @@ export let conta = {};   // equipe, convites e assinantes
 const DIAS_TESTE = 365;   // validade de quem se cadastra sozinho; o painel de assinantes muda caso a caso
 export async function ligar({ login, recado, confirmar, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=34")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
+    const d = (await import("./demo.js?v=35")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
-    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=34"), import("./fichas.js?v=34"), import("./nucleo.js?v=34"), import("./portal.js?v=34")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
+    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=35"), import("./fichas.js?v=35"), import("./nucleo.js?v=35"), import("./portal.js?v=35")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
     if (!gere()) for (const k in bruto) if (k !== "producao" && k !== "agenda") bruto[k] = db[k] = [];   // como no sistema real: quem é da produção não recebe o resto
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365), criado: somaDias(hoje(), -400) }], N0 = [], aberto = true;
-    if (sess.admin && !zero) { const x = (await import("./demo.js?v=34")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
+    if (sess.admin && !zero) { const x = (await import("./demo.js?v=35")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
     conta = { ia: async (r) => (r === "uso" ? { chat: [6, 40, true], lidos: [212, 4000], gravou: [3, 150] } : { lista: [] }), temSenha: () => true, trocarSenha: async () => {}, perfil: async (x) => { Object.assign(sess.membros.find((m) => m.id === sess.uid), x); sess.nome = x.nome; avisar(); }, convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo(), criado: hoje() }; E0 = [...E0, e]; return e; }, negocio: async () => structuredClone(N0), negociar: async (ops, emp) => { for (const o of ops) { N0 = N0.filter((y) => y.id !== o.id); if (!o.apagar) N0.push({ ...semId(o.reg), id: o.id }); } if (emp) await conta.mudarEmpresa(emp.id, emp); }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; }, cadastroAberto: async () => aberto, abrirCadastro: async (x) => { aberto = x; } };
     let ap = [], ver = !q.has("semconfirmar"); const certo = (c) => { if (c !== "123456") throw { code: "auth/invalid-verification-code" }; };   // na demonstração, o código é 123456
     conta.duas = { lista: () => ap, verificado: () => ver, confirmarEmail: async () => {}, recarregar: async () => { ver = true; }, iniciar: async (s, pedir) => { if (ap.length) certo(await pedir()); return { chave: "DEMONSTRACAONAOUSAR234567", url: "otpauth://totp/demonstracao", confirmar: async (c, nome) => { certo(c); ap = [...ap, { uid: novoId(), nome, desde: hoje() }]; } }; }, desligar: async (u, s, pedir) => { certo(await pedir()); ap = ap.filter((x) => x.uid !== u); } };
@@ -461,6 +461,16 @@ export async function pedirDados(o) {
   await salvarReg("orcamentos", { ...o, token, pediuDados: hoje() }, o); return token;
 }
 // Pedido de alteração: a empresa libera, o cliente comenta na galeria e envia uma vez. Um pedido novo guarda o anterior no histórico.
+// Questionário: "Pedir de novo" guarda as respostas atuais em "antes" até as novas chegarem.
+export async function pedirRoteiro(ct, perguntas) {
+  const token = codigo(), v = ct.roteiro; await publicos.criar(token, { ...marcaPub(), tipo: "questionario", titulo: "Questionário", cliente: ct.cliente, trabalho: ct.titulo || ct.tipo || "", perguntas, expira: emDias(180) });
+  await salvarReg("contratos", { ...ct, roteiro: { token, pedido: hoje(), ...(v?.respostas ? { antes: v } : v?.antes ? { antes: v.antes } : {}) } }, ct); if (v?.token) publicos.apagar(v.token).catch(() => {}); return token;
+}
+export async function apagarRoteiro(ct) { await salvarReg("contratos", { ...ct, roteiro: ct.roteiro.antes || null }, ct); publicos.apagar(ct.roteiro.token).catch(() => {}); }
+async function chegouRoteiro(ct, t, p) {
+  const R = Array.isArray(p.resposta?.respostas) ? p.resposta.respostas : [], r = { em: iso(new Date(p.respondido)), nome: txt1(p.resposta?.nome, 200), respostas: (p.perguntas || []).slice(0, 30).map((q, i) => ({ p: txt1(q, 300), r: txt1(R[i], 3000) })) }, T = tarefasDe(ct).filter((x) => !String(x.id).startsWith("alt"));
+  await salvarReg("contratos", { ...ct, roteiro: r }, ct, T.map((x) => op("producao", { ...x, roteiro: r }))); publicos.apagar(t).catch(() => {});
+}
 const respondida = (r) => r?.status === "alterar" || r?.status === "aprovado";
 export async function pedirRevisao(ct, soAprovar = false) {
   const token = codigo(), a = ct.revisao, rodada = (a?.rodada || 0) + (a && !respondida(a) ? 0 : 1);
@@ -508,12 +518,12 @@ const ouvindo = new Map(); let chegou = () => {};
 export const aoChegar = (f) => (chegou = f);
 export function acompanhar() {
   if (!gere()) return;
-  const quer = new Map([...db.documentos.filter((x) => x.token && x.status === "Enviado").map((x) => [x.token, "documentos"]), ...db.orcamentos.filter((x) => x.token && !x.ficha).map((x) => [x.token, "orcamentos"]), ...vendidos().filter((x) => x.revisao?.status === "aberto").map((x) => [x.revisao.token, "revisao"]), ...vendidos().filter((x) => x.avalia?.token && !x.avaliacao).map((x) => [x.avalia.token, "avalia"])]);
+  const quer = new Map([...db.documentos.filter((x) => x.token && x.status === "Enviado").map((x) => [x.token, "documentos"]), ...db.orcamentos.filter((x) => x.token && !x.ficha).map((x) => [x.token, "orcamentos"]), ...vendidos().filter((x) => x.revisao?.status === "aberto").map((x) => [x.revisao.token, "revisao"]), ...vendidos().filter((x) => x.avalia?.token && !x.avaliacao).map((x) => [x.avalia.token, "avalia"]), ...vendidos().filter((x) => x.roteiro?.token).map((x) => [x.roteiro.token, "roteiro"])]);
   for (const [t, solta] of ouvindo) if (!quer.has(t)) { solta(); ouvindo.delete(t); }
   for (const [t, ent] of quer) if (!ouvindo.has(t)) { let feito = false; ouvindo.set(t, () => {}); ouvindo.set(t, publicos.ouvir(t, async (p) => {
-    if (feito || p?.status !== "respondido") return; const doCt = ent === "revisao" || ent === "avalia", r = doCt ? db.contratos.find((x) => x[ent]?.token === t) : db[ent].find((x) => x.token === t); if (!r) return; feito = true;
+    if (feito || p?.status !== "respondido") return; const doCt = ["revisao", "avalia", "roteiro"].includes(ent), r = doCt ? db.contratos.find((x) => x[ent]?.token === t) : db[ent].find((x) => x.token === t); if (!r) return; feito = true;
     try {
-      if (doCt) { await (ent === "revisao" ? chegouRevisao : chegouAvaliacao)(r, t, p); return chegou(ent, db.contratos.find((x) => x.id === r.id) || r, p.resposta); }
+      if (doCt) { await ({ revisao: chegouRevisao, avalia: chegouAvaliacao, roteiro: chegouRoteiro })[ent](r, t, p); return chegou(ent, db.contratos.find((x) => x.id === r.id) || r, p.resposta); }
       p = { ...p, resposta: soCampos(p.resposta, ent === "documentos" ? ["nome", "documento", "assinatura", "aceite", "aparelho"] : FICHA) };
       if (ent === "documentos") { if (p.resumo !== await resumoDe(p.texto)) throw new Error("texto alterado"); await salvarReg(ent, { ...r, texto: p.texto, status: "Assinado", assinado: iso(new Date(p.respondido)), assinadoCliente: { ...p.resposta, quando: p.respondido, resumo: p.resumo } }, r); }
       else { const f = p.resposta, et = cfg.etapas.find((x) => norm(x.nome) === "pre-venda")?.nome; await salvarReg(ent, { ...r, ficha: f, token: "", cliente: f.nome || r.cliente, telefone: f.telefone || r.telefone, email: f.email || r.email, data: f.data || r.data, local: f.local || r.local, etapa: et && !["Fechado", "Perdido"].includes(r.etapa) ? et : r.etapa }, r); publicos.apagar(t).catch(() => {}); }

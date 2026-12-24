@@ -1,9 +1,10 @@
 // Área do cliente, pedido de alteração e avaliação, do lado da empresa.
-import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, comVisual, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, mostra, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, proximoContato, aoSair } from "./nucleo.js?v=34";
-import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=34";
-import { linkG, pronta, situacaoG, capaG, filmesDe } from "./galeria.js?v=34";
-import { verPedido } from "./pedido.js?v=34";
-import { fonte, enviarLink, verContrato, abrir } from "./fichas.js?v=34";
+import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, comVisual, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, mostra, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, proximoContato, aoSair } from "./nucleo.js?v=35";
+import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=35";
+import { linkG, pronta, situacaoG, capaG, filmesDe } from "./galeria.js?v=35";
+import { verPedido } from "./pedido.js?v=35";
+import { linhaRoteiro } from "./questionario.js?v=35";
+import { fonte, enviarLink, verContrato, abrir } from "./fichas.js?v=35";
 
 export const ehAlteracao = (t) => String(t.id).startsWith("alt");
 const linkArea = (ct) => linkDe("publico.html?c=" + ct.portal);
@@ -23,7 +24,7 @@ export function montar(ct) {
     parcelas: ct.portalSemValores ? [] : P.slice(0, 150).map((p) => ({ n: p.descricao || "Parcela", v: p.vencimento || "", r: p.valor, p: p.pago || "", x: p.pago ? "" : pixCodigo(p.valor) })),
     gal: noAr(g, ct) ? { tem: [g.fotos && "f", filmesDe(g).length && "v"].filter(Boolean).join(""), t: g.shareToken, casa: daCasa(), senha: !!g.galleryPassword, capa: g.galleryPassword ? "" : capaLeve(g) } : null,
     rev: ct.revisao ? { k: ct.revisao.token, s: ct.revisao.status, so: !!ct.revisao.soAprovar, prazo: ct.revisao.status === "alterar" ? alt?.vencimento || "" : "" } : null,
-    aval: ct.avalia ? { k: ct.avalia.token, s: ct.avaliacao ? "feita" : "aberta" } : null, expira: validade(ct),
+    aval: ct.avalia ? { k: ct.avalia.token, s: ct.avaliacao ? "feita" : "aberta" } : null, quest: ct.roteiro ? { k: ct.roteiro.token || "", s: ct.roteiro.respostas ? "feito" : "aberto" } : null, expira: validade(ct),
   }));
 }
 
@@ -70,6 +71,7 @@ export function secaoCliente(ct) {
       bt("Copiar", () => copiar(linkArea(ct), "Link copiado."), "", "copiar"), bt("Enviar", () => mandarArea(ct), "p", "zap"), bt(ct.portalSemValores ? "Mostrar parcelas" : "Ocultar parcelas", () => tentar(() => salvarReg("contratos", { ...ct, portalSemValores: !ct.portalSemValores }, ct), "Pronto. A área do cliente será atualizada.")),
       bt("Desativar", async () => { if (await perguntar("Desativar a área do cliente?", "O link para de funcionar na hora. Se precisar, você cria outro depois.", "Desativar", "x")) tentar(async () => { await portais.apagar(ct.portal); await salvarReg("contratos", { ...ct, portal: "", portalEm: "" }, ct); }, "Link desativado."); }, "x"))
       : linha("Tudo em um link só", "Contrato, parcelas, andamento da edição e galeria, sem senha.", bt("Criar link", () => criarArea(ct), "p", "link")),
+    linhaRoteiro(ct, linha, enviarLink, fonte(ct.cliente).telefone),
     temGaleria() && linha(["Alterações ", r && selo(...({ aberto: [r.soAprovar ? "Esperando aprovação" : "Esperando o cliente", "a"], alterar: [alt && ehFinal(alt.etapa) ? "Alterações feitas" : "Alterações pedidas", alt && ehFinal(alt.etapa) ? "b" : "r"], aprovado: ["Aprovado", "v"] }[r.status]))],
       !g || !pronta(g) ? "Monte a galeria primeiro para o cliente poder comentar." : !r ? "O cliente comenta no quadro exato e envia um pedido só." : r.status === "aberto" ? `Liberado em ${dia(r.em)}.` : r.status === "aprovado" ? `Por ${r.nome || ct.cliente}, em ${diaDe(r.quando)}.` : `${n} ${n === 1 ? "item" : "itens"}${alt ? `, prazo ${dia(alt.vencimento)}` : ""}.`,
       ja && bt(r?.status === "alterar" ? "Ver pedido" : "Ver pedidos", () => historico(ct)), g && pronta(g) && [

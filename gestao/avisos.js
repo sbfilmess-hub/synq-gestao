@@ -1,7 +1,7 @@
 // Notificações no celular e no computador, e o SYNQ na tela principal como aplicativo.
 // O texto de cada aviso é montado no servidor (nuvem/_worker.js). Aqui a pessoa só liga ou desliga este aparelho.
-import { h, sess, DEMO, meuToken, aoSair, avisarEvento, hoje, somaDias, gere } from "./nucleo.js?v=34";
-import { ic, bt, bi, toast, janela } from "./ui.js?v=34";
+import { h, sess, DEMO, meuToken, aoSair, avisarEvento, hoje, somaDias, gere } from "./nucleo.js?v=35";
+import { ic, bt, bi, toast, janela } from "./ui.js?v=35";
 
 const U = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(U) || (/Mac/.test(U) && navigator.maxTouchPoints > 1), ANDROID = /Android/.test(U), DENTRO = /Instagram|FBAN|FBAV|WhatsApp|Line\//.test(U);
 export const celular = IOS || ANDROID;
