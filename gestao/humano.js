@@ -1,5 +1,5 @@
 // Verificação de humano na entrada (Cloudflare Turnstile). A confirmação do navegador só vale depois que o nosso servidor confere com a Cloudflare.
-import { h } from "./nucleo.js?v=35";
+import { h } from "./nucleo.js?v=36";
 // Chave pública do site, criada no painel da Cloudflare. A chave secreta fica só no servidor.
 const SITE = "0x4AAAAAAG-_vUjTWX27VpxS", LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 const CHAVE = LOCAL ? "1x00000000000000000000AA" : /\.github\.io$/.test(location.hostname) ? "" : SITE;   // a de teste, da própria Cloudflare, só vale neste computador; no github.io não há servidor para conferir
@@ -14,7 +14,7 @@ export function verificacao(aviso) {
     el.replaceChildren(h("span", { class: "fraco" }, "Carregando a verificação…"));
     try {
       T = await carregar(); if (!el.isConnected) return; el.replaceChildren();
-      id = T.render(el, { sitekey: CHAVE, theme: "dark", size: "flexible", language: "pt-br", action: "entrada", callback: (x) => { t = x; aviso(""); }, "expired-callback": () => (t = ""), "error-callback": () => { t = ""; aviso("A verificação não carregou. Confira a internet e recarregue a página."); return true; } });
+      id = T.render(el, { sitekey: CHAVE, theme: window.temaEscuro?.() ? "dark" : "light", size: "flexible", language: "pt-br", action: "entrada", callback: (x) => { t = x; aviso(""); }, "expired-callback": () => (t = ""), "error-callback": () => { t = ""; aviso("A verificação não carregou. Confira a internet e recarregue a página."); return true; } });
     } catch { el.replaceChildren(h("span", { class: "fraco" }, "A verificação não carregou."), h("button", { type: "button", class: "limpar", onclick: montar }, "Tentar de novo")); }
   };
   queueMicrotask(montar);

@@ -1,10 +1,10 @@
 // Página que o cliente abre pelo link: assinar um documento ou preencher os dados. Não pede senha.
-import { $, h, dia, resumoDe, abrirPublico, publicos, linkDe, avisarEvento } from "./nucleo.js?v=35";
-import { ic, docFmt, toast, campo, cp, secao, ligarCep, quadroAssinatura, docCerto, erroEm } from "./ui.js?v=35";
-import { vestir, logotipo } from "../visual.js?v=67";
-import { areaDoCliente, desenhaArea, avaliacao } from "./area.js?v=35";
-import { papel, assinado, ilustrado } from "./papel.js?v=35";
-import { baixarPdf, imprimirDoc } from "./pdf.js?v=35";
+import { $, h, dia, resumoDe, abrirPublico, publicos, linkDe, avisarEvento } from "./nucleo.js?v=36";
+import { ic, docFmt, toast, campo, cp, secao, ligarCep, quadroAssinatura, docCerto, erroEm } from "./ui.js?v=36";
+import { vestir, logotipo } from "../visual.js?v=68";
+import { areaDoCliente, desenhaArea, avaliacao } from "./area.js?v=36";
+import { papel, assinado, ilustrado } from "./papel.js?v=36";
+import { baixarPdf, imprimirDoc } from "./pdf.js?v=36";
 const Q = new URLSearchParams(location.search), token = Q.get("t") || "", area = Q.get("c") || "", de = /^[A-Za-z0-9]{24,}$/.test(Q.get("de") || "") && Q.get("de"), app = $("#app"), img = (s, c, alt) => /^data:image\/(png|jpeg|webp);base64,/.test(s || "") && h("img", { src: s, class: c, alt });
 const pagina = (p, ...k) => { vestir(p?.visual); $("#toast")?.classList.remove("on"); app.replaceChildren(h("div", { class: "pub" }, h("header", {}, logotipo(p?.logo, p?.nomeEmpresa) || h("b", {}, p?.nomeEmpresa || "")), h("main", {}, de && h("a", { class: "volta", href: linkDe("publico.html?c=" + de) }, "‹ Área do cliente"), k))); };
 const aviso = (p, t, d, ...k) => pagina(p, h("section", { class: "bloco fimp" }, h("h1", {}, t), h("p", {}, d), k));
@@ -28,6 +28,10 @@ function formulario(p) {
   let antes = {}; try { antes = JSON.parse(sessionStorage.getItem(CH)) || {}; } catch {}   // se a página recarregar no meio, nada se perde
   pagina(p, h("form", { class: "bloco", onsubmit: async (e) => { e.preventDefault(); if (!docCerto(C.documento.ler())) return erroEm(C.documento, "Este CPF ou CNPJ não é válido. Confira os números."); if (!C.telefone.ler().startsWith("+") && C.telefone.ler().replace(/\D/g, "").length < 10) return erroEm(C.telefone, "Coloque o telefone com o DDD."); if (await enviar(b, () => publicos.responder(token, Object.fromEntries(Object.entries(C).map(([k, c]) => [k, c.ler()]))))) { sessionStorage.removeItem(CH); aviso(p, "Dados enviados", `Obrigado! ${p.nomeEmpresa} já recebeu as suas informações e vai falar com você. Pode fechar esta página.`); scrollTo(0, 0); } }, oninput: () => { try { sessionStorage.setItem(CH, JSON.stringify(Object.fromEntries(Object.entries(C).map(([k, c]) => [k, c.ler()])))); } catch {} } }, h("h1", {}, `Olá${p.cliente ? ", " + p.cliente : ""}!`), h("p", { class: "fraco" }, `Preencha os dados para ${p.nomeEmpresa} preparar o seu contrato. Leva uns 2 minutos. Só os campos com * são obrigatórios.`), F.map(([t, L]) => secao(t, h("div", { class: "campos" }, L.map(([k, n, f]) => { C[k] = campo({ ...f, k }, antes[k] ?? p.inicial?.[k] ?? ""); if (AC[k]) C[k].in.autocomplete = AC[k]; if (C[k].in.maxLength !== undefined) C[k].in.maxLength = k === "telefone" ? 60 : 500; return cp(n + (f.ob ? " *" : ""), C[k], f.t === "area"); })))), h("p", { class: "fraco" }, `Seus dados serão usados por ${p.nomeEmpresa} só para o atendimento e o contrato.`), b)); ligarCep(C);
 }
+async function quadro(p) {
+  document.title = p.titulo || "Quadro"; document.documentElement.classList.remove("escuro"); const { abrirQuadro } = await import("./quadro.js?v=36"), F = p.figs || {}; document.getElementById("app").replaceChildren();
+  abrirQuadro({ dados: p, nome: p.titulo || "Quadro", modelo: p.nomeEmpresa || "", edita: false, figura: async (id) => (/^img\//.test(id) ? id : F[id] ? (await publicos.ler(F[id]))?.dados || "" : "") });
+}
 function questionario(p) {
   document.title = p.titulo; const obrigado = () => aviso(p, "Respostas enviadas", `Obrigado! ${p.nomeEmpresa} já recebeu tudo.${de ? "" : " Pode fechar esta página."}`); if (p.status !== "aberto") return obrigado();
   const CH = "quest-" + token.slice(0, 12), P = Array.isArray(p.perguntas) ? p.perguntas : []; let antes = []; try { antes = JSON.parse(localStorage.getItem(CH)) || []; } catch {}
@@ -40,4 +44,4 @@ if (previa) {
   addEventListener("message", (e) => { if (e.origin !== location.origin || e.source !== parent || !e.data?.previa) return; const { tela, p } = e.data, y = scrollY; document.documentElement.classList.remove("escuro"); tela === "area" ? desenhaArea(p, "") : assinatura(p); document.documentElement.classList.add("previa"); scrollTo(0, y); });
   addEventListener("click", (e) => { if (e.target.closest("a,button")) { e.preventDefault(); e.stopPropagation(); } }, true); addEventListener("submit", (e) => { e.preventDefault(); e.stopPropagation(); }, true); parent.postMessage({ previa: "pronta" }, location.origin);
 } else if (area) areaDoCliente(area, { pagina, aviso });
-else abrirPublico(token).then((p) => { if (!p || (p.expira && new Date(p.expira) < new Date())) return aviso(p, "Este link não está mais disponível", "Ele pode ter vencido ou já ter sido usado. Peça um novo para a empresa."); p.tipo === "questionario" ? questionario(p) : p.tipo === "avaliacao" ? avaliacao(p, token, { pagina, aviso, enviar }) : p.tipo === "alteracao" ? aviso(p, "Este link abre pela galeria", "Use o endereço completo que a empresa enviou.") : (p.tipo === "assinatura" ? assinatura : formulario)(p); }).catch((x) => { console.error(x); aviso(null, "Este link não está disponível", navigator.onLine ? "Ele pode ter vencido ou já ter sido usado. Peça um novo para a empresa." : "Confira a internet e abra de novo."); });
+else abrirPublico(token).then((p) => { if (!p || (p.expira && new Date(p.expira) < new Date())) return aviso(p, "Este link não está mais disponível", "Ele pode ter vencido ou já ter sido usado. Peça um novo para a empresa."); p.tipo === "quadro" && p.itens ? quadro(p) : p.tipo === "questionario" ? questionario(p) : p.tipo === "avaliacao" ? avaliacao(p, token, { pagina, aviso, enviar }) : p.tipo === "alteracao" ? aviso(p, "Este link abre pela galeria", "Use o endereço completo que a empresa enviou.") : (p.tipo === "assinatura" ? assinatura : formulario)(p); }).catch((x) => { console.error(x); aviso(null, "Este link não está disponível", navigator.onLine ? "Ele pode ter vencido ou já ter sido usado. Peça um novo para a empresa." : "Confira a internet e abra de novo."); });

@@ -1,8 +1,8 @@
 // Google Agenda. O sistema cria uma agenda separada na conta da pessoa e só enxerga essa agenda: a permissão pedida não dá acesso aos compromissos pessoais.
 // Sistema e Google conversam assim: o que nasce aqui vai para lá; o que a pessoa cria ou muda lá, nessa agenda, volta para cá.
 import { googleDriveConfig } from "../firebase-config.js";
-import { DEMO, sess, cfg, db, hoje, somaDias, somaMeses, salvarCfg, gravar, novo as op, vendidos, aoSair, gere, vencida } from "./nucleo.js?v=35";
-import { loadGisScript } from "./drive.js?v=35";
+import { DEMO, sess, cfg, db, hoje, somaDias, somaMeses, salvarCfg, gravar, novo as op, vendidos, aoSair, gere, vencida } from "./nucleo.js?v=36";
+import { loadGisScript } from "./drive.js?v=36";
 
 const ESCOPO = "https://www.googleapis.com/auth/calendar.app.created", API = "https://www.googleapis.com/calendar/v3/calendars";
 const fusoDaqui = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";
@@ -102,6 +102,10 @@ async function fazer(quieto) {
     await emLotes([...novos, ...velhos], liga);
     await emLotes(P.criar, async (q) => { segue(); const id = "s" + hex(q.r), b = corpo(q, tz); try { await chamar(token, U, { method: "POST", body: JSON.stringify({ ...b, id }, (k, v) => (v === null ? undefined : v)) }); } catch (e) { if (e.http !== 409) throw e; await chamar(token, `${U}/${id}`, { method: "PATCH", body: JSON.stringify(b) }); } });
     await emLotes(P.mudar, ([e, q]) => { segue(); return chamar(token, `${U}/${e.id}`, { method: "PATCH", body: JSON.stringify(corpo(q, tz)) }); });
+    // Reuniões que pedem link do Meet: o Google cria a chamada e o endereço volta para o compromisso. Se falhar, o resto da sincronização continua.
+    const pedeM = desejados(ini).filter((q) => q.tipo === "agenda" && q.reg.meet === "Sim" && !q.reg.link && q.d >= hoje()).slice(0, 20), chamadas = [];
+    await emLotes(pedeM, async (q) => { segue(); const ev = tem.find((e) => e.extendedProperties?.private?.synq === q.r || q.r === "a:g" + e.id)?.id || "s" + hex(q.r); try { let r = await chamar(token, `${U}/${ev}?conferenceDataVersion=1`, { method: "PATCH", body: JSON.stringify({ conferenceData: { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } } }) }); for (let i = 0; !r?.hangoutLink && i < 3; i++) { await new Promise((o) => setTimeout(o, 1200)); r = await chamar(token, `${U}/${ev}`); } if (/^https:\/\/meet\.google\.com\//.test(r?.hangoutLink || "")) { const at = db.agenda.find((x) => x.id === q.reg.id); if (at && !at.link) chamadas.push(op("agenda", { ...at, link: r.hangoutLink })); } } catch (e) { console.error("meet", e.http); } });
+    segue(); if (chamadas.length) await gravar(chamadas);
     await emLotes(P.apagar, (e) => { segue(); return chamar(token, `${U}/${e.id}`, { method: "DELETE" }).catch((x) => { if (x.http !== 404 && x.http !== 410) throw x; }); });
     const n = (q, a, b) => q && `${q} ${q === 1 ? a : b}`, R = [n(P.criar.length, "enviado", "enviados"), n(P.mudar.length + P.atualizar.length, "atualizado", "atualizados"), n(P.trazer.length, "trazido do Google", "trazidos do Google"), n(P.apagar.length, "retirado", "retirados")].filter(Boolean);
     Object.assign(estadoG, { em: new Date().toISOString(), feito: R.length ? R.join(", ") + "." : "Tudo já estava igual." }); return true;

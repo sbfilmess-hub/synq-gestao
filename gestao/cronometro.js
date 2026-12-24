@@ -1,15 +1,17 @@
 // Cronômetro: quanto tempo cada etapa de cada trabalho levou. Fica na própria tarefa: tempos = { etapa: segundos }, relogio = { desde, etapa, quem }.
-import { h, db, sess, ehFinal, colunas, salvarReg } from "./nucleo.js?v=35";
-import { ic, bt, tentar, janela, fechar, campo, cp, secao } from "./ui.js?v=35";
+import { h, hoje, db, sess, ehFinal, colunas, salvarReg } from "./nucleo.js?v=36";
+import { ic, bt, tentar, janela, fechar, campo, cp, secao } from "./ui.js?v=36";
 export const horas = (s) => { const m = Math.floor(s / 60); return m < 1 ? "menos de 1 min" : m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`; };
 const corre = (t) => (t.relogio?.desde ? Math.max(0, (Date.now() - Date.parse(t.relogio.desde)) / 1000) : 0), LONGO = 10 * 3600;
 const soma1 = (t, seg) => ({ ...(t.tempos || {}), [t.relogio.etapa]: Math.round((t.tempos?.[t.relogio.etapa] || 0) + seg) });
+// Além do total por etapa, guarda quem trabalhou em cada dia: é o que aparece em Horas da equipe.
+const guarda = (t, seg) => { const k = `${hoje()}|${(t.relogio.quem || sess.nome || "Equipe").slice(0, 60)}`; return { tempos: soma1(t, seg), diario: { ...(t.diario || {}), [k]: Math.round((t.diario?.[k] || 0) + seg) } }; };
 export const totalT = (t) => Object.values(t.tempos || {}).reduce((a, x) => a + x, 0) + corre(t);
 // Mudou de etapa com o relógio ligado: guarda o tempo na etapa antiga e segue contando na nova. Na última etapa, para.
-export const passar = (r, etapa) => (r.relogio?.desde && etapa !== r.relogio.etapa ? { ...r, etapa, tempos: soma1(r, Math.min(corre(r), LONGO)), relogio: ehFinal(etapa) ? null : { ...r.relogio, desde: new Date().toISOString(), etapa } } : { ...r, etapa });
+export const passar = (r, etapa) => (r.relogio?.desde && etapa !== r.relogio.etapa ? { ...r, etapa, ...guarda(r, Math.min(corre(r), LONGO)), relogio: ehFinal(etapa) ? null : { ...r.relogio, desde: new Date().toISOString(), etapa } } : { ...r, etapa });
 const agora = (id) => db.producao.find((x) => x.id === id);
 const liga = (id) => { const t = agora(id); return tentar(() => salvarReg("producao", { ...t, relogio: { desde: new Date().toISOString(), etapa: t.etapa, quem: sess.nome || "" } }, t), "Contando o tempo."); };
-const para = (id, seg) => { const t = agora(id); if (!t.relogio) return; return tentar(() => salvarReg("producao", { ...t, tempos: soma1(t, seg), relogio: null }, t), `${horas(seg)} em ${t.relogio.etapa}.`); };
+const para = (id, seg) => { const t = agora(id); if (!t.relogio) return; return tentar(() => salvarReg("producao", { ...t, ...guarda(t, seg), relogio: null }, t), `${horas(seg)} em ${t.relogio.etapa}.`); };
 function parar(id) {
   const t = agora(id), s = corre(t); if (s < LONGO) return para(id, s);
   const c = campo({ t: "number", ob: 1 }, 8); c.in.min = 0; c.in.max = Math.ceil(s / 3600); c.in.step = "any"; const d = janela("O cronômetro ficou ligado por " + horas(s), h("form", { onsubmit: (e) => { e.preventDefault(); const v = Number(c.ler()); if (!(v >= 0) || v * 3600 > s + 3600) return; fechar(d); para(id, Math.min(v * 3600, s)); } }, h("p", { class: "txt" }, "Parece que alguém esqueceu de parar. Quantas horas de trabalho foram de verdade?"), cp("Horas trabalhadas", c), h("div", { class: "pe" }, bt("Voltar", () => fechar(d), "vai"), h("button", { class: "bt p" }, "Guardar"))));

@@ -1,6 +1,6 @@
 // Questionário: a empresa pergunta, o cliente responde pelo link e a resposta fica no contrato e na tarefa da equipe.
-import { h, cfg, db, dia, hoje, sess, linkDe, ramoDe, trocarTexto, salvarCfg, tarefasDe, pedirRoteiro, apagarRoteiro } from "./nucleo.js?v=35";
-import { bt, selo, janela, fechar, lista, tentar, perguntar, copiar, secao } from "./ui.js?v=35";
+import { h, cfg, db, dia, hoje, sess, linkDe, ramoDe, trocarTexto, salvarCfg, tarefasDe, pedirRoteiro, apagarRoteiro } from "./nucleo.js?v=36";
+import { bt, selo, janela, fechar, lista, tentar, perguntar, copiar, secao } from "./ui.js?v=36";
 const FESTA = ["Quais são os horários do dia, do começo ao fim?", "Onde vai ser cada parte? Coloque os endereços.", "Quem são as pessoas que não podem faltar nas imagens?", "Quais momentos ou surpresas vão acontecer?", "Tem alguém da família ou da equipe que pode nos ajudar no dia? Nome e telefone.", "Existe alguma situação de família que devemos saber para não causar constrangimento?", "Quais músicas são importantes para vocês?", "O que você quer sentir quando vir o resultado?"];
 const PRONTAS = { casamento: ["Que horas e onde cada um vai se arrumar?", ...FESTA.slice(1, 2), "Que horas começa a cerimônia e quanto tempo dura?", ...FESTA.slice(2)], quinze: FESTA, eventos: FESTA,
   estudio: ["Quem vai participar do ensaio? Se tiver criança, qual a idade?", "Que estilo de imagem você gosta? Pode colar links.", "Quais roupas ou objetos você quer usar?", "Tem algo que você prefere não mostrar?", "Tem algum lugar ou momento que não pode faltar?"],

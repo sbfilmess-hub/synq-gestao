@@ -1,13 +1,13 @@
 // Núcleo: formatos, cadastros, banco e automações. Nunca guarde dados de clientes neste repositório.
-import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=35";
-import { fecharLink } from "../fechadura.js?v=67";
-import { lerVisual, mudouVisual } from "../visual.js?v=67";
+import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=36";
+import { fecharLink } from "../fechadura.js?v=68";
+import { lerVisual, mudouVisual } from "../visual.js?v=68";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
 // Única exceção: a prévia de "Sua marca", na página pública com dados de exemplo, quando a moldura é a do próprio sistema.
 const nossa = () => { try { return parent === top && parent.location.origin === location.origin && /\/publico(\.html)?$/.test(location.pathname) && /[?&]demo=1&previa=(contrato|area)$/.test(location.search); } catch { return false; } };
 if (top !== self && !nossa()) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
-import { sincronia, lojaLocal, novaChave, limparCopia, temCopia } from "./local.js?v=35";
+import { sincronia, lojaLocal, novaChave, limparCopia, temCopia } from "./local.js?v=36";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 export const $ = (s, e = document) => e.querySelector(s);
 export const h = (tag, at = {}, ...kids) => {
@@ -116,7 +116,7 @@ export const E = {
     c("cliente", "Cliente", "cliente", { ob: 1, tudo: 1, sec: "Dados do cliente" }), c("tipo", "Tipo de trabalho", "sel", { op: () => cfg.tipos, sec: "Dados do trabalho", chip: 1 }), c("servico", "O contrato é de", "sel", { op: () => Object.values(PERFIS), chip: 1 }), c("produto", "Produto", "produto"), c("titulo", "Título do trabalho"), c("numero", "Número", "text", { ob: 1 }), c("data", "Data do trabalho", "date"), c("hora", "Horário de início", "time"), c("fim", "Horário de término", "time"), c("local", "Local", "local", { tudo: 1 }), c("origem", "Origem", "sel", { op: () => ["", ...cfg.origens], chip: 1 }), c("entrega", "Data de entrega", "date"), c("galeria", "Galeria", "galeria"),
     c("fechado", "Data de fechamento", "date", { sec: "Valores", hoje: 1 }), c("total", "Valor total", "money"), c("status", "Status", "sel", { op: ["Ativo", "Finalizado", "Cancelado"] }), c("obs", "Observações", "area")] },
   agenda: { nome: "Agenda", um: "agendamento", novo: "Novo agendamento", tit: "titulo", f: [
-    c("titulo", "Título", "text", { ob: 1, tudo: 1 }), c("cliente", "Cliente", "cliente"), c("tipo", "Tipo", "sel", { op: () => [...new Set(["Reunião", ...cfg.tipos, "Ensaio", "Entrega", "Pessoal"])], chip: 1 }), c("data", "Data", "date", { ob: 1, atalho: "frente", tudo: 1 }), c("hora", "Início", "time"), c("fim", "Fim", "time"), c("local", "Local", "local", { tudo: 1 }), c("repete", "Recorrência", "sel", { op: ["Não se repete", "Mensal", "Anual"] }), c("obs", "Observações", "area")] },
+    c("titulo", "Título", "text", { ob: 1, tudo: 1 }), c("cliente", "Cliente", "cliente"), c("tipo", "Tipo", "sel", { op: () => [...new Set(["Reunião", ...cfg.tipos, "Ensaio", "Entrega", "Pessoal"])], chip: 1 }), c("data", "Data", "date", { ob: 1, atalho: "frente", tudo: 1 }), c("hora", "Início", "time"), c("fim", "Fim", "time"), c("local", "Local", "local", { tudo: 1 }), c("link", "Link da chamada (começa com https)", "text", { tudo: 1 }), c("meet", "Criar link do Google Meet ao sincronizar", "bot", { op: ["Não", "Sim"], pad: "Não" }), c("presenca", "Presença", "bot", { op: ["Aguardando", "Confirmada"], pad: "Aguardando" }), c("repete", "Recorrência", "sel", { op: ["Não se repete", "Mensal", "Anual"] }), c("obs", "Observações", "area")] },
   producao: { nome: "Produção", um: "tarefa", novo: "Nova tarefa", tit: "titulo", f: [
     c("titulo", "Título", "text", { ob: 1, tudo: 1 }), c("cliente", "Cliente", "cliente"), c("etapa", "Status", "sel", { op: () => colunas(), chip: 1 }), c("prioridade", "Prioridade", "bot", { op: ["Baixa", "Média", "Alta", "Urgente"], pad: "Média", tudo: 1 }), c("tipo", "Tipo de trabalho", "sel", { op: () => cfg.tipos }), c("trabalho", "Data do trabalho", "date"), c("vencimento", "Data de entrega", "date", { atalho: "frente", tudo: 1 }), c("responsavel", "Responsável", "equipe"), c("tags", "Tags", "tags"), c("entregue", "Entregue em", "date"), c("obs", "Descrição", "area")] },
   parcelas: { nome: "Minhas parcelas", um: "lançamento", novo: "Novo lançamento", tit: "descricao", f: [
@@ -125,6 +125,9 @@ export const E = {
     c("nome", "Nome", "text", { ob: 1, tudo: 1 }), c("tipo", "Modalidade", "bot", { op: ["Pacote", "Recorrente", "Único"], pad: "Pacote", tudo: 1 }), c("modalidade", "Tipo de trabalho", "sel", { op: () => cfg.tipos, chip: 1 }), c("preco", "Valor", "money"), c("custo", "Custo", "money"), c("horas", "Horas de cobertura", "text", { se: usaHora }), c("prazo", "Prazo de entrega (dias)", "number"), c("obs", "O que inclui", "area")] },
   equipamentos: { nome: "Equipamentos", um: "equipamento", novo: "Adicionar equipamento", tit: "nome", f: [
     c("nome", "Nome", "text", { ob: 1, tudo: 1 }), c("categoria", "Categoria", "sel", { op: CATS_EQ, tudo: 1, chip: 1 }), c("qtd", "Quantidade", "number", { pad: 1 }), c("valor", "Valor de cada um", "money"), c("situacao", "Situação", "sel", { op: ["Disponível", "Em uso", "Emprestado", "Em conserto"], chip: 1, tudo: 1 }), c("com", "Com quem está"), c("volta", "Volta em", "date", { atalho: "frente" }), c("serie", "Número de série"), c("comprado", "Comprado em", "date"), c("seguro", "Seguro válido até", "date"), c("obs", "Observações", "area")] },
+  notas: { nome: "Notas", um: "nota", novo: "Nova nota", tit: "texto", f: [
+    c("texto", "Nota", "area", { ob: 1 }), c("cliente", "Cliente", "cliente"), c("fixa", "Fixar no topo", "bot", { op: ["Não", "Sim"], pad: "Não" }), c("cor", "Cor", "sel", { op: ["", "roxo", "azul", "verde", "ambar"] })] },
+  quadros: { nome: "Quadros visuais", um: "quadro", novo: "Novo quadro", tit: "nome", f: [c("nome", "Nome", "text", { ob: 1, tudo: 1 })] },
   esteiras: { nome: "Esteira de produtos", um: "esteira", novo: "Nova esteira", tit: "nome", f: [
     c("nome", "Nome", "text", { ob: 1, tudo: 1 }), c("tipo", "Quando o cliente fecha", "sel", { op: () => cfg.tipos }), c("etapas", "Produtos para oferecer depois, um por linha", "area", { ob: 1 })] },
   documentos: { nome: "Contratos digitais", um: "documento", novo: "Novo documento", tit: "titulo", f: [c("titulo", "Título", "text", { ob: 1, tudo: 1 }), c("cliente", "Cliente", "cliente"), c("contrato", "Contrato nº"), c("status", "Situação", "sel", { op: ["Rascunho", "Enviado", "Assinado"] }), c("enviado", "Enviado em", "date"), c("assinado", "Assinado em", "date"), c("texto", "Texto", "area", { alto: 1 })] },
@@ -183,6 +186,10 @@ export let publicos = {
   ouvir: (t, f) => { const v = () => f(lerP()[t] || null); addEventListener("storage", v); v(); return () => removeEventListener("storage", v); },
   apagar: async (t) => { const p = lerP(); delete p[t]; localStorage.setItem(CH, JSON.stringify(p)); }, renovar: async (t, expira) => { const p = lerP(); if (p[t]) { p[t].expira = expira; localStorage.setItem(CH, JSON.stringify(p)); } },
 };
+// Imagens dos quadros visuais: uma por documento, lidas quando o quadro abre. Na demonstração ficam só na memória.
+const figsD = new Map();
+export let figuras = { guardar: async (d) => { const id = novoId(); figsD.set(id, d); return id; }, ler: async (id) => (/^img\//.test(id) ? id : figsD.get(id) || "") };
+export const quadroPublico = (t, d) => publicos.criar(t, { ...marcaPub(), tipo: "quadro", ...d, expira: emDias(720) });
 // Área do cliente: uma cópia só com o que ele pode ver, atualizada pela empresa. Ver portal.js.
 export let portais = { gravar: async (t, d) => { const p = lerP(); p["area-" + t] = { ...d, atualizado: new Date().toISOString() }; localStorage.setItem(CH, JSON.stringify(p)); }, ler: async (t) => lerP()["area-" + t] || null, apagar: async (t) => publicos.apagar("area-" + t) };
 // Conversas com o suporte: uma por empresa (dono e gestores) e uma por pessoa da produção. Na demonstração, as duas pontas dividem este navegador.
@@ -269,12 +276,12 @@ export let conta = {};   // equipe, convites e assinantes
 const DIAS_TESTE = 365;   // validade de quem se cadastra sozinho; o painel de assinantes muda caso a caso
 export async function ligar({ login, recado, confirmar, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=35")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
+    const d = (await import("./demo.js?v=36")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365) }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
-    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=35"), import("./fichas.js?v=35"), import("./nucleo.js?v=35"), import("./portal.js?v=35")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
+    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=36"), import("./fichas.js?v=36"), import("./nucleo.js?v=36"), import("./portal.js?v=36")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
     if (!gere()) for (const k in bruto) if (k !== "producao" && k !== "agenda") bruto[k] = db[k] = [];   // como no sistema real: quem é da produção não recebe o resto
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365), criado: somaDias(hoje(), -400) }], N0 = [], aberto = true;
-    if (sess.admin && !zero) { const x = (await import("./demo.js?v=35")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
+    if (sess.admin && !zero) { const x = (await import("./demo.js?v=36")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
     conta = { ia: async (r) => (r === "uso" ? { chat: [6, 40, true], lidos: [212, 4000], gravou: [3, 150] } : { lista: [] }), temSenha: () => true, trocarSenha: async () => {}, perfil: async (x) => { Object.assign(sess.membros.find((m) => m.id === sess.uid), x); sess.nome = x.nome; avisar(); }, convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo(), criado: hoje() }; E0 = [...E0, e]; return e; }, negocio: async () => structuredClone(N0), negociar: async (ops, emp) => { for (const o of ops) { N0 = N0.filter((y) => y.id !== o.id); if (!o.apagar) N0.push({ ...semId(o.reg), id: o.id }); } if (emp) await conta.mudarEmpresa(emp.id, emp); }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; }, cadastroAberto: async () => aberto, abrirCadastro: async (x) => { aberto = x; } };
     let ap = [], ver = !q.has("semconfirmar"); const certo = (c) => { if (c !== "123456") throw { code: "auth/invalid-verification-code" }; };   // na demonstração, o código é 123456
     conta.duas = { lista: () => ap, verificado: () => ver, confirmarEmail: async () => {}, recarregar: async () => { ver = true; }, iniciar: async (s, pedir) => { if (ap.length) certo(await pedir()); return { chave: "DEMONSTRACAONAOUSAR234567", url: "otpauth://totp/demonstracao", confirmar: async (c, nome) => { certo(c); ap = [...ap, { uid: novoId(), nome, desde: hoje() }]; } }; }, desligar: async (u, s, pedir) => { certo(await pedir()); ap = ap.filter((x) => x.uid !== u); } };
@@ -419,6 +426,10 @@ export async function ligar({ login, recado, confirmar, pronto }) {
         // Links antigos guardavam a senha em texto aberto. Troca pela versão criptografada, sem mudar nada para o cliente.
         fechar: async () => { for (const g of db.galerias) if (g.galleryPassword && g.shareToken) { const s = await F.getDoc(S(g.shareToken)); if (s.data()?.galleryPassword) await F.setDoc(S(g.shareToken), { ...await linkPronto(g.id, g), updatedAt: agora() }, { merge: true }); } },
       };
+      const guardaFig = new Map(); figuras = {
+        guardar: async (d) => { if (vencida()) throw Object.assign(new Error("plano"), { code: "plano" }); const id = novoId(); await F.setDoc(F.doc(col("figuras"), id), { dados: d, criado: hoje() }); guardaFig.set(id, d); return id; },
+        ler: async (id) => { if (guardaFig.has(id)) return guardaFig.get(id); const d = (await F.getDoc(F.doc(col("figuras"), id))).data()?.dados || ""; if (guardaFig.size > 80) guardaFig.clear(); guardaFig.set(id, d); return d; },
+      };
       const vejo = gere() ? ENTS : ["producao", "agenda"]; let chave = ""; sinc = null; if (!gere()) limparCopia();
       const config = gere()
         ? ouvir(col("config"), lista((L) => {
@@ -435,9 +446,9 @@ export async function ligar({ login, recado, confirmar, pronto }) {
         }
         if (loja) { const s = sinc = sincronia({ F, loja, ocupado: () => salvando > 0 }); soltar.push(s.parar); }
       } catch (x) { if (fim) return; console.error("cópia local", x?.code || x); sinc = null; }
-      // Se o banco ainda não conhece os equipamentos, a tela fica vazia e o resto do sistema abre normalmente.
+      // Se o banco ainda não conhece equipamentos, notas ou quadros, a tela fica vazia e o resto do sistema abre normalmente.
       const novaTela = (k) => new Promise((ok) => soltar.push(F.onSnapshot(col(k), (s) => { trocar(k, s.docs.map((x) => ({ ...x.data(), id: x.id }))); ok(); }, (x) => { console.error(k, x.code); ok(); })));
-      const seguir = (k) => (k === "equipamentos" ? novaTela(k) : sinc ? sinc.ouvir(k, col(k), (L) => trocar(k, L), (x) => { if (!fim) falha(x); }) : ouvir(col(k), lista((L) => trocar(k, L))));
+      const seguir = (k) => (["equipamentos", "notas", "quadros"].includes(k) ? novaTela(k) : sinc ? sinc.ouvir(k, col(k), (L) => trocar(k, L), (x) => { if (!fim) falha(x); }) : ouvir(col(k), lista((L) => trocar(k, L))));
       await Promise.all([config, ...vejo.map(seguir), ouvir(col("membros"), lista((L) => { sess.membros = L; avisar(); })), ...(contaGaleria() ? [ouvir(casa ? C("galleries") : col("galerias"), lista((L) => trocar("galerias", L)))] : [])]);
       if (contaGaleria() && !vencida()) cofre.fechar().catch((x) => console.error("links", x.code));
       pronto(sai);

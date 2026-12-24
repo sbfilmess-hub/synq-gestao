@@ -98,7 +98,7 @@ service cloud.firestore {
     function ativa(e) { return empresaDe(e).status == 'ativa' && empresaDe(e).validade > request.time; }
     function gere(e) { return ehMembro(e) && papel(e) in ['dono', 'gestor']; }
     function daProducao(c) { return c in ['producao', 'agenda']; }
-    function colecaoValida(c) { return c in ['clientes', 'orcamentos', 'contratos', 'agenda', 'producao', 'parcelas', 'produtos', 'esteiras', 'documentos', 'modelos', 'config', 'galerias', 'equipamentos']; }
+    function colecaoValida(c) { return c in ['clientes', 'orcamentos', 'contratos', 'agenda', 'producao', 'parcelas', 'produtos', 'esteiras', 'documentos', 'modelos', 'config', 'galerias', 'equipamentos', 'notas', 'quadros', 'figuras']; }
 
     // Cadastro pelo site: e-mail confirmado, uma empresa por conta (o endereço dela é o da conta) e só para quem ainda não está em outra.
     function cadastroAberto() {
@@ -239,13 +239,13 @@ service cloud.firestore {
     // Links enviados ao cliente: assinatura e formulário. Só abre quem tem o código; ninguém lista.
     match /publicos/{token} {
       allow get: if resource == null || gere(resource.data.empresa)
-        || (resource.data.expira > request.time && (resource.data.status == 'aberto' || resource.data.tipo in ['assinatura', 'alteracao', 'avaliacao', 'questionario']));
+        || (resource.data.expira > request.time && (resource.data.status == 'aberto' || resource.data.tipo in ['assinatura', 'alteracao', 'avaliacao', 'questionario', 'quadro']));
       allow list: if false;
       allow create: if token.size() >= 24 && gere(request.resource.data.empresa) && ativa(request.resource.data.empresa)
-        && request.resource.data.status == 'aberto' && request.resource.data.tipo in ['assinatura', 'formulario', 'alteracao', 'avaliacao', 'questionario']
+        && request.resource.data.status == 'aberto' && request.resource.data.tipo in ['assinatura', 'formulario', 'alteracao', 'avaliacao', 'questionario', 'quadro']
         && request.resource.data.expira is timestamp && request.resource.data.expira < request.time + duration.value(3660, 'd') && !('resposta' in request.resource.data);
       // O cliente responde uma única vez e não muda mais nada.
-      allow update: if resource.data.status == 'aberto' && resource.data.expira > request.time
+      allow update: if resource.data.status == 'aberto' && resource.data.expira > request.time && resource.data.tipo != 'quadro'   // o quadro é só para ver
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resposta', 'respondido'])
         && request.resource.data.status == 'respondido' && request.resource.data.respondido == request.time
         && request.resource.data.resposta is map

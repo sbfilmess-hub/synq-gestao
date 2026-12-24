@@ -1,11 +1,12 @@
 // Chat que cadastra e altera pelos pedidos. Mostra o que vai mudar, salva quando a pessoa confirma e permite desfazer.
-import { h, gere, brl, cfg, sess, conta, hoje, norm, db, colunas, salvarCfg, funil, E, desfazer, DEMO } from "./nucleo.js?v=35";
-import { ic, bt, bi, janela, fechar, tentar, toast } from "./ui.js?v=35";
-import { ver } from "./fichas.js?v=35";
-import { gerarDoc } from "./fichas.js?v=35";
-import { ligarTelas, pedidoDe, entregar, informar, abrirTela } from "./entregas.js?v=35";
-import { ACEITA, ErroArq, lerArquivo } from "./arquivos.js?v=35";
-import { deTabela, deTexto, tipoArquivo, nomeEm, preparar, juntar, executar, regras, camposEm, nomeDe, valorDe, dataDe, mascarar, desmascarar } from "./pedidos.js?v=35";
+import { botaoVoz } from "./voz.js?v=36";
+import { h, gere, brl, cfg, sess, conta, hoje, norm, db, colunas, salvarCfg, funil, E, desfazer, DEMO } from "./nucleo.js?v=36";
+import { ic, bt, bi, janela, fechar, tentar, toast } from "./ui.js?v=36";
+import { ver } from "./fichas.js?v=36";
+import { gerarDoc } from "./fichas.js?v=36";
+import { ligarTelas, pedidoDe, entregar, informar, abrirTela } from "./entregas.js?v=36";
+import { ACEITA, ErroArq, lerArquivo } from "./arquivos.js?v=36";
+import { deTabela, deTexto, tipoArquivo, nomeEm, preparar, juntar, executar, regras, camposEm, nomeDe, valorDe, dataDe, mascarar, desmascarar } from "./pedidos.js?v=36";
 let falas = [], pend = null, dono0 = "", ultimo = "", espera = null, anexos = [], d = null, rol, ocupado = false, responder = () => null, semIA = "";
 export const ligarAssistente = (f, x) => { responder = f; ligarTelas({ ...x, fecha: (g) => { if (d?.open) fechar(d); g(); }, ir: (k) => { if (d?.open) fechar(d); location.hash = "#/" + k; } }); };
 const ligada = () => cfg.iaChat === true, limpar = () => { falas = []; pend = null; espera = null; anexos = []; ultimo = ""; semIA = ""; };
@@ -121,5 +122,5 @@ export function abrirAssistente(texto = "") {
   const t = h("textarea", { rows: 1, maxlength: 4000, "aria-label": "Seu pedido", placeholder: "Escreva ou cole aqui" }), cresce = () => { t.style.height = "auto"; t.style.height = Math.min(150, t.scrollHeight + 2) + "px"; }, vai = () => { const v = t.value; if ((!v.trim() && !anexos.length) || ocupado) return; t.value = ""; cresce(); enviar(v); };
   t.addEventListener("input", cresce); t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); vai(); } }); const arq = h("input", { type: "file", accept: ACEITA, multiple: true, hidden: true, onchange: () => { anexar(arq.files); arq.value = ""; t.focus(); } }); bxA = h("div", { class: "as-an" }); t.addEventListener("paste", (e) => { if (e.clipboardData?.files.length) { e.preventDefault(); anexar(e.clipboardData.files); } });
   rol = h("div", { class: "cvm", role: "log", "aria-label": "Conversa", tabindex: 0 }); est = h("div", { class: "as-s" });
-  d = janela("Peça ao SYNQ", est, rol, h("div", { class: "cvf" }, bxA, h("div", { class: "cve" }, arq, bi("anexo", "Enviar arquivo", () => arq.click(), "as-cl"), t, bi("enviar", "Enviar", vai, "cvs")), h("small", { class: "fraco" }, DEMO ? "Demonstração: nada é salvo de verdade." : "Confira sempre antes de confirmar."))); d.classList.add("as0"); estadoIA(); pintar(); pintaAnexo(); d.addEventListener("dragover", (e) => { e.preventDefault(); d.classList.add("solta"); }); d.addEventListener("dragleave", (e) => { if (!d.contains(e.relatedTarget)) d.classList.remove("solta"); }); d.addEventListener("drop", (e) => { e.preventDefault(); d.classList.remove("solta"); anexar(e.dataTransfer.files); }); d.addEventListener("close", () => { rol = null; est = null; }); if (texto) enviar(texto); if (innerWidth >= 700) t.focus();
+  d = janela("Peça ao SYNQ", est, rol, h("div", { class: "cvf" }, bxA, h("div", { class: "cve" }, arq, bi("anexo", "Enviar arquivo", () => arq.click(), "as-cl"), t, botaoVoz(t), bi("enviar", "Enviar", vai, "cvs")), h("small", { class: "fraco" }, DEMO ? "Demonstração: nada é salvo de verdade." : "Confira sempre antes de confirmar."))); d.classList.add("as0"); estadoIA(); pintar(); pintaAnexo(); d.addEventListener("dragover", (e) => { e.preventDefault(); d.classList.add("solta"); }); d.addEventListener("dragleave", (e) => { if (!d.contains(e.relatedTarget)) d.classList.remove("solta"); }); d.addEventListener("drop", (e) => { e.preventDefault(); d.classList.remove("solta"); anexar(e.dataTransfer.files); }); d.addEventListener("close", () => { rol = null; est = null; }); if (texto) enviar(texto); if (innerWidth >= 700) t.focus();
 }
