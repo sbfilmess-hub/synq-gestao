@@ -1,22 +1,23 @@
 // Formulários e fichas de detalhes.
-import { adiar, ultimoAdiamento } from "./adiar.js?v=36";
-import { avisarCliente } from "./avisocliente.js?v=36";
-import { mensagemCob, marcarCob } from "./regua.js?v=36";
-import { contas, quadroC, opcoesCob, meioDe } from "./encargos.js?v=36";
-import { nomeServ, quadroLink } from "./cobranca.js?v=36";
-import { publicos, $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, lixeira, restaurar, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, montarTexto, temEtiqueta, eventoDe, EVENTOS, perfilDe, PERFIS, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe, modelosDe, jeitoDe, prazoDe } from "./nucleo.js?v=36";
-import { RAMOS } from "./ramos.js?v=36";
-import { BASES } from "./contratos.js?v=36";
-import { camposLocal, colarDados, ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista, nomear, abrirJanela, menu, docFmt, docCerto, erroEm } from "./ui.js?v=36";
-import { papel, assinado, ilustrado } from "./papel.js?v=36";
-import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=36";
-import { verPedido } from "./pedido.js?v=36";
-import { secaoCliente } from "./portal.js?v=36";
-import { roteiroDe } from "./questionario.js?v=36";
-import { temposDe, passar } from "./cronometro.js?v=36";
-import { backupsDe } from "./backup.js?v=36";
-import { formContrato } from "./contrato.js?v=36";
-import { baixarPdf, imprimirDoc } from "./pdf.js?v=36";
+import { adiar, ultimoAdiamento } from "./adiar.js?v=37";
+import { avisarCliente } from "./avisocliente.js?v=37";
+import { mensagemCob, marcarCob } from "./regua.js?v=37";
+import { contas, quadroC, opcoesCob, meioDe } from "./encargos.js?v=37";
+import { nomeServ, quadroLink } from "./cobranca.js?v=37";
+import { publicos, $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, lixeira, restaurar, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, montarTexto, temEtiqueta, eventoDe, EVENTOS, perfilDe, PERFIS, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe, modelosDe, jeitoDe, prazoDe } from "./nucleo.js?v=37";
+import { RAMOS } from "./ramos.js?v=37";
+import { BASES } from "./contratos.js?v=37";
+import { camposLocal, colarDados, ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista, nomear, abrirJanela, menu, docFmt, docCerto, erroEm } from "./ui.js?v=37";
+import { papel, assinado, ilustrado } from "./papel.js?v=37";
+import { vesteA4, aparelhoDe } from "./capas.js?v=37";
+import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=37";
+import { verPedido } from "./pedido.js?v=37";
+import { secaoCliente } from "./portal.js?v=37";
+import { roteiroDe } from "./questionario.js?v=37";
+import { temposDe, passar } from "./cronometro.js?v=37";
+import { backupsDe } from "./backup.js?v=37";
+import { formContrato } from "./contrato.js?v=37";
+import { baixarPdf, imprimirDoc } from "./pdf.js?v=37";
 export { formContrato };
 
 /* ---------- fichas que se atualizam sozinhas ---------- */
@@ -228,16 +229,18 @@ function dadosDoc(ct) {
 }
 const EXTRAS = Object.fromEntries(Object.values(RAMOS).flatMap((r) => r.campos).map(([k, , ex]) => [k, ex]));
 export const EXEMPLO = (perfil, evento) => ({ ...EXTRAS, entrega: "00/00/0000", ...daEmpresa(perfil), evento, aniversariante: "Nome da aniversariante", nascimento: "00/00/0000", cliente: "Nome do cliente", documento: "000.000.000-00", telefone: "(00) 00000-0000", email: "cliente@example.com", endereco: "Rua, número, bairro, cidade", cliente2: evento === "15anos" ? "Nome do outro responsável" : "Nome de quem contrata junto", documento2: "000.000.000-00", telefone2: "(00) 00000-0000", numero: "001", trabalho: EVENTOS[evento] || "Evento", produtos: "Pacote completo", inclui: "- Tudo o que está escrito em “O que inclui”, no cadastro do produto\n- Um item por linha", data: "00/00/0000", horario: "16:00", local: "Local do evento", total: "R$ 0,00", forma: "Pix", parcelas: "Entrada: R$ 0,00", parcelas_lista: "- Entrada: R$ 0,00, vencimento em 00/00/0000", testemunha: "Nome da testemunha" });
-export const desenharDoc = (texto) => papel(texto, { empresa: cfg.empresa, logo: cfg.logo, fotos: cfg.fotosContrato, visual: cfg.visual });
+export const desenharDoc = (texto, titulo = "") => papel(texto, { empresa: cfg.empresa, logo: cfg.logo, fotos: cfg.fotosContrato, visual: cfg.visual, titulo });
+// A roupa do PDF: a mesma para contratos, propostas, recibos e relatórios.
+export const marcaPdf = (x = {}) => ({ empresa: cfg.empresa, documento: cfg.documento, logo: cfg.logo, fotos: cfg.fotosContrato, visual: cfg.visual, pdf: cfg.pdf, ...x });
 // O editor só é baixado quando alguém vai mexer em um contrato.
-const editor = () => import("./editor.js?v=36").catch((x) => { console.error(x); toast("Não consegui abrir o editor. Confira a internet."); });
+const editor = () => import("./editor.js?v=37").catch((x) => { console.error(x); toast("Não consegui abrir o editor. Confira a internet."); });
 export async function editarModelo(m = {}) {
   const ed = await editor(); if (!ed) return;
   const salvar = (x) => tentar(() => salvarReg("modelos", { ...(m.id && !m.base ? m : {}), nome: x.nome, texto: x.texto, guardadas: x.guardadas, meu: true }, m.id && !m.base ? m : null), "Modelo salvo. Vale para os próximos contratos.");
   if (!m.id) return ed.novoModelo(BASE(), salvar);
   // Primeira mudança em um contrato que veio pronto: os da empresa passam a existir, e este abre para editar.
   if (m.base) { if (!await tentar(criarBase)) return; m = db.modelos.find((y) => y.nome === m.nome) || m; }
-  let texto = m.texto || ""; if (ed.precisaOrganizar(texto)) { const { organizar } = await import("./clausulas.js?v=36"); texto = organizar(texto, m.nome); }
+  let texto = m.texto || ""; if (ed.precisaOrganizar(texto)) { const { organizar } = await import("./clausulas.js?v=37"); texto = organizar(texto, m.nome); }
   return ed.abrirEditor({ titulo: "Editar modelo", nome: m.nome, texto, guardadas: m.guardadas || [], original: originalDe(m.nome), salvar, menuExtra: [["Excluir modelo", "lixeira", (sai) => excluir("modelos", m, sai)]] });
 }
 async function editarDoc(x) {
@@ -296,7 +299,7 @@ function avisoDoc(x) {
 export function gerarDoc(ct, pre) { let d; const usar = async (m) => { const ja = db.documentos.find((y) => y.contrato === ct.numero && y.status === "Rascunho" && y.titulo === `${m.nome} · ${ct.cliente}`); if (ja) { if (d) fechar(d); return verDoc(ja.id); } const x = gerarDocDe(ct, m); if (await tentar(() => gravar([x]), "Documento criado como rascunho.")) { if (d) fechar(d); verDoc(x.reg.id); } }; let ps = pre ? modelos().filter((m) => norm(m.nome).includes(pre)) : []; const prontos = ps.filter((m) => !/\[(?:Cole|Descreva) aqui/.test(m.texto || "")); if (prontos.length) ps = prontos; const certo = ps.find((m) => m.nome === modeloDo(ct).nome); if (certo && BASES[jeitoDe(ct.tipo).modelo].nome === certo.nome) ps = [certo]; if (ps.length === 1) return usar(ps[0]); d = janela("Gerar documento", h("p", { class: "txt" }, "Escolha o modelo. Os dados do contrato entram sozinhos, e você revisa antes de enviar."), modelos().map((m) => h("button", { class: "linha", onclick: () => usar(m) }, m.nome, ic("dir")))); }
 export function verDoc(id) {
   return ficha("larga", (d) => { const x = db.documentos.find((y) => y.id === id); if (!x) return null; const st = (status, extra) => tentar(() => salvarReg("documentos", { ...x, status, ...extra }, x), "Situação atualizada.");
-    return [cab(d, x.titulo, x.contrato, seloDoc(x)), avisoDoc(x), desenharDoc(x.texto), x.status === "Rascunho" ? h("p", { class: "fraco" }, "Confira o texto. Depois de enviado, ele não muda mais.") : x.assinadoCliente ? h("section", {}, h("h3", {}, "Assinatura eletrônica"), figura(x.assinadoCliente.assinatura), dados(dado("Assinado por", x.assinadoCliente.nome), dado("CPF/CNPJ", docFmt(x.assinadoCliente.documento)), dado("Data e hora", new Date(x.assinadoCliente.quando).toLocaleString("pt-BR")), dado("Aparelho", (x.assinadoCliente.aparelho || "").slice(0, 80))), h("p", { class: "prova" }, "Código de verificação do texto: ", x.assinadoCliente.resumo)) : x.status === "Enviado" ? h("p", { class: "alerta calmo" }, x.token ? "Esperando o cliente assinar. A situação muda sozinha." : "Enviado por fora. Quando voltar assinado, marque no menu de três pontos.") : null, h("div", { class: "pe fixo pdoc" }, menu("", "pontos", x.status === "Rascunho" && ["Título e situação", "ajustes", () => abrir("documentos", x)], x.status === "Rascunho" && ["Já enviei por fora", "enviar", () => st("Enviado", { enviado: hoje() })], x.status === "Enviado" && ["Já voltou assinado", "ok", async () => { if (await perguntar("Marcar como assinado?", "Use quando o documento voltou assinado por fora. O link online deixa de ser acompanhado.", "Marcar")) { const k = x.token; if (await st("Assinado", { assinado: hoje(), token: "" }) && k) publicos.apagar(k).catch(() => {}); } }], ["Excluir documento", "lixeira", () => excluir("documentos", x)]),
+    return [cab(d, x.titulo, x.contrato, seloDoc(x)), avisoDoc(x), desenharDoc(x.texto, x.titulo), x.status === "Rascunho" ? h("p", { class: "fraco" }, "Confira o texto. Depois de enviado, ele não muda mais.") : x.assinadoCliente ? h("section", {}, h("h3", {}, "Assinatura eletrônica"), figura(x.assinadoCliente.assinatura), dados(dado("Assinado por", x.assinadoCliente.nome), dado("CPF/CNPJ", docFmt(x.assinadoCliente.documento)), dado("Data e hora", new Date(x.assinadoCliente.quando).toLocaleString("pt-BR")), dado("Aparelho", (x.assinadoCliente.aparelho || "").slice(0, 80))), h("p", { class: "prova" }, "Código de verificação do texto: ", x.assinadoCliente.resumo)) : x.status === "Enviado" ? h("p", { class: "alerta calmo" }, x.token ? "Esperando o cliente assinar. A situação muda sozinha." : "Enviado por fora. Quando voltar assinado, marque no menu de três pontos.") : null, h("div", { class: "pe fixo pdoc" }, menu("", "pontos", x.status === "Rascunho" && ["Título e situação", "ajustes", () => abrir("documentos", x)], x.status === "Rascunho" && ["Já enviei por fora", "enviar", () => st("Enviado", { enviado: hoje() })], x.status === "Enviado" && ["Já voltou assinado", "ok", async () => { if (await perguntar("Marcar como assinado?", "Use quando o documento voltou assinado por fora. O link online deixa de ser acompanhado.", "Marcar")) { const k = x.token; if (await st("Assinado", { assinado: hoje(), token: "" }) && k) publicos.apagar(k).catch(() => {}); } }], ["Excluir documento", "lixeira", () => excluir("documentos", x)]),
       x.status === "Rascunho" && bt("Editar cláusulas", () => editarDoc(x), "", "lapis"), bt("Baixar PDF", (e) => pdfDoc(e.currentTarget, x), "", "exportar"), bt("Imprimir", () => imprimirDoc(() => folhaDoc(x)), "", "imprimir"),
       x.status === "Rascunho" && bt("Enviar para assinar", () => enviarDoc(x), "p vai", "digitais"), x.status === "Enviado" && x.token && bt("Enviar link de novo", () => linkDoc(x), "p vai", "enviar"))]; });
 }
@@ -310,9 +313,12 @@ export const minhaAssinatura = () => new Promise((ok) => { const q = quadroAssin
 // O documento como folha: o texto, as assinaturas e, quando assinado, os dados que comprovam a assinatura.
 function folhaDoc(x) {
   const s = x.assinadoCliente, ass = h("div", { class: "assina" }, h("div", {}, figura(s?.assinatura), h("p", {}, s?.nome || x.cliente || "Contratante", h("small", {}, s ? `${docFmt(s.documento)} · ${new Date(s.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : "Contratante"))), h("div", {}, x.token || s ? figura(cfg.assinatura) : null, h("p", {}, cfg.empresa, h("small", {}, cfg.documento || "Contratada"))));
-  return [ilustrado(x.texto) ? assinado(desenharDoc(x.texto), ass) : h("div", { class: "papel" }, h("h1", {}, x.titulo), h("div", { class: "pre" }, x.texto), ass), s && h("p", { class: "prova" }, "Assinado por meio eletrônico. Código de verificação do texto: ", s.resumo)];
+  return vesteA4(assinado(desenharDoc(x.texto, x.titulo), ass)[0], mPdf(x));
 }
-export const pdfDoc = (b, x) => baixarPdf(b, () => folhaDoc(x), { titulo: x.titulo, autor: cfg.empresa, rodape: [cfg.empresa, x.contrato].filter(Boolean).join(" · ") });
+const fatosDe = (c) => (c ? [["Data", dia(c.data)], ["Horário", c.hora], ["Local", c.local], ["Valor", c.total ? brl(c.total) : ""]].filter((y) => y[1]) : []);
+const mPdf = (x) => { const s = x.assinadoCliente, [t, ...r] = String(x.titulo || "").split(" · "); const c = x.contrato && todos("contratos").find((k) => k.numero === x.contrato); return marcaPdf({ titulo: t, fatos: fatosDe(c), cliente: x.cliente || r.join(" · "), numero: x.contrato, resumoCab: x.cliente || t, prova: s && { nome: s.nome, documento: docFmt(s.documento), quando: new Date(s.quando).toLocaleString("pt-BR", { dateStyle: "long", timeStyle: "short" }), aparelho: aparelhoDe(s.aparelho), assinatura: s.assinatura, resumo: s.resumo } }); };
+export const pdfDoc = (b, x) => baixarPdf(b, () => folhaDoc(x), { titulo: x.titulo, autor: cfg.empresa, marca: mPdf(x) });
+export const exemploPdf = (x) => { const d = exemploDoc(), t = { ...d, cliente: "Nome do cliente", contrato: "0001" }; return { partes: () => vesteA4(assinado(papel(d.texto, { empresa: cfg.empresa, titulo: d.titulo, ...x }), h("div", { class: "assina" }, h("div", {}, h("p", {}, "Nome do cliente", h("small", {}, "Contratante"))), h("div", {}, figura(cfg.assinatura), h("p", {}, cfg.empresa, h("small", {}, cfg.documento || "Contratada")))))[0], { ...mPdf(t), ...x }), marca: { ...mPdf(t), ...x } }; };
 
 /* ---------- listas configuráveis ---------- */
 function gerir(tit, dica, chave, { final, fixos = [], usos = () => 0, renomear } = {}) {

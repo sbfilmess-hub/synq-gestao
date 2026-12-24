@@ -1,13 +1,14 @@
 // Aba Transcrição: lista, importação e a área de trabalho com player e texto.
-import { h, db, novoId, hoje, dia, salvarReg } from "./nucleo.js?v=36";
-import { ic, bt, bi, menu, toast, tentar, janela, fechar, cp } from "./ui.js?v=36";
-import { excluir } from "./fichas.js?v=36";
-import * as E from "./escuta.js?v=36";
-import { lerSozinho } from "./escuta-ia.js?v=36";
-import { semFigs } from "./cortes.js?v=36";
-import { PARTES, parte, zerar } from "./escutapartes.js?v=36";
-import { painelTexto, baixarT, apagaRealces } from "./escutatexto.js?v=36";
-import { origemDoDrive } from "./drive.js?v=36";
+import { horizonte } from "./ferramentas.js?v=37";
+import { h, db, novoId, hoje, dia, salvarReg } from "./nucleo.js?v=37";
+import { ic, bt, bi, menu, toast, tentar, janela, fechar, cp } from "./ui.js?v=37";
+import { excluir } from "./fichas.js?v=37";
+import * as E from "./escuta.js?v=37";
+import { lerSozinho } from "./escuta-ia.js?v=37";
+import { semFigs } from "./cortes.js?v=37";
+import { PARTES, parte, zerar } from "./escutapartes.js?v=37";
+import { painelTexto, baixarT, apagaRealces } from "./escutatexto.js?v=37";
+import { origemDoDrive } from "./drive.js?v=37";
 
 const IDIOMAS = { pt: "Português", en: "Inglês", es: "Espanhol", fr: "Francês", it: "Italiano", de: "Alemão", nl: "Holandês", pl: "Polonês", ja: "Japonês", ko: "Coreano", zh: "Chinês", ar: "Árabe", ru: "Russo", hi: "Hindi", auto: "Descobrir sozinho" };
 const QUALIDADE = { melhor: ["Melhor", "Acerta mesmo com música e conversa ao fundo. Na primeira vez baixa 1,6 GB, que ficam guardados neste navegador."], boa: ["Equilibrada", "Mais rápida e boa em áudio limpo. Na primeira vez baixa cerca de 375 MB."], leve: ["Leve", "Para computador antigo. Erra mais. Na primeira vez baixa cerca de 210 MB."] };
@@ -45,11 +46,12 @@ async function andar() {
 const cancelar = (j) => { if (j === rodando) j.corta.abort(); else { fila.splice(fila.indexOf(j), 1); redesenha(); } };
 
 /* ---------- lista ---------- */
-export function telaTranscricoes({ topo, vBusca, acha, vazio, desenhar }) {
+export function telaTranscricoes({ vBusca, acha, vazio, desenhar }) {
   redesenha = desenhar; const T = db.transcricoes.filter((x) => !x.tipo), V = T.filter((x) => acha({ nome: x.nome, cliente: x.cliente })).sort((a, b) => String(b.mudou || b.criado).localeCompare(String(a.mudou || a.criado))), nova = () => E.escolherMidia(true).then(importar).catch(aviso);
   const cx = h("div", { class: "tr-fila", "aria-live": "polite" }); pintaFila = () => cx.replaceChildren(...fila.map((j) => h("div", { class: "bloco tr-job" }, h("div", {}, h("b", {}, j.nome), h("small", {}, `${j.fase}${j.p > 0 && j.p < 1 ? ` ${Math.round(j.p * 100)}%` : ""}`), h("progress", { max: 1, value: j.p || 0, "aria-label": "Andamento" }), j.txt && h("p", { class: "fraco" }, j.txt)), bi("x", "Cancelar", () => cancelar(j))))); pintaFila();
-  const solta = { ondragover: (e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }, ondrop: async (e) => { e.preventDefault(); const I = [...e.dataTransfer.items].filter((i) => i.kind === "file").map((i) => [i.getAsFile(), i.getAsFileSystemHandle?.()]); importar(await Promise.all(I.map(async ([arq, a]) => ({ arq, alca: await a?.catch(() => null) })))).catch(aviso); } };
-  return [topo("transcricoes", "Transcrição", "Transforme a fala dos seus vídeos em texto, legenda, roteiro e corte.", T.length > 0 && vBusca("Buscar transcrição"), bt("Do Drive", doDrive, "v", "pasta"), bt("Nova transcrição", nova, "p", "mais")), cx,
+  const solta = {  ondragover: (e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }, ondrop: async (e) => { e.preventDefault(); const I = [...e.dataTransfer.items].filter((i) => i.kind === "file").map((i) => [i.getAsFile(), i.getAsFileSystemHandle?.()]); importar(await Promise.all(I.map(async ([arq, a]) => ({ arq, alca: await a?.catch(() => null) })))).catch(aviso); } };
+  const barra = h("div", { class: "hz-solta", ...solta, ondragenter: (e) => e.currentTarget.classList.add("sobre"), ondragleave: (e) => e.currentTarget.contains(e.relatedTarget) || e.currentTarget.classList.remove("sobre") }, h("span", {}, "Arraste um vídeo ou áudio"), bt("Do Drive", doDrive, "", "pasta"), bt("Escolher arquivo", nova, "p", "mais"));
+  return [horizonte("transcricoes", "Transcrição", "Transforme a fala dos seus vídeos em texto, legenda, roteiro e corte.", [["transcricoes", "Texto por pessoa"], ["notas", "Legenda"], ["quadros", "Roteiro"], ["cortar", "Cortes"]], barra, T.length > 0 && vBusca("Buscar transcrição")), cx,
     h("div", solta, V.length ? h("div", { class: "tr-ls" }, V.map((x) => h("article", { class: "tr-cd", "data-f": x.id }, h("button", { type: "button", class: "tr-ab", "aria-label": "Abrir " + x.nome, onclick: () => abrirT(x.id) }, x.capa ? h("img", { src: x.capa, alt: "" }) : ic("transcricoes")), h("footer", {}, h("div", {}, h("b", {}, x.nome), h("small", {}, `${x.cliente ? x.cliente + ", " : ""}${E.duraTxt(x.dur)}, ${x.pessoas} ${x.pessoas === 1 ? "voz" : "vozes"}, ${dia(x.criado)}`)), menu("", "pontos", ["Abrir", "olho", () => abrirT(x.id)], ["Nome e cliente", "lapis", () => renomear(x)], ["Excluir", "lixeira", () => excluir("transcricoes", x)])))))
       : T.length ? vazio("transcricoes", "Nenhuma transcrição encontrada", "Tente outra palavra.") : !fila.length && vazio("transcricoes", "Nenhuma transcrição ainda", "Escolha um vídeo ou áudio, ou arraste o arquivo para cá.", bt("Nova transcrição", nova, "p", "mais")))];
 }

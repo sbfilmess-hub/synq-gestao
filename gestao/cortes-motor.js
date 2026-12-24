@@ -1,6 +1,6 @@
 // Desenho e exportação dos cortes. A mesma função desenha a prévia e o arquivo final: o que aparece na tela é o que sai no vídeo.
-import { abrirMidia, acharPessoas, palEm } from "./escuta.js?v=36";
-import { somDe, em48 } from "./escuta-textos.js?v=36";
+import { abrirMidia, acharPessoas, palEm } from "./escuta.js?v=37";
+import { somDe, em48 } from "./escuta-textos.js?v=37";
 
 export const FORMATOS = { atual: ["Original", 0, 0], "16:9": ["Deitado", 1920, 1080], "9:16": ["Em pé", 1080, 1920], "1:1": ["Quadrado", 1080, 1080], "4:5": ["Retrato", 1080, 1350] };
 export const FONTES = ["Geist", "Poppins", "Montserrat", "Inter", "Roboto", "Oswald", "Anton", "Bebas Neue", "Archivo Black", "League Spartan", "Raleway", "Nunito", "Rubik", "Barlow Condensed", "Teko", "Space Grotesk", "DM Sans", "Playfair Display", "Cormorant Garamond", "Lora", "DM Serif Display", "Abril Fatface", "Cinzel", "Great Vibes", "Dancing Script", "Parisienne", "Caveat", "Permanent Marker", "Bangers", "Luckiest Guy", "Righteous", "Lobster", "Pacifico", "Special Elite", "Press Start 2P", "Titan One"];

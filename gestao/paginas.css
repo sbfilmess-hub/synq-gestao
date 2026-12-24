@@ -4,3 +4,5 @@ a:focus-visible{outline:2px solid var(--az);outline-offset:3px;border-radius:6px
 .synq{display:inline-flex;align-items:center;gap:10px;color:var(--ink)}.synq img{width:32px;height:32px}.synq svg{height:24px;aspect-ratio:386/50;fill:none;stroke:currentColor;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;overflow:visible}.synq path+path{stroke:var(--mut);stroke-width:4.2}
 
 @media(max-width:699px){header.p nav a,header.p>a,footer a{display:inline-flex;align-items:center;min-height:36px}}
+
+body{background:radial-gradient(70% 320px at 50% -80px,color-mix(in srgb,var(--az) 34%,transparent),transparent) no-repeat,var(--card)}h1{font-weight:300;letter-spacing:-.03em}

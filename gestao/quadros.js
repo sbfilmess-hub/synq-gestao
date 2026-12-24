@@ -1,8 +1,9 @@
 // Lista de quadros visuais, modelos prontos, imagens e link para o cliente.
-import { h, hoje, dia, db, cfg, gere, salvarReg, novoId, codigo, publicos, figuras, quadroPublico } from "./nucleo.js?v=36";
-import { ic, bt, bi, menu, tentar, toast, janela, fechar, campo, cp, copiar, lerFotoLeve } from "./ui.js?v=36";
-import { excluir } from "./fichas.js?v=36";
-import { abrirQuadro, itemNovo as I, ligaNova as L, mini } from "./quadro.js?v=36";
+import { horizonte } from "./ferramentas.js?v=37";
+import { h, hoje, dia, db, cfg, gere, salvarReg, novoId, codigo, publicos, figuras, quadroPublico } from "./nucleo.js?v=37";
+import { ic, bt, bi, menu, tentar, toast, janela, fechar, campo, cp, copiar, lerFotoLeve } from "./ui.js?v=37";
+import { excluir } from "./fichas.js?v=37";
+import { abrirQuadro, itemNovo as I, ligaNova as L, mini } from "./quadro.js?v=37";
 
 /* ---------- modelos ---------- */
 const mapa = () => {
@@ -58,9 +59,9 @@ function compartilhar(id) {
 }
 
 const arteM = (k) => { const q = MOD[k][2](); return h("div", { class: "qd-am" }, mini(q)); }, miniQ = new Map(), miniDe = (x) => { const c = miniQ.get(x.id); if (c && c.m === x.mudou) return c.s.cloneNode(true); const s = mini(x); miniQ.set(x.id, { m: x.mudou, s }); return s.cloneNode(true); };
-export function telaQuadros({ topo, vBusca, acha, vazio }) {
+export function telaQuadros({ vBusca, acha, vazio }) {
   const T = db.quadros, V = T.filter((x) => acha({ nome: x.nome })).sort((a, b) => String(b.mudou || "").localeCompare(String(a.mudou || "")));
-  return [topo("quadros", "Quadros visuais", "Junte referências, ligue ideias e apresente a sua direção.", T.length > 0 && vBusca("Buscar quadro"), bt("Novo quadro", () => criarQ(""), "p", "mais")),
+  return [horizonte("quadros", "Quadros visuais", "Junte referências, ligue ideias e apresente a sua direção.", [], T.length > 0 && vBusca("Buscar quadro"), bt("Novo quadro", () => criarQ(""), "p", "mais")),
     h("section", { class: "qd-ms" }, h("h2", {}, "Comece por um modelo"), h("div", {}, Object.entries(MOD).map(([k, [n, s]]) => h("button", { type: "button", class: "qd-md", onclick: () => criarQ(k) }, arteM(k), h("b", {}, n), h("small", {}, s))))),
     T.length > 0 && h("h2", { class: "qd-h2" }, "Seus quadros"),
     V.length ? h("div", { class: "qd-ls" }, V.map((x) => h("article", { class: "qd-cd", "data-f": x.id, "data-t": x.mudou || null }, h("button", { type: "button", class: "qd-ab", "aria-label": "Abrir " + x.nome, onclick: () => abrirQ(x.id) }, x.itens?.length ? miniDe(x) : h("span", { class: "qd-vz" }, ic("quadros"), "Quadro vazio")), h("footer", {}, h("div", {}, h("b", {}, x.nome), h("small", {}, [`${x.itens?.length || 0} ${x.itens?.length === 1 ? "item" : "itens"}`, x.mudou && dia(x.mudou.slice(0, 10)), x.link && "com link"].filter(Boolean).join(" · "))), menu("", "pontos", ["Abrir", "olho", () => abrirQ(x.id)], ["Renomear", "lapis", async () => { const n = await nomear(x.nome, "Renomear quadro", "Guardar"); if (n) tentar(() => salvarReg("quadros", { ...x, nome: n }, x), "Nome alterado."); }], ["Compartilhar", "compartilhar", () => compartilhar(x.id)], ["Duplicar", "copiar", () => tentar(() => salvarReg("quadros", { ...x, id: novoId(), nome: `${x.nome} (cópia)`.slice(0, 120), link: "", linkFigs: 0, criado: hoje() }), "Quadro duplicado.")], ["Mover para a lixeira", "lixeira", async () => { if (x.link) await tentar(() => fecharLink(x)); excluir("quadros", atual(x.id) || x); }])))))

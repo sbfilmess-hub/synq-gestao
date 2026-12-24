@@ -1,7 +1,7 @@
 // Multa, juros e adicional das cobranças, e por onde o cliente paga. A empresa define a regra geral e pode mudar em cada parcela.
 // O valor da parcela nunca muda: os acréscimos são calculados na hora de cobrar e entram no financeiro como uma receita à parte.
-import { h, brl, cfg, dias, dia, hoje, db, salvarReg, salvarCfg } from "./nucleo.js?v=36";
-import { bt, campo, cp, tentar, toast, cart, ic } from "./ui.js?v=36";
+import { h, brl, cfg, dias, dia, hoje, db, salvarReg, salvarCfg } from "./nucleo.js?v=37";
+import { bt, campo, cp, tentar, toast, cart, ic } from "./ui.js?v=37";
 export const cobAtiva = () => ["infinitepay", "mercadopago", "asaas"].includes(cfg.cobServ);
 export const meioDe = (p) => (cobAtiva() && (p?.cobMeio || cfg.cobMeio) !== "pix" ? "conta" : "pix");
 const c2 = (v) => Math.round((Number(v) || 0) * 100) / 100, num = (v, max) => Math.min(max, Math.max(0, Number(v) || 0));

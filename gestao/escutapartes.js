@@ -1,13 +1,13 @@
 // Partes da área de trabalho da transcrição: resumo, capítulos, emoções, momentos, roteiros e diagramas.
-import { h, gere, novoId, hoje, salvarReg } from "./nucleo.js?v=36";
-import { ic, bt, bi, menu, toast, janela, fechar, cp, copiar } from "./ui.js?v=36";
-import { ini, fim, txtS, nomeV, mmss, duraTxt } from "./escuta.js?v=36";
-import * as IA from "./escuta-ia.js?v=36";
-import { roteiros, zerarR } from "./roteiros.js?v=36";
-import { faixaC, textoC, reescrever } from "./historia.js?v=36";
-import { baixar, nomeLimpo } from "./escuta-textos.js?v=36";
-import { cortes, criarCorte } from "./cortes.js?v=36";
-import { itemNovo, ligaNova } from "./quadro.js?v=36";
+import { h, gere, cfg, sess, DEMO, novoId, hoje, salvarReg } from "./nucleo.js?v=37";
+import { ic, bt, bi, menu, toast, janela, fechar, cp, copiar } from "./ui.js?v=37";
+import { ini, fim, txtS, nomeV, mmss, duraTxt } from "./escuta.js?v=37";
+import * as IA from "./escuta-ia.js?v=37";
+import { roteiros, zerarR } from "./roteiros.js?v=37";
+import { faixaC, textoC, reescrever } from "./historia.js?v=37";
+import { baixar, nomeLimpo } from "./escuta-textos.js?v=37";
+import { cortes, criarCorte } from "./cortes.js?v=37";
+import { itemNovo, ligaNova } from "./quadro.js?v=37";
 
 export const PARTES = { resumo: ["Resumo", "analise"], texto: ["Transcrição", "transcricoes"], capitulos: ["Capítulos", "camadas"], emocoes: ["Emoções", "emocao"], momentos: ["Melhores momentos", "estrela"], roteiros: ["Roteiros", "notas"], diagramas: ["Diagramas", "mapa"], cortes: ["Cortes", "cortar"] };
 const sel = (L, v) => { const s = h("select", {}, L.map(([k, n]) => h("option", { value: k }, n))); s.value = v; return { el: s, in: s }; };
@@ -20,8 +20,9 @@ export function parte(k, X) { X.comIA = (m, e, f) => comIA(X, m, e, f); return {
 // O mesmo pedido por três caminhos: a leitura daqui, a IA do SYNQ ou a conta da própria empresa.
 export function comIA(X, modo, extra, usar) {
   const { C, aviso } = X, t = IA.pedido(C, modo, extra), r = h("textarea", { rows: 6, placeholder: "Cole aqui a resposta inteira" }); let d; const fim1 = async (j) => { await usar(j); fechar(d); X.volta(); };
-  const ia = gere() && bt("Usar a IA do SYNQ", async () => { ia.disabled = true; ia.textContent = "Lendo…"; try { await fim1(await IA.pedirIA(C, modo, extra)); } catch (e) { aviso(e); } ia.disabled = false; ia.textContent = "Usar a IA do SYNQ"; }, "p", "raio");
-  d = janela("Ler com IA", h("p", { class: "txt" }, "O texto da transcrição, com os nomes que aparecem nele, vai para a IA que você escolher. O vídeo não vai."), ia, h("h3", {}, "Ou use o seu ChatGPT ou Claude"), h("p", { class: "fraco" }, "Copie o pedido, cole na sua conta e traga a resposta para cá."), bt("Copiar o pedido", () => copiar(t, "Pedido copiado."), "v", "copiar"), cp("Resposta", { el: r, in: r }), h("div", { class: "pe" }, bt("Usar a resposta", () => { try { fim1(IA.lerJson(r.value)).catch(aviso); } catch (e) { aviso(e); } }, "p")));
+  const diz = h("p", { class: "alerta calmo", role: "status", hidden: true }), conta = (t) => { diz.textContent = t; diz.hidden = !t; };
+  const ia = gere() && bt("Usar a IA do SYNQ", async () => { conta(""); if (!DEMO && cfg.iaChat !== true) { if (sess.papel !== "dono") return conta("A IA ainda não foi ligada nesta empresa. Peça ao dono para ligar no botão Pedir, no alto da tela."); return (await import("./assistente.js?v=37")).ligarIA(() => ia.click()); } ia.disabled = true; ia.textContent = "Lendo…"; try { await fim1(await IA.pedirIA(C, modo, extra)); } catch (e) { conta(e.message); } ia.disabled = false; ia.textContent = "Usar a IA do SYNQ"; }, "p", "raio");
+  d = janela("Ler com IA", h("div", { class: "tr-ia" }, h("p", {}, "O texto da transcrição, com os nomes que aparecem nele, vai para a IA que você escolher. O vídeo não vai."), ia, diz, h("h3", {}, "Ou use o seu ChatGPT ou Claude"), h("p", { class: "fraco" }, "Copie o pedido, cole na sua conta e traga a resposta para cá."), bt("Copiar o pedido", () => copiar(t, "Pedido copiado."), "v", "copiar"), cp("Resposta", { el: r, in: r }), h("div", { class: "pe" }, bt("Usar a resposta", () => { try { fim1(IA.lerJson(r.value)).catch(aviso); } catch (e) { aviso(e); } }, "p"))));
 }
 const lerTudo = (X) => comIA(X, "analise", "", async (j) => { const N = IA.usarAnalise(X.C, j); for (const [a, b] of N) { const v = X.C.vozes.find((z) => z.nome === a); if (v) v.nome = b; } await X.salvar(); toast(N.length ? "Leitura pronta. Confira os nomes das pessoas." : "Leitura pronta.", "ok"); });
 const cartao = (X, c, ...mais) => { const [a, b] = faixaC(X.C, c); return h("article", { class: "tr-k" }, h("header", {}, bt(`${mmss(a)} a ${mmss(b)}`, () => X.tocar([[a, b]]), "v", "tocar"), h("h3", {}, c.t), typeof c.nota === "number" && h("b", { title: "Força do trecho, de 0 a 100" }, c.nota)), c.wa != null && h("blockquote", {}, textoC(X.C, c).map((z) => h("p", {}, z.t))), c.r && h("p", {}, c.r), mais, h("div", { class: "tr-a" }, bt("Criar corte", () => criarCorte(X, c.t, a, b), "v", "cortar"), X.C.roteiros.length > 0 && bt("Pôr no roteiro", () => porNoRoteiro(X, c), "v", "notas"))); };

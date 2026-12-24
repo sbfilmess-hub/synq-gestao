@@ -1,7 +1,8 @@
 // Backup dos cartões: a tela. Quem copia e confere é o copiador.js.
-import { h, db, hoje, dia, dias, sess, ehFinal, mostra, salvarReg } from "./nucleo.js?v=36";
-import { ic, bt, bi, selo, campo, cp, toast, copiar as copiarTexto, perguntar, janela, secao } from "./ui.js?v=36";
-import { copiar, nomePasta, Parou } from "./copiador.js?v=36";
+import { horizonte } from "./ferramentas.js?v=37";
+import { h, db, hoje, dia, dias, sess, ehFinal, mostra, salvarReg } from "./nucleo.js?v=37";
+import { ic, bt, bi, selo, campo, cp, toast, copiar as copiarTexto, perguntar, janela, secao } from "./ui.js?v=37";
+import { copiar, nomePasta, Parou } from "./copiador.js?v=37";
 const pode = () => "showDirectoryPicker" in window && isSecureContext;
 const tam = (b) => { const U = ["B", "KB", "MB", "GB", "TB"]; let i = 0; while (b >= 1000 && i < 4) { b /= 1000; i++; } return `${b.toLocaleString("pt-BR", { maximumFractionDigits: b < 10 && i > 1 ? 1 : 0 })} ${U[i]}`; };
 const falta = (s) => (s < 60 ? "menos de 1 minuto" : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)}h${String(Math.round(s % 3600 / 60)).padStart(2, "0")}`);
@@ -59,9 +60,9 @@ function corpo() {
   ].filter(Boolean);
 }
 const pinta = () => caixa?.replaceChildren(...corpo());
-let vista0 = "";
-export function telaBackup({ topo }) {
+let vista0 = ""; const MARCAS = [["copiar", "Vários discos de uma vez"], ["ok", "Cada arquivo conferido"], ["escudo", "Nada sai do computador"]];
+export function telaBackup() {
   // A tela inteira é redesenhada quando chega dado novo: a caixa é sempre a mesma, para não perder o andamento nem o que foi digitado.
   const k = minhas().map((t) => t.id + t.titulo).join(); if (!caixa) { caixa = h("div", { class: "bk" }); pinta(); } else if (k !== vista0 && !S.roda && !caixa.contains(document.activeElement)) pinta(); vista0 = k;
-  return [topo("backup", "Backup dos cartões", "Copie o cartão para vários discos e confira cada arquivo."), caixa];
+  return [horizonte("backup", "Backup dos cartões", "Copie o cartão para vários discos e confira cada arquivo.", MARCAS), caixa];
 }

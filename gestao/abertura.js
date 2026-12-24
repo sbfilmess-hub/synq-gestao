@@ -1,7 +1,7 @@
 // Abertura do sistema: a marca se desenha, espera um instante e dá lugar à tela, que entra por partes.
 // A versão inteira aparece uma vez por visita. Ao recarregar a página, só um respiro rápido. Um toque pula.
-import { h } from "./nucleo.js?v=36";
-import { parado } from "./ui.js?v=36";
+import { h } from "./nucleo.js?v=37";
+import { parado } from "./ui.js?v=37";
 const VISTA = "gestao-abertura", CURVA = "cubic-bezier(.2,.8,.2,1)";
 export function abertura(marca, { sempre = false } = {}) {
   document.querySelector(".abre0")?.remove(); if (parado() || document.hidden) return;

@@ -1,4 +1,4 @@
-import { exemplosQ } from "./quadros.js?v=36";
+import { exemplosQ } from "./quadros.js?v=37";
 // Dados inventados para a demonstração. As datas andam com o dia de hoje: os primeiros trabalhos ainda vão acontecer, os do meio estão em edição e os últimos já foram entregues.
 const PEDIDO = "demonstracaoPedidoAlteracao01", NOTA = "demonstracaoPedirAvaliacao01", ASSINA = "demonstracaoAssinarContrato0", ASSINA2 = "demonstracaoAssinarContrato2", AREA = "demonstracaoAreaDoCliente000", AREA2 = "demonstracaoAreaDoCliente005", AREA3 = "demonstracaoAreaDoCliente004", CENAS = ["", "danca", "campo", "por-do-sol"], casal = (a) => new URL(`img/casal/${a}`, location.href.split(/[?#]/)[0]).href;
 export default ({ hoje: H, somaMeses: M, somaDias: D, linhaPedido }) => {

@@ -1,6 +1,6 @@
 // O papel do contrato: transforma o texto do documento numa folha limpa, com capa, resumo e cláusulas numeradas. O texto continua simples, e é ele que o cliente assina.
 // Só entra texto na página (nunca HTML), então o que vier de um formulário não vira código.
-import { h } from "./nucleo.js?v=36";
+import { h } from "./nucleo.js?v=37";
 import { vesteFolha, contatos, logotipo } from "../visual.js?v=68";
 // Os nomes continuam valendo para os modelos que as empresas já escreveram. O papel hoje não desenha ícones: a leitura é por número e título.
 export const ICONES = ["pessoa", "empresa", "camera", "data", "hora", "local", "festa", "play", "drone", "flor", "tela", "moeda", "dinheiro", "calendario", "alerta", "nuvem", "filme", "arquivo", "globo", "escudo", "carta", "balanca", "assinatura", "talher", "equipe", "microfone", "musica", "laser", "celular", "nao", "sim", "foto", "carro", "troca", "porcento", "lista"];
@@ -11,7 +11,7 @@ export const ilustrado = (t) => /^\s*(?:\[\w+\] ?)*# \S/.test(t || "");
 // Logotipo com as cores dele. Só o branco sem fundo escurece, porque sumiria na folha.
 const marca = (o) => logotipo(o.logo, o.empresa, "") || h("strong", {}, o.empresa || "");
 export function papel(texto, o = {}) {
-  if (!ilustrado(texto)) return h("div", { class: "papel" }, texto || "Documento sem texto.");
+  if (!ilustrado(texto)) return String(texto || "").trim() ? cru(texto, o) : h("div", { class: "papel" }, "Documento sem texto.");
   const fotos = (o.fotos || []).filter((x) => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(x?.src || "")), foto1 = (n, cl) => fotos[n] && h("img", { class: cl, src: fotos[n].src, alt: "", style: `object-position:50% ${Math.min(100, Math.max(0, Number(fotos[n].y ?? 45) || 0))}%` }), faixa1 = (n) => foto1(n, "faixa0");
   const cx = h("article", { class: "papel ctr" }), V = vesteFolha(cx, o.visual), L = String(texto).replace(/\r/g, "").trim().split("\n"); let sec = cx, gr = null, ul = null, i = 0, partes = 0;
   const solta = () => { gr = ul = null; }, PAR = /^([^:?*.;]{2,26}[:?])\s+(.+)$/, limpo = (x) => x.replace(/\*\*/g, "");
@@ -40,10 +40,32 @@ export function papel(texto, o = {}) {
   return cx;
 }
 
+// Contrato que a empresa colou ou escreveu sem marcação: nenhuma palavra muda, só ganha títulos, itens e fichas.
+const CLA = /^(cl[áa]usula\s+(?:\d+|[a-zà-ú]+(?:\s+(?:primeira|segunda|terceira|quarta|quinta|sexta|s[ée]tima|oitava|nona))?)\s?[ªºa]?)\.?(?:\s*[-–—:.)]+\s*(.*)|\s+((?:do|da|dos|das|de)\s.*)|\s*)$/i;
+const frase1 = (s) => { s = s.trim(); return s && s === s.toUpperCase() ? s[0] + s.slice(1).toLowerCase() : s; };
+function cru(texto, o) {
+  const cx = h("article", { class: "papel ctr cru1" }), V = vesteFolha(cx, o.visual), L = String(texto).replace(/\r/g, "").split("\n").map((x) => x.trim()), temCl = L.some((x) => CLA.test(x)); let i = L.findIndex(Boolean), sec = null, gr = null, ul = null, dentro = false;
+  const solta = () => { gr = ul = null; }, parte = () => sec || (cx.append(sec = h("section", { class: "parte" })), sec), maiusc = (x) => x.length > 3 && x.length < 74 && x === x.toUpperCase() && /[A-ZÀ-Ú]{3}/.test(x) && !/[:;]|\d{3}/.test(x), [tt, ...rs] = String(o.titulo || "").split(" · ");
+  let tipo = tt || ""; if (/^(contrato|termo|proposta|acordo|instrumento|aditivo)\b/i.test(L[i] || "") && L[i].length < 90 && !/[:;]/.test(L[i])) { tipo = frase1(L[i]); i++; }
+  if (tipo) cx.append(h("header", { class: "capa1" }, h("div", {}, h("div", { class: "marca9" }, marca(o)), h("h1", {}, rs.length ? [h("b", {}, rs.join(" · ")), " ", h("span", {}, tipo)] : h("b", {}, tipo)))));
+  for (; i < L.length; i++) {
+    const t = L[i]; let m; if (!t) { solta(); continue; }
+    if ((m = t.match(CLA))) { solta(); dentro = true; const r = m[2] || m[3] || "", longo = r.length > 90; parte().append(h("h3", {}, h("small", {}, frase1(m[1])), !longo && r && [" ", frase1(r)])); if (longo) sec.append(h("p", {}, forte(r))); continue; }
+    if (maiusc(t)) { solta(); if (temCl && dentro) { parte().append(h("h3", {}, frase1(t))); continue; } cx.append(sec = h("section", { class: "parte" }, h("h2", {}, frase1(t)))); continue; }
+    if (!temCl && (m = t.match(/^(\d{1,2})\s*[.)ªº–-]+\s*([^\d.][^.;:]{2,70})$/))) { solta(); dentro = true; parte().append(h("h3", {}, h("small", {}, m[1]), " ", frase1(m[2]))); continue; }
+    if ((m = t.match(/^(\d{1,2}(?:\.\d{1,2})+|§\s*\d+[ºo°]?|[a-z]\)|[IVX]{1,5}\s*[-–)])\s*[.:–-]*\s+(.+)$/))) { ul = null; if (!gr) parte().append(gr = h("div", { class: "gr1" })); gr.append(h("div", { class: "it" }, h("b", { class: "num" }, m[1]), " ", h("div", {}, h("p", {}, linha(m[2]))))); continue; }
+    if ((m = t.match(/^[-•*✓]\s*(.+)$/))) { gr = null; if (!ul) parte().append(ul = h("ul", { class: "quadro1" })); ul.append(h("li", {}, linha(m[1]))); continue; }
+    if ((m = t.match(/^([^:?*.;]{2,30}):\s+(.+)$/)) && !dentro && m[2].length < 170) { ul = null; if (!gr?.classList.contains("gfic")) parte().append(gr = h("div", { class: "gr1 gfic" })); gr.append(h("div", { class: "it ficha9" }, h("p", { class: "fic" }, h("span", {}, frase1(m[1])), " ", h("b", {}, m[2])))); continue; }
+    solta(); parte().append(h("p", {}, linha(t)));
+  }
+  if (V.frase || V.site || V.insta) cx.append(h("footer", { class: "rodp" }, V.frase && h("p", {}, V.frase), h("p", {}, contatos(V).map((x) => h("span", {}, x[0]))))); return cx;
+}
+
 // Assinaturas presas ao fecho do contrato, para nunca caírem sozinhas numa folha.
 export function assinado(doc, assinaturas) {
-  const ult = doc.classList.contains("ctr") && [...doc.querySelectorAll(".parte > p")].pop(); if (!ult) return [doc, assinaturas];
-  let ini = ult; for (let e = ult, n = 0; e && n < 5; e = e.previousElementSibling, n++) if (e.localName === "h3") { ini = e; break; } else if (e.matches(".faixa0")) break;
+  if (!doc.classList.contains("ctr")) return [doc, assinaturas]; const S = [...doc.querySelectorAll(".parte")].pop(), ult = S?.lastElementChild; if (!ult) { doc.append(h("section", { class: "parte" }, assinaturas)); return [doc]; }
+  let ini = ult; for (let e = ult, n = 0; e && n < 5; e = e.previousElementSibling, n++) if (e.localName === "h3") { ini = e; break; } else if (e.matches(".faixa0,h2")) break;
+  if (ini.matches(".gr1,.quadro1") || ini.offsetHeight > 500) { S.append(h("div", { class: "fecho" }, assinaturas)); return [doc]; }
   const L = []; for (let e = ini; e; e = e.nextElementSibling) L.push(e); const cx = h("div", { class: "fecho" }); ini.before(cx); cx.append(...L, assinaturas); return [doc];
 }
 

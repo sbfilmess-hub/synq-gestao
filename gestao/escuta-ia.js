@@ -1,8 +1,8 @@
 // Leitura da transcrição: capítulos, emoções, melhores momentos, roteiros e tradução.
 // Três caminhos: a leitura automática (feita aqui, sempre disponível), a IA do SYNQ e o ChatGPT ou Claude da própria empresa.
-import { DEMO, meuToken } from "./nucleo.js?v=36";
-import { destaques, tituloDe, palavras } from "./historia.js?v=36";
-import { ini, fim, txtS, mmss, nomeV } from "./escuta.js?v=36";
+import { DEMO, meuToken } from "./nucleo.js?v=37";
+import { destaques, tituloDe, palavras } from "./historia.js?v=37";
+import { ini, fim, txtS, mmss, nomeV } from "./escuta.js?v=37";
 
 export const EMO = { Amor: ["#e0457b", "amo |amor|minha vida|minha casa|eu te |apaixon|para sempre|pra sempre|do meu lado|ao meu lado|coração"], Gratidão: ["#2b7bd6", "obrigad|agrade|grato|grata|gratidão|segurar a minha mão|segurou a minha|apoio|ajudou|me ensin"], Carinho: ["#2f9e6e", "cuid|abraç|beij|carinh|colo|juntos|companheir|querid"], Alegria: ["#e0a012", "feliz|felicidade|alegr|celebr|festa|brinde|parabéns|viva |comemor"], Humor: ["#e2711d", "cachorro|bolo|torta|engraçad|piada|kkk|rindo|risad|rir |desculpas para|esqueci até|não ia contar"], Saudade: ["#6b6fc9", "saudade|lembro|infância|quando eu era|faz falta|não está mais|faleceu|partiu|avô|avó|memória"], Emoção: ["#b0417a", "chor|lágrima|emocion|doente|difícil|difíceis|perd|hospital|medo|sofr|a coisa mais bonita"], Confiança: ["#1f8a8a", "promet|confi|certeza|acredit|sempre vou|vou estar|palavra de"], Reflexão: ["#6a5a86", "não é |é escolher|aprendi|entendi|percebi|na vida|o que importa|significa|verdade é"], Surpresa: ["#a23bc4", "de repente|nunca imagin|surpres|do nada|não acreditei|inesperad"], Orgulho: ["#8a6d1f", "orgulh|conquist|trabalharam|consegui|vitória|venc|superou"] };
 const E1 = Object.entries(EMO).map(([n, [, k]]) => [n, k.split("|")]); export const corE = (n) => EMO[n]?.[0] || "#7c7488";
@@ -71,7 +71,7 @@ export function usarTraducao(C, l, j) { const T = j.t && typeof j.t === "object"
 export async function pedirIA(C, modo, extra = "") {
   if (DEMO) throw Object.assign(new Error("Na demonstração, use a leitura automática ou o seu ChatGPT ou Claude."), { code: "demo" }); const T = linhas(C); if (T.length > 60000) throw Object.assign(new Error("Este arquivo é longo demais para a IA grátis do SYNQ. Use o seu ChatGPT ou Claude, que aceita o texto inteiro."), { code: "longo" });
   const r = await fetch("/ia/falas", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + await meuToken() }, body: JSON.stringify({ modo, extra: extra.slice(0, 1200), texto: T }) }), j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(r.status === 429 ? "A cota grátis de hoje acabou. Use o seu ChatGPT ou Claude, ou tente amanhã." : r.status === 403 ? "A IA está desligada. O dono liga em Configurações, no chat com IA." : "A IA do SYNQ não respondeu. Use o seu ChatGPT ou Claude, ou tente de novo."), { code: r.status }); return lerJson(j.texto);
+  if (!r.ok) throw Object.assign(new Error(r.status === 429 ? "A cota grátis de hoje acabou. Use o seu ChatGPT ou Claude, ou tente amanhã." : r.status === 403 ? "A IA está desligada nesta empresa. O dono liga no botão Pedir, no alto da tela." : r.status === 503 ? "A IA do SYNQ está fora do ar agora. Use o seu ChatGPT ou Claude aqui embaixo: é o mesmo pedido, e a leitura automática continua valendo." : "A IA do SYNQ não conseguiu ler desta vez. Tente de novo ou use o seu ChatGPT ou Claude."), { code: r.status }); return lerJson(j.texto);
 }
 
 /* ---------- tradução no próprio navegador ---------- */
