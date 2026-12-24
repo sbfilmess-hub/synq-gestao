@@ -123,7 +123,7 @@ const PERG = {
   responder: ["Quem espera resposta?", /respo|or[cç]amento|contato|quente|lead|falar/, () => { const P = { Quente: 0, Morno: 1, "": 2, Frio: 3 }, L = db.orcamentos.filter((o) => proximoContato(o)?.vencido).sort((a, b) => P[a.temperatura || ""] - P[b.temperatura || ""]); return [L.length ? `${L.length} ${L.length === 1 ? "pessoa espera" : "pessoas esperam"} seu contato, ${brl(soma(L))} em orçamentos.` : "Ninguém esperando resposta.", L.map((o) => linhaP(o.cliente, [o.tipo, o.temperatura].filter(Boolean).join(", "), () => ver("orcamentos", o), o.valor ? brl(o.valor) : ""))]; }],
 };
 ligarAssistente((k, t) => (k ? PERG[k]?.[2]() : Object.keys(PERG).find((y) => PERG[y][1].test(t))), { exportar: (ent, L) => exportar(ent, L), eventos: () => eventos() });
-const PEDE = /\b(cadastr|cri[ae]|adicion|lanc[ae]|registr|agend[ae]|marc[aeq]|mud[ae]|troc|alter|pass[ae]|coloc|corrig|remarc|apag|exclu|remov|pagou|recebi|fechou|gastei|paguei)/;
+const PEDE = /\b(anot|lembrete|cadastr|cri[ae]|adicion|lanc[ae]|registr|agend[ae]|marc[aeq]|mud[ae]|troc|alter|pass[ae]|coloc|corrig|remarc|apag|exclu|remov|pagou|recebi|fechou|gastei|paguei)/;
 function perguntas() {
   const k = vista.perg, r = k && PERG[k]?.[2](), tudo = vista.pergT, ir = (x) => { vista.perg = vista.perg === x ? "" : x; vista.pergT = false; desenhar(); }, q = h("input", { type: "text", placeholder: "Pergunte ou peça: marca reunião com a Ana sexta às 15h", "aria-label": "Pergunte ou peça algo", maxlength: 600, autocomplete: "off" });
   const vai = (e) => { e.preventDefault(); const t = norm(q.value); if (!t) return abrirAssistente(); if ((PEDE.test(t) && !/\?/.test(q.value)) || pedidoDe(q.value.trim())) return abrirAssistente(q.value.trim()); const x = Object.keys(PERG).find((y) => PERG[y][1].test(t)); if (x) { vista.perg = ""; return ir(x); } buscaGeral(q.value.trim()); };
@@ -433,7 +433,18 @@ function importar(ent) { const a = h("input", { type: "file", accept: ".csv,.jso
 /* ---------- casca ---------- */
 // No computador, o menu pode ficar só com os ícones. A escolha fica guardada neste aparelho.
 const CURTO = "gestao-menu-curto"; try { document.documentElement.classList.toggle("curto", localStorage.getItem(CURTO) === "1"); } catch {}
-const recolher = () => { const c = document.documentElement.classList.toggle("curto"); try { localStorage.setItem(CURTO, c ? "1" : "0"); } catch {} };
+// Menu recolhido: abre por cima da tela enquanto o mouse está nele, sem empurrar o conteúdo. O item sob o mouse não sai do lugar.
+let espia = 0;
+const espiar = (abre) => { clearTimeout(espia); espia = setTimeout(() => {
+  const L = $(".lado"); if (!L || L.classList.contains("abre") === abre || (abre && !estreito())) return;
+  let a = L.querySelector("a:hover") || L.querySelector("a.on"), y = a?.getBoundingClientRect().top; L.classList.toggle("abre", abre);
+  while (a && !a.offsetHeight) a = a.previousElementSibling; if (y != null && a) L.scrollTop += a.getBoundingClientRect().top - y;
+}, abre ? 90 : 160); };
+const estreito = () => innerWidth > 760 && (innerWidth <= 1100 || document.documentElement.classList.contains("curto"));
+document.addEventListener("pointerover", (e) => { if (e.pointerType !== "mouse") return; const d = !!e.target.closest?.(".lado"), L = $(".lado"); if (d || L?.classList.contains("abre")) espiar(d); });
+document.documentElement.addEventListener("pointerleave", () => espiar(false));
+document.addEventListener("focusin", (e) => { const d = e.target.matches?.(".lado :focus-visible"); if (d) espiar(true); else if (!e.target.closest?.(".lado")) espiar(false); });
+const recolher = () => { clearTimeout(espia); $(".lado")?.classList.remove("abre"); const c = document.documentElement.classList.toggle("curto"); try { localStorage.setItem(CURTO, c ? "1" : "0"); } catch {} };
 const T = { suporte: () => telaSuporte({ topo, onde: () => antesS, email: escrever("Suporte") }), assinantes, inicio, orcamentos, contratos, agenda, clientes, esteiras, vendas, financas, parcelas, analise, producao, produtos, equipamentos: () => telaEquipamentos({ topo, vBusca, vExp, acha, vista, desenhar, conta, vazio }), backup: () => telaBackup({ topo }), notas: () => telaNotas({ topo, vBusca, acha, vazio, desenhar }), reunioes: () => telaReunioes({ topo, abas, vista, vazio, irAj, vBusca, acha }), prazos: () => telaPrazos({ topo, abas, vista, vazio, vBusca, acha, conta, colunas }), horas: () => telaHoras({ topo, abas, vista, vazio, baixar }), quadros: () => telaQuadros({ topo, vBusca, acha, vazio }), digitais, galerias, avaliacoes: () => telaAvaliacoes(topo, kpis, bloco), lixeira: telaLixeira, ajustes };
 const MENU = [["inicio", "Início"], "Comercial", ["orcamentos", "Orçamentos"], ["contratos", "Contratos fechados"], ["agenda", "Agenda"], ["reunioes", "Reuniões"], ["clientes", "Clientes"], ["esteiras", "Esteira de produtos"], ["vendas", "Análise de vendas"], "Financeiro", ["financas", "Minhas finanças"], ["parcelas", "Minhas parcelas"], ["analise", "Análise financeira"], "Produção", ["producao", "Produção"], ["prazos", "Entregas"], ["horas", "Horas da equipe"], ["quadros", "Quadros visuais"], ["backup", "Backup dos cartões"], ["galerias", "Galerias"], ["avaliacoes", "Avaliações"], "Empresa", ["produtos", "Produtos"], ["equipamentos", "Equipamentos"], ["digitais", "Contratos digitais"], ["notas", "Notas"], "Sistema", ["lixeira", "Lixeira"], ["ajustes", "Configurações"], ["suporte", "Suporte"]];
 // Menu do celular: gaveta na lateral. Fecha ao tocar fora, escolher uma tela, apertar Esc ou arrastar (gestos.js).

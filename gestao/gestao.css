@@ -797,3 +797,6 @@ input[type=checkbox][role=switch]{width:40px;height:24px;flex:none;border:0;bord
 .faixag{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--lin);border-radius:18px;background:var(--card);font-size:14.5px}.faixag>.ic{color:var(--az)}.faixag .bt{margin-left:auto}
 .nota0{grid-template-columns:minmax(0,1fr)}.nota0>div{flex-wrap:wrap}
 @media(max-width:760px){.abas{overflow-x:auto;scrollbar-width:none;max-width:100%}.abas>*{flex:none}.linha>.dir{flex-wrap:wrap;max-width:100%}.nt-c button{width:32px;height:40px}}
+/* menu recolhido que abre com o mouse */
+@media(min-width:761px){.lado{transition:width .26s var(--curva),box-shadow .26s}.lado a span{white-space:nowrap}html .lado.abre{width:242px;padding:0 10px 14px;z-index:30;box-shadow:0 24px 70px -20px rgba(40,20,80,.45)}html .lado.abre a{padding:7px 12px;justify-content:flex-start}html .lado.abre a span{display:inline;animation:surge .2s .05s backwards}html .lado.abre .grupo{display:flex}html .lado.abre .grupo span{display:inline}html .lado.abre .grupo+a{margin-top:0}html .lado.abre .marca{padding:0 8px;justify-content:flex-start}html .lado.abre .synq .nm{display:block}html .lado.abre a em{position:static}html .lado.abre a.guar{display:none}}
+@media(min-width:761px) and (max-width:1100px){.lado:not(.abre) .grupo{display:none}}

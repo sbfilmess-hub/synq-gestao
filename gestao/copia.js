@@ -1,6 +1,6 @@
 // Cópia de segurança: uma por dia, no Google Drive da própria empresa, com volta pelo próprio sistema.
 // A volta nunca apaga nada: traz o que falta e, só se a pessoa marcar, o que mudou.
-import { DEMO, h, hoje, somaDias, E, ENTS, cfg, db, todos, sess, gere, vencida, salvarCfg, gravar, novo as op } from "./nucleo.js?v=36";
+import { DEMO, h, hoje, somaDias, E, ENTS, cfg, db, todos, sess, gere, vencida, salvarCfg, figuras, figsDe, gravar, novo as op } from "./nucleo.js?v=36";
 import { bt, selo, toast, fechar, janela } from "./ui.js?v=36";
 import { driveQuieto, ensureDriveToken, listarCopias, lerCopia, guardarCopia, fmtBytes } from "./drive.js?v=36";
 import { drive, pedirDrive } from "./galeria.js?v=36";
@@ -41,7 +41,7 @@ export function abrirPacote(texto) {
   const D = x?.dados || x; if (!D || !ENTS.some((k) => Array.isArray(D[k]))) throw new Error("Este arquivo não é uma cópia do sistema.");
   if (x.empresa?.id && x.empresa.id !== sess.empresa?.id) throw new Error("Esta cópia é de outra empresa.");
   const config = x.config && typeof x.config === "object" && !Array.isArray(x.config) ? Object.fromEntries(Object.entries(x.config).filter(([k, v]) => !FORA.includes(k) && Object.hasOwn(cfg, k) && typeof v === typeof cfg[k] && Array.isArray(v) === Array.isArray(cfg[k]))) : null;
-  return { feita: x.feita || "", config, dados: Object.fromEntries(ENTS.map((k) => [k, (Array.isArray(D[k]) ? D[k] : []).filter((r) => r && typeof r === "object" && /^[\w-]{1,80}$/.test(r.id))])) };
+  return { feita: x.feita || "", figs: Object.fromEntries(Object.entries(x.figuras && typeof x.figuras === "object" ? x.figuras : {}).filter(([k, v]) => /^[\w-]{1,80}$/.test(k) && typeof v === "string" && /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(v) && v.length < 5e5)), config, dados: Object.fromEntries(ENTS.map((k) => [k, (Array.isArray(D[k]) ? D[k] : []).filter((r) => r && typeof r === "object" && /^[\w-]{1,80}$/.test(r.id))])) };
 }
 export function comparar(p) {
   const falta = [], mudou = [], porEnt = {};
@@ -53,13 +53,15 @@ function conferir(texto) {
   const c = comparar(p), marca = (t, s) => { const i = h("input", { type: "checkbox" }); return [i, h("label", { class: "sim" }, i, h("span", {}, t, h("small", {}, s)))]; };
   const [m, lm] = marca(` Voltar também ${c.mudou.length === 1 ? "o item que mudou" : `os ${c.mudou.length} itens que mudaram`}`, "O que foi alterado depois da cópia será perdido."), [g, lg] = marca(" Voltar também as configurações", "Dados da empresa, metas, listas, funis e mensagens."), b = bt("Trazer de volta", async () => {
     const ops = [...c.falta, ...(m.checked ? c.mudou : [])].map(([k, r]) => op(k, { ...r, excluido: "" })), comCfg = g.checked && p.config; if (!ops.length && !comCfg) return toast("Marque o que deve voltar.");
-    b.disabled = true; try { if (await onde.quieto()) await unica(fazer); else baixarCopia(); await gravar(ops); if (comCfg) await salvarCfg(p.config); fechar(d); toast(`Pronto: ${ops.length} ${ops.length === 1 ? "item voltou" : "itens voltaram"}.`); } catch (x) { console.error(x); toast(x?.code === "plano" ? "O plano está vencido: não dá para gravar." : x?.message || "Não consegui terminar. Nada foi apagado; tente de novo."); b.disabled = false; }
+    b.disabled = true; try { if (await onde.quieto()) await unica(fazer); else await baixarCopia(); await gravar(ops); for (const f of new Set(ops.filter((o) => o.ent === "quadros").flatMap((o) => figsDe(o.reg)))) if (p.figs[f] && !(await figuras.ler(f).catch(() => ""))) await figuras.repor(f, p.figs[f]); if (comCfg) await salvarCfg(p.config); fechar(d); toast(`Pronto: ${ops.length} ${ops.length === 1 ? "item voltou" : "itens voltaram"}.`); } catch (x) { console.error(x); toast(x?.code === "plano" ? "O plano está vencido: não dá para gravar." : x?.message || "Não consegui terminar. Nada foi apagado; tente de novo."); b.disabled = false; }
   }, "p"), nada = !c.falta.length && !c.mudou.length && !c.config;
   const d = janela("O que volta desta cópia", h("p", { class: "txt" }, `${p.feita ? "Cópia de " + quando(p.feita) + ". " : ""}${nada ? "Está tudo igual ao que você tem agora. Não há o que trazer." : "Nada do que você tem hoje será apagado. Antes de começar, o sistema guarda uma cópia de como está agora."}`),
     Object.entries(c.porEnt).filter(([, n]) => n[0] || n[1]).map(([k, n]) => h("div", { class: "linha" }, h("span", {}, E[k].nome), h("span", { class: "dir" }, n[0] > 0 && selo(`${n[0]} ${n[0] === 1 ? "falta" : "faltam"}`, "a"), n[1] > 0 && selo(`${n[1]} ${n[1] === 1 ? "mudou" : "mudaram"}`, "")))),
     c.mudou.length > 0 && lm, c.config && lg, h("div", { class: "pe" }, bt(nada ? "Fechar" : "Cancelar", () => fechar(d), "vai"), !nada && b));
 }
-export function baixarCopia() { const u = URL.createObjectURL(new Blob([pacote()], { type: "application/json" })); h("a", { href: u, download: `gestao-${hoje()}.json` }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+// A cópia baixada à mão leva também as imagens dos quadros. A automática leva só os dados, para ser rápida.
+async function pacoteCheio() { const p = JSON.parse(pacote()), F = {}; for (const id of new Set(todos("quadros").flatMap(figsDe))) { const d = await figuras.ler(id).catch(() => ""); if (d) F[id] = d; } return JSON.stringify({ ...p, figuras: F }); }
+export async function baixarCopia() { const comF = todos("quadros").some((q) => figsDe(q).length); if (comF) toast("Juntando as imagens dos quadros…"); const u = URL.createObjectURL(new Blob([comF ? await pacoteCheio() : pacote()], { type: "application/json" })); h("a", { href: u, download: `gestao-${hoje()}.json` }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
 async function verCopias() {
   let L; try { await onde.pedir(); L = await onde.listar(); } catch (x) { console.error(x); return toast(x?.message || "Não consegui abrir as cópias."); }
   const d = janela("Cópias guardadas", h("p", { class: "txt" }, L.length ? "Escolha uma cópia. Antes de trazer qualquer coisa de volta, você vê o que falta e o que mudou." : "Ainda não há cópia no seu Google Drive."), L.map((x) => h("div", { class: "linha" }, h("span", {}, quando(x.em), h("small", {}, fmtBytes(x.tam))), bt("Conferir", async (e) => { const b = e.currentTarget; b.disabled = true; try { const t = await onde.ler(x.id); fechar(d); conferir(t); } catch (y) { console.error(y); toast(y?.message || "Não consegui ler esta cópia."); b.disabled = false; } }))));

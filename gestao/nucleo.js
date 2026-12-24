@@ -188,7 +188,9 @@ export let publicos = {
 };
 // Imagens dos quadros visuais: uma por documento, lidas quando o quadro abre. Na demonstração ficam só na memória.
 const figsD = new Map();
-export let figuras = { guardar: async (d) => { const id = novoId(); figsD.set(id, d); return id; }, ler: async (id) => (/^img\//.test(id) ? id : figsD.get(id) || "") };
+export let figuras = { guardar: async (d) => { const id = novoId(); figsD.set(id, d); return id; }, ler: async (id) => (/^img\//.test(id) ? id : figsD.get(id) || ""), repor: async (id, d) => { figsD.set(id, d); }, apagar: async (id) => { figsD.delete(id); } };
+// As imagens que um quadro usa.
+export const figsDe = (q) => [...new Set((q?.itens || []).flatMap((i) => [i.fig, ...(i.figs || []).map((f) => f.fig)]).filter((f) => f && !/^img\//.test(f)))];
 export const quadroPublico = (t, d) => publicos.criar(t, { ...marcaPub(), tipo: "quadro", ...d, expira: emDias(720) });
 // Área do cliente: uma cópia só com o que ele pode ver, atualizada pela empresa. Ver portal.js.
 export let portais = { gravar: async (t, d) => { const p = lerP(); p["area-" + t] = { ...d, atualizado: new Date().toISOString() }; localStorage.setItem(CH, JSON.stringify(p)); }, ler: async (t) => lerP()["area-" + t] || null, apagar: async (t) => publicos.apagar("area-" + t) };
@@ -429,6 +431,7 @@ export async function ligar({ login, recado, confirmar, pronto }) {
       const guardaFig = new Map(); figuras = {
         guardar: async (d) => { if (vencida()) throw Object.assign(new Error("plano"), { code: "plano" }); const id = novoId(); await F.setDoc(F.doc(col("figuras"), id), { dados: d, criado: hoje() }); guardaFig.set(id, d); return id; },
         ler: async (id) => { if (guardaFig.has(id)) return guardaFig.get(id); const d = (await F.getDoc(F.doc(col("figuras"), id))).data()?.dados || ""; if (guardaFig.size > 80) guardaFig.clear(); guardaFig.set(id, d); return d; },
+        repor: (id, d) => { guardaFig.set(id, d); return F.setDoc(F.doc(col("figuras"), id), { dados: d, criado: hoje() }); }, apagar: (id) => { guardaFig.delete(id); return F.deleteDoc(F.doc(col("figuras"), id)); },
       };
       const vejo = gere() ? ENTS : ["producao", "agenda"]; let chave = ""; sinc = null; if (!gere()) limparCopia();
       const config = gere()
@@ -615,7 +618,10 @@ export function cancelar(ct) { const m = { excluido: new Date().toISOString(), l
 const voltar = (lote) => lixeira().filter((x) => x.r.lote === lote).map((x) => { const y = { ...x.r }; delete y.excluido; delete y.lote; return op(x.ent, y); });
 export const reativar = (ct) => { const y = { ...ct, status: "Ativo" }; delete y.cancelado; delete y.loteCancel; return gravar([op("contratos", y), ...(ct.loteCancel ? voltar(ct.loteCancel) : [])]); };
 export const restaurar = (r) => gravar(voltar(r.lote));
-export const apagarDeVez = (ent, r) => gravar([{ ent, reg: r, apagar: 1 }]);
+export const apagarDeVez = async (ent, r) => {
+  await gravar([{ ent, reg: r, apagar: 1 }]); if (ent !== "quadros") return;
+  const usa = new Set(todos("quadros").filter((q) => q.id !== r.id).flatMap(figsDe)); for (const f of figsDe(r)) if (!usa.has(f)) await figuras.apagar(f).catch((x) => console.error("figura", x.code));   // imagem que nenhum outro quadro usa
+};
 export const varios = (ent, L) => { const m = new Date().toISOString(); return recolher(L.flatMap((r) => { const x = { excluido: m, lote: novoId() }; return [op(ent, { ...r, ...x }), ...(ent === "contratos" ? arrastar(r, x) : [])]; })); };
 // Pagamento menor que a parcela: o restante vira outra parcela com o mesmo vencimento.
 export function pagarParcela(p, { data, valor, forma }) {
