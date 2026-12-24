@@ -98,7 +98,7 @@ service cloud.firestore {
     function ativa(e) { return empresaDe(e).status == 'ativa' && empresaDe(e).validade > request.time; }
     function gere(e) { return ehMembro(e) && papel(e) in ['dono', 'gestor']; }
     function daProducao(c) { return c in ['producao', 'agenda']; }
-    function colecaoValida(c) { return c in ['clientes', 'orcamentos', 'contratos', 'agenda', 'producao', 'parcelas', 'produtos', 'esteiras', 'documentos', 'modelos', 'config', 'galerias']; }
+    function colecaoValida(c) { return c in ['clientes', 'orcamentos', 'contratos', 'agenda', 'producao', 'parcelas', 'produtos', 'esteiras', 'documentos', 'modelos', 'config', 'galerias', 'equipamentos']; }
 
     // Cadastro pelo site: e-mail confirmado, uma empresa por conta (o endereço dela é o da conta) e só para quem ainda não está em outra.
     function cadastroAberto() {

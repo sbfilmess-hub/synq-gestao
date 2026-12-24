@@ -1,5 +1,5 @@
 // Verificação de humano na entrada (Cloudflare Turnstile). A confirmação do navegador só vale depois que o nosso servidor confere com a Cloudflare.
-import { h } from "./nucleo.js?v=31";
+import { h } from "./nucleo.js?v=32";
 // Chave pública do site, criada no painel da Cloudflare. A chave secreta fica só no servidor.
 const SITE = "0x4AAAAAAG-_vUjTWX27VpxS", LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 const CHAVE = LOCAL ? "1x00000000000000000000AA" : /\.github\.io$/.test(location.hostname) ? "" : SITE;   // a de teste, da própria Cloudflare, só vale neste computador; no github.io não há servidor para conferir
