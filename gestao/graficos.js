@@ -43,3 +43,6 @@ export function linhas(rot, todas, fmt, alt = 290) {
   const leg = h("div", { class: "leg" }, todas.map((q) => { const b = h("button", { type: "button", "aria-pressed": "true", title: "Mostrar ou esconder no gráfico", onclick: () => { fora0.has(q) ? fora0.delete(q) : fora0.size < todas.length - 1 && fora0.add(q); b.setAttribute("aria-pressed", String(!fora0.has(q))); g.refaz(); } }, h("i", { style: `background:${q.c}` }), h("b", {}, fmt(q.v.reduce((a, b) => a + b, 0))), " ", q.n); return b; }));
   return h("div", {}, leg, g, tabelaDe(["Mês", ...todas.map((q) => q.n)], rot.map((r, i) => [r, ...todas.map((q) => fmt(q.v[i]))])));
 }
+
+// Medidor em meia-lua, com risquinhos: `p` vai de 0 a 1.
+export const medidor = (p, texto) => { const N = 41, k = Math.round(Math.max(0, Math.min(1, p)) * (N - 1)), g = h("div", { class: "med" }); g.append(s("svg", { viewBox: "0 0 200 112", role: "img", "aria-label": texto }, Array.from({ length: N }, (_, i) => { const a = Math.PI * (1 - i / (N - 1)), x = Math.cos(a), y = Math.sin(a), on = p > 0 && i <= k, r = on ? 70 : 76; return s("line", { x1: 100 + x * r, y1: 104 - y * r, x2: 100 + x * 94, y2: 104 - y * 94, class: on ? "on" : null, style: `--i:${i}` }); })), h("strong", {}, texto)); return g; };

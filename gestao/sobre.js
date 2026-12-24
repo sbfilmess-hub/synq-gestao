@@ -1,3 +1,4 @@
+import { camera3d } from "./camera3d.js?v=37";
 // Página de venda: tudo se move com a rolagem. Sem este arquivo, ou com movimento reduzido, a página vira um texto comum com as mesmas cenas paradas.
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const lim = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), suave = (t) => t * t * (3 - 2 * t);
@@ -16,10 +17,9 @@ for (let i = -2; i <= 30; i++) { const s = document.createElement("span"); s.tex
 const SOLTOS = [[.2, .5, -5, .38, .43], [.78, .47, 4, .6, .51], [.47, .6, -2, .46, .59], [.24, .74, 3, .56, .67], [.76, .7, -6, .44, .75], [.52, .87, 2, .56, .83]];
 telasFoco(); function telasFoco() { for (const t of document.querySelectorAll(".tela")) t.style.setProperty("--foco", t.dataset.foco); }
 const querMenos = matchMedia("(prefers-reduced-motion:reduce)");
-const hist = $(".historia"), palco = $(".palco"), folha = $(".folha"), cenas = $$(".cena"), marcas = $$(".marcas button"), telas = $$(".tela"), itens = $$(".item"), zero = $(".preco"), fecho = $(".fecho"), janelaI = $(".janela"), sala = $(".sala"), bag = $(".bagunca"), mesa = $(".mesa"), papeis = $$(".linhas li"), passagens = $$(".passagens li"), ecras = $$(".ecra"), frase = $(".manifesto p");
+const hist = $(".historia"), palco = $(".palco"), folha = $(".folha"), cenas = $$(".cena"), marcas = $$(".marcas button"), telas = $$(".tela"), itens = $$(".item"), zero = $(".preco"), fecho = $(".fecho"), janelaI = $(".janela"), sala = $(".sala"), bag = $(".bagunca"), mesa = $(".mesa"), papeis = $$(".linhas li"), passagens = $$(".passagens li"), ecras = $$(".ecra"), capa = $(".capa"), dentro = $(".dentro"), visorT = $(".tc"), tunel = $(".tunel"), tnC = $$(".tn-c img"), aros = $$(".aro"), frases = $$(".tn-f span"), cam = camera3d($(".cam3d"), { y: -.48, longe: 6 });
 const fita = $(".fita");
 const N = cenas.length, TROCA = .2;
-frase.replaceChildren(...frase.textContent.split(" ").flatMap((w) => { const s = document.createElement("span"); s.textContent = w; return [s, " "]; })); const palavras = [...frase.children];
 let assento = null, formas = [], q = 0, alvo = 0, rodando = false;
 const medir = () => {
   const base = $(".cenas").getBoundingClientRect(), caixa = cenas[0].querySelector(".caixa"), c = caixa.getBoundingClientRect();
@@ -54,12 +54,12 @@ const ler = () => {
   itens.forEach((e) => e.style.setProperty("--v", suave(lim((vh * .98 - e.getBoundingClientRect().top) / (vh * .36)))));
   zero.style.setProperty("--z", suave(lim((vh * .92 - zero.getBoundingClientRect().top) / (vh * .62))));
   telas.forEach((e, k) => e.style.setProperty("--f", suave(lim((vh * .42 - pos[k].top) / (vh * .5) + .25)).toFixed(3)));
-  janelaI.style.setProperty("--c", suave(lim(scrollY / (vh * .55))).toFixed(4));
+  // Abertura: o texto sai, a câmera chega perto, a lente toma a tela e o sistema aparece por dentro dela.
+  const cr = capa.getBoundingClientRect(), cp = lim(-cr.top / Math.max(1, cr.height - vh)), ab = suave(lim((cp - .5) / .34)); cam?.mergulho(lim(cp / .62)); capa.style.setProperty("--x", suave(lim(cp / .2)).toFixed(3)); capa.style.setProperty("--l", ab.toFixed(4)); capa.style.setProperty("--b", suave(lim((cp - .36) / .24)).toFixed(3)); dentro.classList.toggle("on", ab > .001); dentro.classList.toggle("cheio", ab > .8);
   const bb = bag.getBoundingClientRect(), t = lim(-bb.top / (bb.height - vh)), depois = suave(lim((t - .3) / .2));
   mesa.style.setProperty("--a", suave(1 - lim((t - .2) / .13)).toFixed(3)); mesa.style.setProperty("--b", depois.toFixed(3));
   papeis.forEach((li, i) => { const p = suave(lim((t - .2 - i * .055) / .26)); li.style.setProperty("--p", p.toFixed(4)); li.style.setProperty("--r", lim((p - .78) / .22).toFixed(3)); });
   acompanhar();
-  const fr = frase.getBoundingClientRect(), lido = lim((vh * .86 - fr.top) / (fr.height + vh * .34)) * (palavras.length + 5); palavras.forEach((e, k) => e.style.setProperty("--o", lim(.2 + (lido - k) / 5, .2).toFixed(2)));
   const ft = fita.getBoundingClientRect(); fita.style.setProperty("--m", lim((vh - ft.top) / (vh + ft.height)).toFixed(4));
   const g = fecho.getBoundingClientRect(); fecho.style.setProperty("--e", lim((vh - g.top) / Math.min(g.height, vh) * 1.25));
 };
@@ -75,7 +75,7 @@ const quadro = (agora) => {
 const acordar = () => { if (!rodando && !querMenos.matches) { rodando = true; requestAnimationFrame(quadro); } };
 const ligar = () => {
   document.documentElement.classList.toggle("anima", !querMenos.matches);
-  if (querMenos.matches) { for (const e of [palco, fecho, zero, janelaI, mesa, ...palavras, ...papeis, ...cenas, ...telas, ...itens]) e.removeAttribute("style"); return; }
+  if (querMenos.matches) { for (const e of [palco, fecho, zero, janelaI, capa, visorT, ...tnC, ...aros, ...frases, mesa, ...papeis, ...cenas, ...telas, ...itens]) e.removeAttribute("style"); return; }
   telasFoco(); medir(); ler(); q = alvo; desenhar();
 };
 marcas.forEach((b, i) => b.addEventListener("click", () => { const r = hist.getBoundingClientRect(); scrollTo({ top: r.top + scrollY + (r.height - innerHeight) * (i + .62) / N, behavior: "smooth" }); }));
@@ -132,3 +132,30 @@ const pedir = (i, anda = !querMenos.matches) => {
 ideias.forEach((b, i) => b.addEventListener("click", () => { comecou = true; pedir(i); }));
 $(".conf").addEventListener("click", () => { ele.classList.add("ok"); $(".desf").focus({ preventScroll: true }); }); $(".desf").addEventListener("click", () => { ele.classList.remove("ok"); $(".conf").focus({ preventScroll: true }); });
 pedir(0, false); new IntersectionObserver(([e], o) => { if (!e.isIntersecting) return; o.disconnect(); if (!comecou) pedir(0); }, { threshold: .45 }).observe(papo);
+
+/* ---------- comparar arrastando ---------- */
+const cmp = $(".cmp"), rg = cmp.querySelector("input"), plan = $(".plan"); rg.addEventListener("input", () => cmp.style.setProperty("--p", rg.value + "%"));
+plan.replaceChildren(...["nome", "valor", "pago?", "data", "obs", "Gabi e Hugo", "1610", "??", "15/12", "ligar", "Ana e Bruno", "2070,00", "sim", "03/12", "", "Elisa Fábio", "R$ 980", "não sei", "", "contrato?", "Paula", "#VALOR!", "metade", "20/12", "", "gasolina", "300", "", "", "cartão", "uber", "50", "sim", "", "", "TOTAL", "#REF!", "", "", "refazer"].map((t) => { const s = document.createElement("span"); s.textContent = t; if (t.startsWith("#") || t.includes("?")) s.className = "mal"; return s; }));
+if (!querMenos.matches) new IntersectionObserver(([e], o) => { if (!e.isIntersecting) return; o.disconnect(); const t0 = performance.now(), anda = (t) => { const k = lim((t - t0) / 1500), v = 88 - 36 * suave(k); if (document.activeElement === rg) return; rg.value = v; cmp.style.setProperty("--p", v + "%"); if (k < 1) requestAnimationFrame(anda); }; requestAnimationFrame(anda); }, { threshold: .5 }).observe(cmp);
+
+/* ---------- cenas que não param: andam sozinhas enquanto estão na tela ---------- */
+const emCena = (alvo, f) => { let liga = false, roda = false, t0 = 0; const passo = (t) => { if (!liga || document.hidden || querMenos.matches) { roda = false; return; } t0 ||= t; f((t - t0) / 1000); requestAnimationFrame(passo); }, vai = () => { if (liga && !roda && !querMenos.matches) { roda = true; requestAnimationFrame(passo); } }; new IntersectionObserver(([e]) => { liga = e.isIntersecting; vai(); }, { rootMargin: "80px" }).observe(alvo); document.addEventListener("visibilitychange", vai); querMenos.addEventListener("change", vai); };
+const dd = (n) => String(n).padStart(2, "0"); let relogio = 0;
+emCena(capa, (s) => { const q = Math.floor(s * 24); if (q !== relogio) { relogio = q; visorT.textContent = `${dd(Math.floor(s / 3600))}:${dd(Math.floor(s / 60) % 60)}:${dd(Math.floor(s) % 60)}:${dd(q % 24)}`; } });
+// O túnel dá a volta: cada foto que passa pela pessoa nasce de novo no fundo. Rolar acelera a viagem.
+emCena(tunel, (s) => {
+  const r = tunel.getBoundingClientRect(), vh = innerHeight, tp = lim(-r.top / (r.height - vh)), P = innerWidth < 800 ? 420 : 470, V = P * tnC.length, meio = innerWidth < 800 ? .62 : 1, anda = tp * V * .9 + s * 210;
+  tnC.forEach((e, i) => { const z = 760 - ((((i + 1) * P + 760 - anda) % V) + V) % V, a = i * 2.4, lado = (i % 2 ? 1 : -1) * (30 + (i * 37 % 16)) * meio; e.style.transform = `translate(-50%,-50%) translate3d(${lado}vw,${(Math.sin(a) * 27 + Math.sin(s * .6 + i) * 1.4).toFixed(2)}vh,${z.toFixed(0)}px) rotateY(${lado > 0 ? -16 : 16}deg) rotate(${(Math.sin(s * .5 + a) * 2).toFixed(2)}deg)`; e.style.opacity = Math.min(lim((z + V - 760) / 1300), lim((760 - z) / 260)).toFixed(3); });
+  aros.forEach((e, i) => { const z = (tp * 2 + s * .07 + i / aros.length) % 1; e.style.transform = `translate(-50%,-50%) translateZ(${(-5200 + z * 5800).toFixed(0)}px)`; e.style.opacity = (Math.sin(z * 3.14) * .8).toFixed(2); });
+  const k = Math.min(3.999, tp * 4), n = Math.floor(k), t = k - n; frases.forEach((e, i) => { e.style.setProperty("--o", i !== n ? 0 : Math.min(n ? lim(t / .2) : 1, n < 3 ? lim((1 - t) / .18) : 1).toFixed(2)); e.style.setProperty("--y", i < n ? -1 : i > n ? 1 : (n ? 1 - lim(t / .2) : 0) - (n < 3 ? 1 - lim((1 - t) / .18) : 0)); });
+});
+// Letreiros e parede sem fim: o conteúdo é repetido uma vez e a volta não aparece.
+if (!querMenos.matches) { $$(".pa-3 ul").forEach((u) => { const n = [...u.children]; for (let k = 0; k < 2; k++) u.append(...n.map((x) => { const c = x.cloneNode(true); c.setAttribute("aria-hidden", "true"); return c; })); }); $$(".fl").forEach((f) => { const a = document.createElement("span"), b = document.createElement("span"); a.append(...f.childNodes); const i = document.createElement("i"); a.append(" ", i, " "); b.append(...[...a.childNodes].map((x) => x.cloneNode(true))); b.setAttribute("aria-hidden", "true"); f.append(a, b); }); document.documentElement.classList.add("semfim"); }
+// Animações de CSS param quando a cena sai da tela, para não gastar bateria.
+const dorme = new IntersectionObserver((L) => L.forEach((e) => e.target.classList.toggle("fora", !e.isIntersecting)), { rootMargin: "120px" }); $$("section,.fecho").forEach((e) => dorme.observe(e));
+
+// Rolar empurra o que já está andando: letreiros e parede aceleram junto com a página e, ao subir, voltam.
+{ let y0 = scrollY, v = 0, gira = false, sentido = 1; const faixas = [...$$(".fl>span"), ...$$(".pa-3 ul")];
+  const solta = () => { v *= .93; if (Math.abs(v) < .05) v = 0; for (const e of faixas) for (const a of e.getAnimations()) a.playbackRate = sentido * (1 + Math.min(9, Math.abs(v))); if (v) requestAnimationFrame(solta); else gira = false; };
+  if (!querMenos.matches) faixas.forEach((e) => e.getAnimations().forEach((a) => { a.currentTime = a.effect.getComputedTiming().duration * 200; }));
+  addEventListener("scroll", () => { const d = scrollY - y0; y0 = scrollY; if (querMenos.matches || !d) return; sentido = d > 0 ? 1 : -1; v = Math.max(-9, Math.min(9, v + d * .045)); if (!gira) { gira = true; requestAnimationFrame(solta); } }, { passive: true }); }
