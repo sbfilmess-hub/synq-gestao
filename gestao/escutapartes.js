@@ -3,7 +3,9 @@ import { h, gere, novoId, hoje, salvarReg } from "./nucleo.js?v=36";
 import { ic, bt, bi, menu, toast, janela, fechar, cp, copiar } from "./ui.js?v=36";
 import { ini, fim, txtS, nomeV, mmss, duraTxt } from "./escuta.js?v=36";
 import * as IA from "./escuta-ia.js?v=36";
-import { baixar, docx, nomeLimpo, xmeml, fcpxml } from "./escuta-textos.js?v=36";
+import { roteiros, zerarR } from "./roteiros.js?v=36";
+import { faixaC, textoC, reescrever } from "./historia.js?v=36";
+import { baixar, nomeLimpo } from "./escuta-textos.js?v=36";
 import { cortes, criarCorte } from "./cortes.js?v=36";
 import { itemNovo, ligaNova } from "./quadro.js?v=36";
 
@@ -13,7 +15,7 @@ const cab = (t, s, ...b) => h("div", { class: "tr-h" }, h("div", {}, h("h2", {},
 const etiq = (L) => L?.length > 0 && h("div", { class: "tr-e" }, L.map((e) => h("span", { style: `--v:${IA.corE(e)}` }, e)));
 
 /* X: { C, x, ir, tocar(faixas), salvar, volta, aviso } */
-export function parte(k, X) { return { resumo, capitulos, emocoes, momentos, roteiros, diagramas, cortes }[k](X); }
+export function parte(k, X) { X.comIA = (m, e, f) => comIA(X, m, e, f); return { resumo, capitulos, emocoes, momentos, roteiros, diagramas, cortes }[k](X); }
 
 // O mesmo pedido por três caminhos: a leitura daqui, a IA do SYNQ ou a conta da própria empresa.
 export function comIA(X, modo, extra, usar) {
@@ -22,8 +24,8 @@ export function comIA(X, modo, extra, usar) {
   d = janela("Ler com IA", h("p", { class: "txt" }, "O texto da transcrição, com os nomes que aparecem nele, vai para a IA que você escolher. O vídeo não vai."), ia, h("h3", {}, "Ou use o seu ChatGPT ou Claude"), h("p", { class: "fraco" }, "Copie o pedido, cole na sua conta e traga a resposta para cá."), bt("Copiar o pedido", () => copiar(t, "Pedido copiado."), "v", "copiar"), cp("Resposta", { el: r, in: r }), h("div", { class: "pe" }, bt("Usar a resposta", () => { try { fim1(IA.lerJson(r.value)).catch(aviso); } catch (e) { aviso(e); } }, "p")));
 }
 const lerTudo = (X) => comIA(X, "analise", "", async (j) => { const N = IA.usarAnalise(X.C, j); for (const [a, b] of N) { const v = X.C.vozes.find((z) => z.nome === a); if (v) v.nome = b; } await X.salvar(); toast(N.length ? "Leitura pronta. Confira os nomes das pessoas." : "Leitura pronta.", "ok"); });
-const cartao = (X, c, ...mais) => h("article", { class: "tr-k" }, h("header", {}, bt(`${mmss(ini(X.C, c.i))} a ${mmss(fim(X.C, c.f))}`, () => X.tocar([[ini(X.C, c.i), fim(X.C, c.f)]]), "v", "tocar"), h("h3", {}, c.t), c.nota >= 0 && typeof c.nota === "number" && h("b", { title: "Força do trecho, de 0 a 100" }, c.nota)), c.r && h("p", {}, c.r), mais, h("div", { class: "tr-a" }, bt("Criar corte", () => criarCorte(X, c.t, Math.max(0, ini(X.C, c.i) - .15), Math.min(X.C.dur, fim(X.C, c.f) + .25)), "v", "cortar"), !c.fixo && X.C.roteiros.length > 0 && bt("Pôr no roteiro", () => porNoRoteiro(X, c), "v", "notas")));
-function porNoRoteiro(X, c) { const { C } = X, s = sel(C.roteiros.map((r, k) => [k, r.t]), 0), d = janela("Pôr no roteiro", h("form", { onsubmit: (e) => { e.preventDefault(); const r = C.roteiros[+s.el.value]; r.cenas.push({ ...(r.cenas.at(-1) || {}), i: c.i, f: c.f, t: c.t, muda: "", nota: "" }); X.salvar().then(() => { fechar(d); toast("Trecho no fim do roteiro.", "ok"); }).catch(X.aviso); } }, cp("Roteiro", s), h("div", { class: "pe" }, h("button", { class: "bt p" }, "Pôr no roteiro")))); }
+const cartao = (X, c, ...mais) => { const [a, b] = faixaC(X.C, c); return h("article", { class: "tr-k" }, h("header", {}, bt(`${mmss(a)} a ${mmss(b)}`, () => X.tocar([[a, b]]), "v", "tocar"), h("h3", {}, c.t), typeof c.nota === "number" && h("b", { title: "Força do trecho, de 0 a 100" }, c.nota)), c.wa != null && h("blockquote", {}, textoC(X.C, c).map((z) => h("p", {}, z.t))), c.r && h("p", {}, c.r), mais, h("div", { class: "tr-a" }, bt("Criar corte", () => criarCorte(X, c.t, a, b), "v", "cortar"), X.C.roteiros.length > 0 && bt("Pôr no roteiro", () => porNoRoteiro(X, c), "v", "notas"))); };
+function porNoRoteiro(X, c) { const { C } = X, s = sel(C.roteiros.map((r, k) => [k, r.t]), 0), d = janela("Pôr no roteiro", h("form", { onsubmit: (e) => { e.preventDefault(); const r = C.roteiros[+s.el.value]; r.cenas.push({ i: c.i, f: c.f, ...(c.wa != null ? { wa: c.wa, wb: c.wb } : {}), t: c.t, muda: "", nota: "" }); reescrever(C, r); X.salvar().then(() => { fechar(d); toast("Trecho no fim do roteiro.", "ok"); }).catch(X.aviso); } }, cp("Roteiro", s), h("div", { class: "pe" }, h("button", { class: "bt p" }, "Pôr no roteiro")))); }
 
 function resumo(X) {
   const { C } = X, fala = C.S.reduce((s, _, i) => s + fim(C, i) - ini(C, i), 0), V = C.vozes.map((v, q) => [v, C.S.reduce((s, z, i) => s + (z[2] === q ? fim(C, i) - ini(C, i) : 0), 0)]).sort((a, b) => b[1] - a[1]);
@@ -40,23 +42,6 @@ function emocoes(X) {
   return [cab("Emoções", "Onde o sentimento aparece na fala."), h("div", { class: "tr-m" }, L.map((x) => h("button", { type: "button", title: `${mmss(ini(C, x.s))}: ${x.e.join(", ")}`, "aria-label": `${x.e[0]} em ${mmss(ini(C, x.s))}`, style: `left:${ini(C, x.s) / C.dur * 100}%;width:${Math.max(.8, (fim(C, x.s) - ini(C, x.s)) / C.dur * 100)}%;height:${30 + x.n * 7}%;background:${IA.corE(x.e[0])}`, onclick: () => X.ir(ini(C, x.s), true) }))), cx];
 }
 const momentos = (X) => [cab("Melhores momentos", "Trechos que funcionam sozinhos, do mais forte ao mais fraco.", bt("Ler com IA", () => lerTudo(X), "v", "raio")), X.C.ganchos.length ? X.C.ganchos.map((g) => cartao(X, g, etiq(g.e))) : h("p", { class: "fraco" }, "Não encontrei trechos fortes neste material.")];
-
-/* ---------- roteiros ---------- */
-let abertoR = -1;
-function roteiros(X) {
-  const { C } = X, r = C.roteiros[abertoR]; if (r) return roteiro(X, r);
-  const tipo = sel([["Filme completo", "Filme completo"], ["Teaser", "Teaser"]], "Filme completo"), dur = sel([[0, "Automática"], [45, "45 segundos"], [90, "1 min 30"], [180, "3 minutos"], [300, "5 minutos"], [600, "10 minutos"], [1200, "20 minutos"]], "0"), est = sel(Object.entries(IA.ESTILOS).map(([k, d]) => [k, `${k}: ${d}`]), "Me sugira"), ctx = h("textarea", { rows: 3, maxlength: 600, placeholder: "Ex.: a mãe da noiva faleceu, dar espaço para essa fala" });
-  const op = () => ({ tipo: tipo.in.value, dur: +dur.in.value, estilo: est.in.value, contexto: ctx.value.trim() }), guarda = async (L) => { C.roteiros.push(...L); await X.salvar(); };
-  return [cab("Roteiros", "Monta a ordem das falas usando só o que foi dito."), h("div", { class: "campos" }, cp("Entrega", tipo), cp("Duração das falas", dur), cp("Estilo", est)), cp("O que a gravação não conta", { el: ctx, in: ctx }),
-    h("div", { class: "tr-a" }, bt("Montar roteiro", () => guarda([IA.roteiroSozinho(C, op())]).then(() => { abertoR = C.roteiros.length - 1; X.volta(); }).catch(X.aviso), "p", "notas"), bt("Pedir 3 caminhos para a IA", () => { const o = op(); comIA(X, "roteiro", `${o.tipo}. Duração das falas: ${o.dur ? duraTxt(o.dur) : "a que o material pedir"}. Estilo: ${o.estilo}. ${o.contexto}`, (j) => guarda(IA.usarCaminhos(C, j, { tipo: o.tipo, pedido: o.dur }))); }, "v", "raio")),
-    C.roteiros.length > 0 && h("h3", {}, "Seus roteiros"), C.roteiros.map((z, k) => h("article", { class: "tr-k" }, h("header", {}, h("h3", {}, z.t), menu("", "pontos", ["Apagar", "lixeira", () => { const [a] = C.roteiros.splice(k, 1); X.salvar().then(() => { X.volta(); toast("Roteiro apagado.", "ok", () => { C.roteiros.splice(k, 0, a); X.salvar().then(X.volta).catch(X.aviso); }); }).catch(X.aviso); }])), h("p", {}, z.ideia || z.resumo), z.aviso && h("p", { class: "fraco" }, z.aviso), h("div", {}, bt("Abrir", () => { abertoR = k; X.volta(); }, "v"))))];
-}
-function roteiro(X, r) {
-  const { C, x } = X, T = r.cenas.map((c) => [ini(C, c.i), fim(C, c.f)]), s = IA.duraR(C, r), nome = nomeLimpo(r.t), move = (k, d) => { const [c] = r.cenas.splice(k, 1); if (d) r.cenas.splice(k + d, 0, c); X.salvar().then(X.volta).catch(X.aviso); }, falas = (c) => Array.from({ length: c.f - c.i + 1 }, (_, n) => c.i + n), G = r.cenas.map((c) => ({ t: `${c.ato}: ${c.t}`, r: [c.muda, c.nota].filter(Boolean).join(" "), L: falas(c) }));
-  return [cab(r.t, `${duraTxt(s)} de fala${r.pedido ? `, pedido de ${duraTxt(r.pedido)}` : ""}`, bt("Todos", () => { abertoR = -1; X.volta(); }, "v", "voltar"), bt("Ouvir na ordem", () => X.tocar(T), "p", "tocar"), menu("Baixar", "exportar", ["Word (DOCX)", "contratos", () => docx(C, r.t, [], { nota: r.ideia || r.resumo, grupos: G }).then((b) => baixar(nome + ".docx", b)).catch(X.aviso)], ["Premiere e DaVinci (XML)", "producao", () => baixar(nome + ".xml", xmeml(C, x.arquivo, [{ nome: r.t, T }]), "application/xml")], ["Final Cut (FCPXML)", "producao", () => baixar(nome + ".fcpxml", fcpxml(C, x.arquivo, [{ nome: r.t, T }]), "application/xml")])),
-    r.pedido > 0 && s < r.pedido * .85 && h("p", { class: "fraco" }, "O material não chega ao tempo pedido. Nada foi inventado para completar."), h("p", {}, r.ideia || r.resumo),
-    r.cenas.map((c, k) => cartao(X, { t: `${c.ato}: ${c.t}`, i: c.i, f: c.f, fixo: true }, h("blockquote", {}, falas(c).map((n) => h("p", {}, h("b", {}, nomeV(C, n) + ": "), txtS(C, n)))), c.muda && h("p", {}, h("b", {}, "O que muda: "), c.muda), c.nota && h("p", {}, h("b", {}, "Montagem: "), c.nota), h("div", {}, k > 0 && bi("cima", "Subir", () => move(k, -1)), k < r.cenas.length - 1 && bi("baixo", "Descer", () => move(k, 1)), r.cenas.length > 1 && bi("x", "Tirar do roteiro", () => move(k, 0)))))];
-}
 
 /* ---------- diagramas ---------- */
 let modoD = "mapa";
@@ -75,4 +60,4 @@ function diagramas(X) {
   const quadro = async () => { const c = itemNovo("ideia", 0, 200, { rot: "Tema", titulo: x.nome, dest: true }), P = C.caps.map((p, k) => itemNovo("ideia", 420, k * 180, { rot: mmss(ini(C, p.i)), titulo: p.t, texto: p.r })); await salvarReg("quadros", { id: novoId(), nome: x.nome, modelo: "mapa", criado: hoje(), itens: [c, ...P], liga: P.map((p) => ligaNova(c.id, p.id)) }); toast("Está em Quadros visuais.", "ok"); };
   return [cab("Diagramas", "Toque em um item para ouvir.", gere() && bt("Levar para Quadros visuais", () => quadro().catch(X.aviso), "v", "quadros"), menu("Baixar", "exportar", ["Imagem (PNG)", "foto", () => png().catch(X.aviso)], ["Vetor (SVG)", "mapa", () => baixar(nome + ".svg", svg(), "image/svg+xml")])), h("div", { class: "tr-f" }, [["mapa", "Mapa mental"], ["fluxo", "Fluxo"], ["linha", "Linha do tempo"]].map(([k, n]) => h("button", { type: "button", "aria-pressed": String(modoD === k), onclick: () => { modoD = k; X.volta(); } }, n))), h("div", { class: "tr-d" }, s)];
 }
-export const zerar = () => { abertoR = -1; };
+export const zerar = zerarR;
