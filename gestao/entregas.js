@@ -1,11 +1,11 @@
 // O que o chat responde e entrega: informações da empresa, contratos, recibos, propostas, relatórios, planilhas e links.
 // Tudo sai dos dados que já estão no aparelho. Nada disto passa pela IA.
-import { h, db, cfg, E, norm, brl, dia, hoje, soma, somaDias, MESL, MESES, receitas, despesas, vendidos, parcelasDe, totalDe, contratosDe, situacao, itensDe, galeriaDe, temGaleria, mostra, linkDe } from "./nucleo.js?v=33";
-import { bt, copiar } from "./ui.js?v=33";
-import { ver, gerarDoc, pdfDoc, cobrar, abrir, formContrato } from "./fichas.js?v=33";
-import { baixarPdf } from "./pdf.js?v=33";
-import { linkG } from "./galeria.js?v=33";
-import { achar, nomeEm } from "./pedidos.js?v=33";
+import { h, db, cfg, E, norm, brl, dia, hoje, soma, somaDias, MESL, MESES, receitas, despesas, vendidos, parcelasDe, totalDe, contratosDe, situacao, itensDe, galeriaDe, temGaleria, mostra, linkDe } from "./nucleo.js?v=34";
+import { bt, copiar } from "./ui.js?v=34";
+import { ver, gerarDoc, pdfDoc, cobrar, abrir, formContrato } from "./fichas.js?v=34";
+import { baixarPdf } from "./pdf.js?v=34";
+import { linkG } from "./galeria.js?v=34";
+import { achar, nomeEm } from "./pedidos.js?v=34";
 let T = {}; export const ligarTelas = (x) => { T = x; };
 /* ---------- período escrito ---------- */
 const MN = MESL.map(norm), fimMes = (a, m) => new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10), mesDe = (a, m) => [`${a}-${String(m).padStart(2, "0")}-01`, fimMes(a, m)];

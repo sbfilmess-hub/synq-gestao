@@ -147,6 +147,14 @@ service cloud.firestore {
         allow update: if ehMembro(e) && papel(e) == 'dono' && uid != request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['papel'])
           && request.resource.data.papel in ['dono', 'gestor', 'producao'];
+        // Cada pessoa cuida do próprio perfil. Função, e-mail e convite nunca mudam por aqui.
+        allow update: if signedIn() && !isAnon() && uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'cargo', 'telefone', 'foto'])
+          && request.resource.data.nome is string && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 200
+          && request.resource.data.get('cargo', '') is string && request.resource.data.get('cargo', '').size() <= 60
+          && request.resource.data.get('telefone', '') is string && request.resource.data.get('telefone', '').size() <= 40
+          && request.resource.data.get('foto', '') is string && request.resource.data.get('foto', '').size() <= 30000
+          && request.resource.data.get('foto', '').matches('^(data:image/jpeg;base64,[A-Za-z0-9+/=]+)?$');
         allow delete: if ehMembro(e) && papel(e) == 'dono' && uid != request.auth.uid;
       }
 

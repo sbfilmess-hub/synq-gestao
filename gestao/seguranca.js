@@ -1,16 +1,16 @@
 // Verificação em duas etapas: senha e um código de 6 números que muda a cada 30 segundos, em um aplicativo autenticador.
 // Quem confere o código é o Firebase, no servidor. O segredo aparece uma vez, só nesta tela, e o QR code é desenhado aqui mesmo.
-import { h, conta as K, sess, qr, dia } from "./nucleo.js?v=33";
-import { bt, toast, fechar, janela, perguntar, selo, copiar } from "./ui.js?v=33";
+import { h, conta as K, sess, qr, dia } from "./nucleo.js?v=34";
+import { bt, toast, fechar, janela, perguntar, selo, copiar } from "./ui.js?v=34";
 
-const ERROS = { "auth/invalid-verification-code": "Código incorreto. Confira o aplicativo e use o código que está na tela agora.", "auth/code-expired": "O código venceu. Use o próximo.", "auth/totp-challenge-timeout": "Demorou demais. Comece de novo.", "auth/invalid-credential": "A senha não confere.", "auth/wrong-password": "A senha não confere.", "auth/too-many-requests": "Muitas tentativas. Aguarde alguns minutos.", "auth/network-request-failed": "Sem conexão. Confira a internet.", "auth/operation-not-allowed": "A verificação em duas etapas ainda não foi liberada no servidor. Avise o suporte.", "auth/maximum-second-factor-count-exceeded": "Você já tem o máximo de aparelhos.", "auth/unverified-email": "Confirme seu e-mail primeiro.", cancelou: "Nada foi alterado." };
+const ERROS = { "auth/invalid-verification-code": "Código incorreto. Confira o aplicativo e use o código que está na tela agora.", "auth/code-expired": "O código venceu. Use o próximo.", "auth/totp-challenge-timeout": "Demorou demais. Comece de novo.", "auth/invalid-credential": "A senha não confere.", "auth/wrong-password": "A senha não confere.", "auth/too-many-requests": "Muitas tentativas. Aguarde alguns minutos.", "auth/network-request-failed": "Sem conexão. Confira a internet.", "auth/operation-not-allowed": "A verificação em duas etapas ainda não foi liberada no servidor. Avise o suporte.", "auth/maximum-second-factor-count-exceeded": "Você já tem o máximo de aparelhos.", "auth/weak-password": "Essa senha é fraca. Use 8 caracteres ou mais, com letras e números.", "auth/requires-recent-login": "Saia, entre de novo e troque a senha em seguida.", "auth/unverified-email": "Confirme seu e-mail primeiro.", cancelou: "Nada foi alterado." };
 export const erro2 = (x) => ERROS[x?.code] || "Não consegui concluir. Tente de novo.";
 export const campoCodigo = () => h("input", { class: "codigo", type: "text", inputmode: "numeric", autocomplete: "one-time-code", pattern: "[0-9 ]{6,7}", maxlength: 7, required: true, placeholder: "000000", "aria-label": "Código de 6 números" });
 export const limpo = (e) => e.value.replace(/\D/g, "");
 const pe = (d, t) => { const b = h("button", { class: "bt p" }, t); return [b, h("div", { class: "pe" }, bt("Cancelar", () => fechar(d()), "vai"), b)]; };
 // Uma janela com um campo só. Devolve o que foi digitado, ou nada se a pessoa desistiu.
 const pedir = (tit, txt, campo, sim) => new Promise((ok) => { let r = null, d; const [, p] = pe(() => d, sim); d = janela(tit, h("p", { class: "txt" }, txt), h("form", { onsubmit: (e) => { e.preventDefault(); r = campo.type === "password" ? campo.value : limpo(campo); fechar(d); } }, campo, p)); d.addEventListener("close", () => ok(r)); campo.focus(); });
-const codigo = async () => { const c = await pedir("Código do aplicativo", "Digite o código de 6 números que aparece agora no seu aplicativo autenticador.", campoCodigo(), "Continuar"); if (!c) throw { code: "cancelou" }; return c; };
+export const codigo = async () => { const c = await pedir("Código do aplicativo", "Digite o código de 6 números que aparece agora no seu aplicativo autenticador.", campoCodigo(), "Continuar"); if (!c) throw { code: "cancelou" }; return c; };
 const senha = async (txt) => { const s = await pedir("Confirme sua senha", txt, h("input", { type: "password", autocomplete: "current-password", required: true, "aria-label": "Senha" }), "Continuar"); if (!s) throw { code: "cancelou" }; return s; };
 
 export async function abrirSeguranca() {
