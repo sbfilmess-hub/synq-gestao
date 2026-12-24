@@ -292,7 +292,7 @@ function folhaDoc(x) {
   const s = x.assinadoCliente, ass = h("div", { class: "assina" }, h("div", {}, figura(s?.assinatura), h("p", {}, s?.nome || x.cliente || "Contratante", h("small", {}, s ? `${docFmt(s.documento)} · ${new Date(s.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : "Contratante"))), h("div", {}, x.token || s ? figura(cfg.assinatura) : null, h("p", {}, cfg.empresa, h("small", {}, cfg.documento || "Contratada"))));
   return [ilustrado(x.texto) ? assinado(desenharDoc(x.texto), ass) : h("div", { class: "papel" }, h("h1", {}, x.titulo), h("div", { class: "pre" }, x.texto), ass), s && h("p", { class: "prova" }, "Assinado por meio eletrônico. Código de verificação do texto: ", s.resumo)];
 }
-const pdfDoc = (b, x) => baixarPdf(b, () => folhaDoc(x), { titulo: x.titulo, autor: cfg.empresa, rodape: [cfg.empresa, x.contrato].filter(Boolean).join(" · ") });
+export const pdfDoc = (b, x) => baixarPdf(b, () => folhaDoc(x), { titulo: x.titulo, autor: cfg.empresa, rodape: [cfg.empresa, x.contrato].filter(Boolean).join(" · ") });
 
 /* ---------- listas configuráveis ---------- */
 function gerir(tit, dica, chave, { final, fixos = [], usos = () => 0, renomear } = {}) {

@@ -12,6 +12,7 @@ import { verificacao } from "./humano.js?v=33";
 import { telaEquipamentos, avisosE } from "./equipamentos.js?v=33";
 import { painelIA, autorizar } from "./conexao.js?v=33";
 import { abrirAssistente, ligarAssistente } from "./assistente.js?v=33";
+import { pedidoDe } from "./entregas.js?v=33";
 import { ligarSuporte, telaSuporte, atualizarSuporte, novas, sup, irPara } from "./suporte.js?v=33";
 import { verPedido } from "./pedido.js?v=33";
 import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=33";
@@ -113,11 +114,11 @@ const PERG = {
   entregas: ["Quais são as próximas entregas?", /entreg|prazo|produ[cç]|edi[cç]/, () => { const L = ateP(db.producao.filter((x) => !ehFinal(x.etapa) && x.vencimento), "vencimento"), a = L.filter((x) => x.vencimento < hoje()).length; return [L.length ? `${L.length} ${L.length === 1 ? "trabalho" : "trabalhos"} para entregar${a ? `, ${a} com atraso` : ""}.` : "Nenhuma entrega pendente.", L.map((x) => linhaP(x.titulo, [x.etapa, x.responsavel].filter(Boolean).join(", "), () => ver("producao", x), prazo(x.vencimento)[0]))]; }],
   responder: ["Quem espera resposta?", /respo|or[cç]amento|contato|quente|lead|falar/, () => { const P = { Quente: 0, Morno: 1, "": 2, Frio: 3 }, L = db.orcamentos.filter((o) => proximoContato(o)?.vencido).sort((a, b) => P[a.temperatura || ""] - P[b.temperatura || ""]); return [L.length ? `${L.length} ${L.length === 1 ? "pessoa espera" : "pessoas esperam"} seu contato, ${brl(soma(L))} em orçamentos.` : "Ninguém esperando resposta.", L.map((o) => linhaP(o.cliente, [o.tipo, o.temperatura].filter(Boolean).join(", "), () => ver("orcamentos", o), o.valor ? brl(o.valor) : ""))]; }],
 };
-ligarAssistente((k, t) => (k ? PERG[k]?.[2]() : Object.keys(PERG).find((y) => PERG[y][1].test(t))));
+ligarAssistente((k, t) => (k ? PERG[k]?.[2]() : Object.keys(PERG).find((y) => PERG[y][1].test(t))), { exportar: (ent, L) => exportar(ent, L), eventos: () => eventos() });
 const PEDE = /\b(cadastr|cri[ae]|adicion|lanc[ae]|registr|agend[ae]|marc[aeq]|mud[ae]|troc|alter|pass[ae]|coloc|corrig|remarc|apag|exclu|remov|pagou|recebi|fechou|gastei|paguei)/;
 function perguntas() {
   const k = vista.perg, r = k && PERG[k]?.[2](), tudo = vista.pergT, ir = (x) => { vista.perg = vista.perg === x ? "" : x; vista.pergT = false; desenhar(); }, q = h("input", { type: "text", placeholder: "Pergunte ou peça: marca reunião com a Ana sexta às 15h", "aria-label": "Pergunte ou peça algo", maxlength: 600, autocomplete: "off" });
-  const vai = (e) => { e.preventDefault(); const t = norm(q.value); if (!t) return abrirAssistente(); if (PEDE.test(t) && !/\?/.test(q.value)) return abrirAssistente(q.value.trim()); const x = Object.keys(PERG).find((y) => PERG[y][1].test(t)); if (x) { vista.perg = ""; return ir(x); } buscaGeral(q.value.trim()); };
+  const vai = (e) => { e.preventDefault(); const t = norm(q.value); if (!t) return abrirAssistente(); if ((PEDE.test(t) && !/\?/.test(q.value)) || pedidoDe(q.value.trim())) return abrirAssistente(q.value.trim()); const x = Object.keys(PERG).find((y) => PERG[y][1].test(t)); if (x) { vista.perg = ""; return ir(x); } buscaGeral(q.value.trim()); };
   return h("section", { class: "pg0", "aria-label": "Perguntas rápidas" }, h("form", { onsubmit: vai }, ic("busca"), q, h("button", { class: "bi", "aria-label": "Perguntar", title: "Perguntar" }, ic("dir"))), h("div", { class: "chips" }, Object.entries(PERG).map(([x, [t]]) => h("button", { type: "button", class: x === k ? "on" : "", "aria-pressed": String(x === k), onclick: () => ir(x) }, t))),
     r && h("div", { class: "pg-r", role: "status" }, h("p", {}, r[0]), r[1].slice(0, tudo ? 60 : 4), r[1].length > 4 && !tudo && h("button", { class: "limpar", onclick: () => { vista.pergT = true; desenhar(); } }, `Ver mais ${r[1].length - 4}`)));
 }

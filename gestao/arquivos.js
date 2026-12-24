@@ -1,0 +1,93 @@
+// Lê planilha, Word, PDF e texto no próprio aparelho. O arquivo nunca é enviado: só o texto lido segue para a conferência.
+const MAX = 15e6, TX = 60000, dec = (b, c = "utf-8") => new TextDecoder(c).decode(b), xml = (t) => new DOMParser().parseFromString(t, "application/xml"), tags = (e, n) => [...e.getElementsByTagNameNS("*", n)];
+export class ErroArq extends Error {}
+async function abrirZ(b, tipo) { const r = new Blob([b]).stream().pipeThrough(new DecompressionStream(tipo)).getReader(), P = []; let n = 0; try { for (;;) { const { done, value } = await r.read(); if (done) break; P.push(value); if ((n += value.length) > 4e7) throw new ErroArq("Este arquivo é grande demais para ler pelo chat."); } } catch (e) { if (e instanceof ErroArq || !n) throw e; } const s = new Uint8Array(n); let i = 0; for (const p of P) { s.set(p, i); i += p.length; } return s; }
+/* ---------- zip: base do Word e do Excel ---------- */
+function zip(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.length); let f = b.length - 22; while (f >= 0 && v.getUint32(f, true) !== 0x06054b50) f--; if (f < 0) throw new ErroArq("O arquivo parece danificado.");
+  const M = new Map(); let p = v.getUint32(f + 16, true); for (let n = v.getUint16(f + 10, true); n--;) { const nl = v.getUint16(p + 28, true), nome = dec(b.subarray(p + 46, p + 46 + nl)); M.set(nome, [v.getUint16(p + 10, true), v.getUint32(p + 20, true), v.getUint32(p + 42, true)]); p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true); }
+  return { nomes: [...M.keys()], async ler(nome) { const x = M.get(nome); if (!x) return ""; const [m, t, o] = x, i = o + 30 + v.getUint16(o + 26, true) + v.getUint16(o + 28, true), d = b.subarray(i, i + t); return dec(m ? await abrirZ(d, "deflate-raw") : d); } };
+}
+async function word(b) {
+  const z = zip(b), t = await z.ler("word/document.xml"); if (!t) throw new ErroArq("Este arquivo do Word não pôde ser lido."); const corpo = tags(xml(t), "body")[0], L = [], tabelas = [];
+  const par = (p) => tags(p, "*").map((e) => ({ t: e.textContent, tab: "\t", br: "\n" })[e.localName] ?? "").join("").trim();
+  for (const e of corpo?.children || []) { if (e.localName === "tbl") { const T = [...e.children].filter((x) => x.localName === "tr").map((r) => [...r.children].filter((x) => x.localName === "tc").map((c) => tags(c, "p").map(par).join(" ").trim())); tabelas.push(T); L.push(...T.map((r) => r.join(" | "))); } else L.push(...(e.localName === "p" ? [par(e)] : tags(e, "p").map(par))); }
+  return { tabelas, texto: L.join("\n") };
+}
+async function excel(b) {
+  const z = zip(b), S = tags(xml(await z.ler("xl/sharedStrings.xml") || "<a/>"), "si").map((s) => tags(s, "t").filter((t) => t.parentNode.localName !== "rPh").map((t) => t.textContent).join("")), es = xml(await z.ler("xl/styles.xml") || "<a/>"), F = Object.fromEntries(tags(es, "numFmt").map((f) => [f.getAttribute("numFmtId"), f.getAttribute("formatCode")]));
+  const ehData = tags(tags(es, "cellXfs")[0] || es, "xf").map((x) => { const n = x.getAttribute("numFmtId"); return (n >= 14 && n <= 17) || n == 22 || /[dy]/i.test((F[n] || "").replace(/"[^"]*"|\[[^\]]*\]|\\./g, "")); });
+  const col = (r) => [...r.replace(/\d/g, "")].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1, dia = (n) => new Date(Math.round((n - 25569) * 864e5)).toISOString().slice(0, 10).split("-").reverse().join("/"), tabelas = [];
+  for (const n of z.nomes.filter((x) => /^xl\/worksheets\/sheet\d+\.xml$/.test(x)).sort((a, c) => a.match(/\d+/)[0] - c.match(/\d+/)[0]).slice(0, 10)) {
+    const T = []; for (const r of tags(xml(await z.ler(n)), "row").slice(0, 2000)) { const l = []; for (const c of tags(r, "c")) { const i = c.getAttribute("r") ? col(c.getAttribute("r")) : l.length, v = tags(c, "v")[0]?.textContent ?? "", t = c.getAttribute("t"); if (i > 60) continue; l[i] = t === "s" ? S[v] ?? "" : t === "inlineStr" ? tags(c, "t").map((x) => x.textContent).join("") : v && !t && ehData[c.getAttribute("s")] && +v > 1 ? dia(+v) : v && (!t || t === "n") && Number.isFinite(+v) ? String(Math.round(+v * 100) / 100) : v; } if (l.some((x) => String(x || "").trim())) T.push(Array.from(l, (x) => String(x ?? "").trim())); } if (T.length) tabelas.push(T);
+  } return { tabelas, texto: tabelas.flat().map((r) => r.filter(Boolean).join(" | ")).join("\n") };
+}
+export function linhasCSV(t) { t = t.replace(/^\ufeff/, ""); const l1 = t.split("\n").slice(0, 5).join("\n"), sep = [";", "\t", ","].sort((a, b) => l1.split(b).length - l1.split(a).length)[0], L = []; let r = [], v = "", q = false; const fecha = () => { r.push(v.trim()); if (r.some(Boolean)) L.push(r); r = []; v = ""; }; for (let i = 0; i < t.length; i++) { const x = t[i]; if (q) { if (x === '"') { if (t[i + 1] === '"') { v += x; i++; } else q = false; } else v += x; } else if (x === '"' && !v.trim()) q = true; else if (x === sep) { r.push(v.trim()); v = ""; } else if (x === "\n") fecha(); else if (x !== "\r") v += x; } fecha(); return L; }
+/* ---------- PDF ---------- */
+const latin = (b) => { let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return s; }, bytes = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+// Leitor dos valores do PDF: nomes viram "/Nome", dicionários viram objetos, referências viram { ref }.
+function leitor(s, i = 0) {
+  const BR = /[\s\0]/, SEP = /[\s\0()<>[\]{}/%]/; const pula = () => { for (;;) { while (i < s.length && BR.test(s[i])) i++; if (s[i] !== "%") return; while (i < s.length && !/[\r\n]/.test(s[i])) i++; } };
+  function val() {
+    pula(); if (i >= s.length) return undefined; const c = s[i];
+    if (c === "/") { let j = ++i; while (i < s.length && !SEP.test(s[i])) i++; return "/" + s.slice(j, i).replace(/#([0-9a-f]{2})/gi, (x, h) => String.fromCharCode(parseInt(h, 16))); }
+    if (c === "(") { let n = 1, r = ""; i++; while (i < s.length) { const x = s[i++]; if (x === "\\") { const y = s[i++], o = "nrtbf".indexOf(y); if (o >= 0) r += "\n\r\t\b\f"[o]; else if (/[0-7]/.test(y)) { let k = y; while (k.length < 3 && /[0-7]/.test(s[i])) k += s[i++]; r += String.fromCharCode(parseInt(k, 8) & 255); } else if (y === "\r") { if (s[i] === "\n") i++; } else if (y !== "\n") r += y; } else if (x === "(") { n++; r += x; } else if (x === ")") { if (!--n) break; r += x; } else r += x; } return { t: r }; }
+    if (c === "<" && s[i + 1] === "<") { i += 2; const d = {}; for (;;) { pula(); if (i >= s.length || s[i] === ">") { i += 2; return d; } const k = val(); if (typeof k !== "string" || k[0] !== "/") { if (k === undefined) return d; continue; } d[k.slice(1)] = val(); } }
+    if (c === "<") { const f = s.indexOf(">", i), h = s.slice(i + 1, f < 0 ? s.length : f).replace(/[^0-9a-f]/gi, ""); i = f < 0 ? s.length : f + 1; return { t: (h + (h.length % 2 ? "0" : "")).replace(/../g, (x) => String.fromCharCode(parseInt(x, 16))) }; }
+    if (c === "[") { i++; const a = []; for (;;) { pula(); if (i >= s.length || s[i] === "]") { i++; return a; } a.push(val()); } }
+    if (/[)>\]{}]/.test(c)) { i++; return { op: c }; }
+    const j = i; while (i < s.length && !SEP.test(s[i])) i++; const w = s.slice(j, i); if (/^[+-]?[\d.]+(?:-\d*)?$/.test(w)) { const m = /^\d+$/.test(w) && s.slice(i, i + 24).match(/^\s+(\d+)\s+R(?![A-Za-z])/); if (m) { i += m[0].length; return { ref: +w }; } return parseFloat(w) || 0; } return { op: w };
+  } return { val, get i() { return i; }, set i(x) { i = x; } };
+}
+const ACENTO = { acute: "\u0301", grave: "\u0300", circumflex: "\u0302", tilde: "\u0303", dieresis: "\u0308", cedilla: "\u0327", ring: "\u030a" }, GL = { space: " ", period: ".", comma: ",", colon: ":", semicolon: ";", hyphen: "-", endash: "–", emdash: "—", slash: "/", parenleft: "(", parenright: ")", dollar: "$", percent: "%", plus: "+", at: "@", ampersand: "&", exclam: "!", question: "?", quotesingle: "'", quoteright: "’", quoteleft: "‘", quotedbl: '"', quotedblleft: "“", quotedblright: "”", underscore: "_", asterisk: "*", numbersign: "#", bullet: "•", ordfeminine: "ª", ordmasculine: "º", degree: "°", equal: "=", bar: "|", fi: "fi", fl: "fl", zero: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9" };
+const letra = (n) => { if (GL[n] != null) return GL[n]; if (/^[A-Za-z]$/.test(n)) return n; let m = n.match(/^uni([0-9A-F]{4})/i) || n.match(/^u([0-9A-F]{4,5})$/i); if (m) return String.fromCodePoint(parseInt(m[1], 16)); m = n.match(/^([A-Za-z])(acute|grave|circumflex|tilde|dieresis|cedilla|ring)$/); return m ? (m[1] + ACENTO[m[2]]).normalize("NFC") : ""; };
+async function pdf(b) {
+  const s = latin(b); if (!s.slice(0, 1024).includes("%PDF")) throw new ErroArq("Este PDF parece danificado."); const O = new Map(), re = /(\d+)\s+\d+\s+obj\b/g; let m, cifrado = false;
+  while ((m = re.exec(s))) { const L = leitor(s, re.lastIndex), v = L.val(); let q = L.i, st = null; const k = s.slice(q, q + 40).match(/^\s*stream(\r\n|\n|\r)/); if (k) { const a = q + k[0].length; let f = typeof v?.Length === "number" && /^\s*endstream/.test(s.slice(a + v.Length, a + v.Length + 20)) ? a + v.Length : s.indexOf("endstream", a); if (f < 0) f = s.length; st = [a, f]; q = f; } O.set(+m[1], { v, st }); re.lastIndex = Math.max(q, re.lastIndex); }
+  if (/\/Encrypt\s+(\d+\s+\d+\s+R|<<)/.test(s)) cifrado = true; if (cifrado) throw new ErroArq("Este PDF está protegido. Salve uma cópia sem proteção e envie de novo.");
+  const R = (x) => { let n = 0; while (x && typeof x === "object" && x.ref != null && n++ < 20) x = O.get(x.ref)?.v; return x; };
+  async function dados(x) { const o = x?.ref != null ? O.get(x.ref) : x; if (!o?.st) return ""; let d = b.subarray(...o.st); for (const f of [R(o.v.Filter) ?? []].flat().map(R)) { if (/^\/(FlateDecode|Fl)$/.test(f)) d = await abrirZ(d, "deflate").catch((e) => { if (e instanceof ErroArq) throw e; return new Uint8Array(); }); else if (/^\/(ASCII85Decode|A85)$/.test(f)) d = a85(latin(d)); else if (/^\/(ASCIIHexDecode|AHx)$/.test(f)) d = bytes(latin(d).replace(/[^0-9a-f]/gi, "").replace(/../g, (h) => String.fromCharCode(parseInt(h, 16)))); else return ""; } return latin(d); }
+  for (const [, o] of [...O]) if (o.v?.Type === "/ObjStm") { const t = await dados(o), n = R(o.v.N) || 0, f = R(o.v.First) || 0, c = leitor(t), P = []; for (let i = 0; i < n; i++) P.push([c.val(), c.val()]); for (const [id, p] of P) if (!O.has(id)) O.set(id, { v: leitor(t, f + p).val() }); }
+  const pags = [], visto = new Set(), anda = (x, res) => { const p = R(x), id = x?.ref; if (!p || visto.has(id) || pags.length >= 60) return; if (id != null) visto.add(id); const r = p.Resources ?? res; if (p.Kids) for (const k of R(p.Kids) || []) anda(k, r); else pags.push({ p, r }); };
+  for (const [, o] of O) if (o.v?.Type === "/Catalog") anda(o.v.Pages); if (!pags.length) for (const [, o] of O) if (o.v?.Type === "/Page") pags.push({ p: o.v, r: o.v.Resources });
+  const fontes = new Map(); async function fonte(x) {
+    const f = R(x), ch = x?.ref ?? x; if (!f) return null; if (fontes.has(ch)) return fontes.get(ch); const cid = f.Subtype === "/Type0", F = { mapa: new Map(), tam: cid ? 2 : 1, larg: new Map(), pad: cid ? 1000 : 500 }; fontes.set(ch, F);
+    if (cid) { const d = R(R(f.DescendantFonts)?.[0]) || {}, W = R(d.W) || []; F.pad = R(d.DW) ?? 1000; for (let i = 0; i < W.length;) { const a = R(W[i]), y = R(W[i + 1]); if (Array.isArray(y)) { y.forEach((w, j) => F.larg.set(a + j, R(w))); i += 2; } else { for (let c = a; c <= y && c - a < 70000; c++) F.larg.set(c, R(W[i + 2])); i += 3; } } }
+    else { const p = R(f.FirstChar) || 0; (R(f.Widths) || []).forEach((w, i) => F.larg.set(p + i, R(w))); const e = R(f.Encoding), base = (e?.BaseEncoding ?? e) === "/MacRomanEncoding" ? "macintosh" : "windows-1252", D = new TextDecoder(base); for (let c = 32; c < 256; c++) F.mapa.set(c, D.decode(Uint8Array.of(c))); let c = 0; for (const y of R(e?.Differences) || []) if (typeof y === "number") c = y; else { const g = letra(String(y).slice(1)); if (g) F.mapa.set(c, g); c++; } }
+    const u = f.ToUnicode && await dados(f.ToUnicode); if (u) { const uni = (t) => { let r = ""; for (let i = 0; i + 1 < t.length; i += 2) r += String.fromCharCode(t.charCodeAt(i) * 256 + t.charCodeAt(i + 1)); return r; }, n = (t) => [...t].reduce((a, c) => a * 256 + c.charCodeAt(0), 0), c = leitor(u); let P = [], x1; while ((x1 = c.val()) !== undefined) { if (x1?.op == null) { P.push(x1); continue; }
+      if (x1.op === "endcodespacerange" && P[0]?.t && !cid) F.tam = P[0].t.length; if (x1.op === "endbfchar") for (let i = 0; i + 1 < P.length; i += 2) if (P[i]?.t != null && P[i + 1]?.t != null) F.mapa.set(n(P[i].t), uni(P[i + 1].t)); if (x1.op === "endbfrange") for (let i = 0; i + 2 < P.length; i += 3) { const a = n(P[i].t || ""), z = Math.min(n(P[i + 1].t || ""), a + 65535), d = P[i + 2]; for (let k = a; k <= z; k++) if (Array.isArray(d)) { if (d[k - a]?.t) F.mapa.set(k, uni(d[k - a].t)); } else if (d?.t) { const y = uni(d.t); F.mapa.set(k, y.slice(0, -1) + String.fromCharCode(y.charCodeAt(y.length - 1) + k - a)); } } P = []; } }
+    return F;
+  }
+  const mul = (a, c) => [a[0] * c[0] + a[1] * c[2], a[0] * c[1] + a[1] * c[3], a[2] * c[0] + a[3] * c[2], a[2] * c[1] + a[3] * c[3], a[4] * c[0] + a[5] * c[2] + c[4], a[4] * c[1] + a[5] * c[3] + c[5]];
+  async function pagina(t, res, M, I, fundo = 0) {
+    const L = leitor(t), re0 = R(res) || {}, Fs = R(re0.Font) || {}, Xs = R(re0.XObject) || {}, pil = []; let P = [], x, G = { m: M, f: null, s: 1, c: 0, w: 0, h: 1, l: 0 }, T = [1, 0, 0, 1, 0, 0], Q = T;
+    const anda1 = (n) => (T = mul([1, 0, 0, 1, n, 0], T)), nova = (a, c) => { Q = mul([1, 0, 0, 1, a, c], Q); T = Q; };
+    const poe = (o) => { const F = G.f; if (!F || typeof o?.t !== "string") return; const ini = mul(T, G.m); let txt = "", n = 0; for (let i = 0; i + F.tam <= o.t.length; i += F.tam) { const c = F.tam === 2 ? o.t.charCodeAt(i) * 256 + o.t.charCodeAt(i + 1) : o.t.charCodeAt(i); txt += F.mapa.get(c) ?? ""; n += ((F.larg.get(c) ?? F.pad) / 1000 * G.s + G.c + (F.tam === 1 && c === 32 ? G.w : 0)) * G.h; } anda1(n); const fim = mul(T, G.m); if (txt) I.push({ x: ini[4], y: ini[5], f: fim[4], s: Math.abs(G.s) * Math.hypot(ini[2], ini[3]) || 1, t: txt }); };
+    while ((x = L.val()) !== undefined) {
+      if (x?.op == null) { P.push(x); if (P.length > 300) P.shift(); continue; } const [a, c, d, e, f, g] = P; if (I.length > 20000) return;
+      switch (x.op) {
+        case "q": pil.push({ ...G }); break; case "Q": G = pil.pop() || G; break; case "cm": G.m = mul([a, c, d, e, f, g], G.m); break; case "BT": T = Q = [1, 0, 0, 1, 0, 0]; break;
+        case "Tf": G.f = await fonte(Fs[String(a).slice(1)]); G.s = c; break; case "Tc": G.c = a; break; case "Tw": G.w = a; break; case "Tz": G.h = a / 100; break; case "TL": G.l = a; break;
+        case "Td": nova(a, c); break; case "TD": G.l = -c; nova(a, c); break; case "Tm": T = Q = [a, c, d, e, f, g]; break; case "T*": nova(0, -G.l); break;
+        case "Tj": poe(a); break; case "'": nova(0, -G.l); poe(a); break; case '"': G.w = a; G.c = c; nova(0, -G.l); poe(d); break; case "TJ": for (const y of a || []) if (typeof y === "number") anda1(-y / 1000 * G.s * G.h); else poe(y); break;
+        case "Do": { const o = Xs[String(a).slice(1)], v = R(o); if (v?.Subtype === "/Form" && fundo < 6) await pagina(await dados(o), v.Resources ?? res, mul(R(v.Matrix) || [1, 0, 0, 1, 0, 0], G.m), I, fundo + 1); break; }
+        case "BI": { const j = t.slice(L.i).search(/\sEI(?=\s)/); L.i = j < 0 ? t.length : L.i + j + 3; }
+      } P = [];
+    }
+  }
+  const tudo = []; let n = 0; for (const { p, r } of pags) { const I = [], C = [R(p.Contents)].flat().length && Array.isArray(R(p.Contents)) ? R(p.Contents) : [p.Contents]; let t = ""; for (const c of C) t += await dados(c) + "\n"; await pagina(t, r, [1, 0, 0, 1, 0, 0], I);
+    const Ls = []; for (const i of I.sort((a, c) => c.y - a.y || a.x - c.x)) { const l = Ls.at(-1); if (l && Math.abs(l.y - i.y) < .45 * Math.min(l.s, i.s)) l.i.push(i); else Ls.push({ y: i.y, s: i.s, i: [i] }); }
+    let ant = null; for (const l of Ls) { let o = "", f = null; for (const i of l.i.sort((a, c) => a.x - c.x)) { if (f != null) { const v = i.x - f; o += v > 1.8 * i.s ? " | " : v > .16 * i.s && !/\s$/.test(o) && !/^\s/.test(i.t) ? " " : ""; } o += i.t; f = Math.max(f ?? -1e9, i.f); } o = o.replace(/[ \t\u00a0]+/g, " ").trim(); if (!o) continue; if (ant && ant.y - l.y > 2.2 * l.s) tudo.push(""); tudo.push(o); ant = l; n += o.length; } tudo.push(""); if (n > TX) break; }
+  return { tabelas: [], texto: tudo.join("\n").normalize("NFC") };
+}
+function a85(s) { s = s.replace(/^<~|~>[^]*$/g, "").replace(/\s/g, ""); const r = []; for (let i = 0; i < s.length;) { if (s[i] === "z") { r.push(0, 0, 0, 0); i++; continue; } const g = s.slice(i, i + 5), k = g.length; let n = 0; for (const c of g.padEnd(5, "u")) n = n * 85 + c.charCodeAt(0) - 33; r.push(...[n >>> 24, n >>> 16, n >>> 8, n].map((x) => x & 255).slice(0, k - 1)); i += 5; } return Uint8Array.from(r); }
+/* ---------- entrada ---------- */
+export const ACEITA = ".pdf,.docx,.xlsx,.csv,.txt,.tsv";
+export async function lerArquivo(a) {
+  const x = a.name.toLowerCase().split(".").pop(); if (a.size > MAX) throw new ErroArq("Este arquivo passa de 15 MB. Envie um menor."); if (!a.size) throw new ErroArq("Este arquivo está vazio.");
+  if (/^(jpe?g|png|heic|webp|gif)$/.test(x) || a.type.startsWith("image/")) throw new ErroArq("Ainda não leio fotos. Envie o PDF, o Word ou a planilha, ou copie o texto e cole aqui."); if (["doc", "xls", "numbers", "pages", "pptx", "odt", "ods"].includes(x)) throw new ErroArq(`Não leio arquivo .${x}. Salve como PDF, Word (.docx) ou Excel (.xlsx) e envie de novo.`);
+  if (!ACEITA.split(",").includes("." + x)) throw new ErroArq("Envie PDF, Word, Excel, CSV ou texto."); const b = new Uint8Array(await a.arrayBuffer()); let r;
+  try { if (x === "pdf") r = await pdf(b); else if (x === "docx") r = await word(b); else if (x === "xlsx") r = await excel(b); else { let t; try { t = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { t = dec(b, "windows-1252"); } r = { tabelas: x === "txt" ? [] : [linhasCSV(t)], texto: t }; } }
+  catch (e) { if (e instanceof ErroArq) throw e; console.error("arquivo", e); throw new ErroArq("Não consegui ler este arquivo. Tente salvar de novo, em PDF ou Excel."); }
+  r.texto = r.texto.replace(/\n{3,}/g, "\n\n").trim().slice(0, TX); if ((r.texto.match(/[\p{L}\d]/gu) || []).length < 12) throw new ErroArq(x === "pdf" ? "Este PDF é uma foto ou foi digitalizado, sem texto para ler. Envie o arquivo original ou cole o texto aqui." : "Não encontrei texto neste arquivo."); return { nome: a.name, ...r };
+}
