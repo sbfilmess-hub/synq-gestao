@@ -130,6 +130,7 @@ export const E = {
     c("nome", "Nome", "text", { ob: 1, tudo: 1 }), c("categoria", "Categoria", "sel", { op: CATS_EQ, tudo: 1, chip: 1 }), c("qtd", "Quantidade", "number", { pad: 1 }), c("valor", "Valor de cada um", "money"), c("situacao", "Situação", "sel", { op: ["Disponível", "Em uso", "Emprestado", "Em conserto"], chip: 1, tudo: 1 }), c("com", "Com quem está"), c("volta", "Volta em", "date", { atalho: "frente" }), c("serie", "Número de série"), c("comprado", "Comprado em", "date"), c("seguro", "Seguro válido até", "date"), c("obs", "Observações", "area")] },
   notas: { nome: "Notas", um: "nota", novo: "Nova nota", tit: "texto", f: [
     c("texto", "Nota", "area", { ob: 1 }), c("cliente", "Cliente", "cliente"), c("fixa", "Fixar no topo", "bot", { op: ["Não", "Sim"], pad: "Não" }), c("cor", "Cor", "sel", { op: ["", "roxo", "azul", "verde", "ambar"] })] },
+  transcricoes: { nome: "Transcrições", um: "transcrição", novo: "Nova transcrição", tit: "nome", f: [c("nome", "Nome", "text", { ob: 1, tudo: 1 })] },
   quadros: { nome: "Quadros visuais", um: "quadro", novo: "Novo quadro", tit: "nome", f: [c("nome", "Nome", "text", { ob: 1, tudo: 1 })] },
   esteiras: { nome: "Esteira de produtos", um: "esteira", novo: "Nova esteira", tit: "nome", f: [
     c("nome", "Nome", "text", { ob: 1, tudo: 1 }), c("tipo", "Quando o cliente fecha", "sel", { op: () => cfg.tipos }), c("etapas", "Produtos para oferecer depois, um por linha", "area", { ob: 1 })] },
@@ -192,6 +193,8 @@ export let publicos = {
 // Imagens dos quadros visuais: uma por documento, lidas quando o quadro abre. Na demonstração ficam só na memória.
 const figsD = new Map();
 export let figuras = { guardar: async (d) => { const id = novoId(); figsD.set(id, d); return id; }, ler: async (id) => (/^img\//.test(id) ? id : figsD.get(id) || ""), repor: async (id, d) => { figsD.set(id, d); }, apagar: async (id) => { figsD.delete(id); } };
+// O texto de cada transcrição fica à parte da lista e só é lido quando a pessoa abre.
+const falasD = new Map(); export let falas = { ler: async (id) => falasD.get(id) || "", repor: async (id, d) => { falasD.set(id, d); }, apagar: async (id) => { falasD.delete(id); } };
 // As imagens que um quadro usa.
 export const figsDe = (q) => [...new Set((q?.itens || []).flatMap((i) => [i.fig, ...(i.figs || []).map((f) => f.fig)]).filter((f) => f && !/^img\//.test(f)))];
 export const quadroPublico = (t, d) => publicos.criar(t, { ...marcaPub(), tipo: "quadro", ...d, expira: emDias(720) });
@@ -432,12 +435,13 @@ export async function ligar({ login, recado, confirmar, pronto }) {
         // Links antigos guardavam a senha em texto aberto. Troca pela versão criptografada, sem mudar nada para o cliente.
         fechar: async () => { for (const g of db.galerias) if (g.galleryPassword && g.shareToken) { const s = await F.getDoc(S(g.shareToken)); if (s.data()?.galleryPassword) await F.setDoc(S(g.shareToken), { ...await linkPronto(g.id, g), updatedAt: agora() }, { merge: true }); } },
       };
+      falas = { ler: async (id) => (await F.getDoc(F.doc(col("falas"), id))).data()?.dados || "", repor: async (id, d) => { if (vencida()) throw Object.assign(new Error("plano"), { code: "plano" }); await F.setDoc(F.doc(col("falas"), id), { dados: d, criado: hoje() }); }, apagar: (id) => F.deleteDoc(F.doc(col("falas"), id)) };
       const guardaFig = new Map(); figuras = {
         guardar: async (d) => { if (vencida()) throw Object.assign(new Error("plano"), { code: "plano" }); const id = novoId(); await F.setDoc(F.doc(col("figuras"), id), { dados: d, criado: hoje() }); guardaFig.set(id, d); return id; },
         ler: async (id) => { if (guardaFig.has(id)) return guardaFig.get(id); const d = (await F.getDoc(F.doc(col("figuras"), id))).data()?.dados || ""; if (guardaFig.size > 80) guardaFig.clear(); guardaFig.set(id, d); return d; },
         repor: (id, d) => { guardaFig.set(id, d); return F.setDoc(F.doc(col("figuras"), id), { dados: d, criado: hoje() }); }, apagar: (id) => { guardaFig.delete(id); return F.deleteDoc(F.doc(col("figuras"), id)); },
       };
-      const vejo = gere() ? ENTS : ["producao", "agenda"]; let chave = ""; sinc = null; if (!gere()) limparCopia();
+      const vejo = gere() ? ENTS : ["producao", "agenda", "transcricoes"]; let chave = ""; sinc = null; if (!gere()) limparCopia();
       const config = gere()
         ? ouvir(col("config"), lista((L) => {
           const g = L.find((x) => x.id === "geral"), p = L.find((x) => x.id === "producao"); chave = L.find((x) => x.id === "copia")?.chave || ""; if (g) Object.assign(cfg, roxo(g)); cfg.empresa = g?.empresa || sess.empresa.nome; avisar(); /* nunca a marca de outra empresa */
@@ -455,7 +459,7 @@ export async function ligar({ login, recado, confirmar, pronto }) {
       } catch (x) { if (fim) return; console.error("cópia local", x?.code || x); sinc = null; }
       // Se o banco ainda não conhece equipamentos, notas ou quadros, a tela fica vazia e o resto do sistema abre normalmente.
       const novaTela = (k) => new Promise((ok) => soltar.push(F.onSnapshot(col(k), (s) => { trocar(k, s.docs.map((x) => ({ ...x.data(), id: x.id }))); ok(); }, (x) => { console.error(k, x.code); ok(); })));
-      const seguir = (k) => (["equipamentos", "notas", "quadros"].includes(k) ? novaTela(k) : sinc ? sinc.ouvir(k, col(k), (L) => trocar(k, L), (x) => { if (!fim) falha(x); }) : ouvir(col(k), lista((L) => trocar(k, L))));
+      const seguir = (k) => (["equipamentos", "notas", "quadros", "transcricoes"].includes(k) ? novaTela(k) : sinc ? sinc.ouvir(k, col(k), (L) => trocar(k, L), (x) => { if (!fim) falha(x); }) : ouvir(col(k), lista((L) => trocar(k, L))));
       await Promise.all([config, ...vejo.map(seguir), ouvir(col("membros"), lista((L) => { sess.membros = L; avisar(); })), ...(contaGaleria() ? [ouvir(casa ? C("galleries") : col("galerias"), lista((L) => trocar("galerias", L)))] : [])]);
       if (contaGaleria() && !vencida()) cofre.fechar().catch((x) => console.error("links", x.code));
       pronto(sai);
@@ -623,7 +627,7 @@ const voltar = (lote) => lixeira().filter((x) => x.r.lote === lote).map((x) => {
 export const reativar = (ct) => { const y = { ...ct, status: "Ativo" }; delete y.cancelado; delete y.loteCancel; return gravar([op("contratos", y), ...(ct.loteCancel ? voltar(ct.loteCancel) : [])]); };
 export const restaurar = (r) => gravar(voltar(r.lote));
 export const apagarDeVez = async (ent, r) => {
-  await gravar([{ ent, reg: r, apagar: 1 }]); if (ent !== "quadros") return;
+  await gravar([{ ent, reg: r, apagar: 1 }]); if (ent === "transcricoes") return r.corpo && falas.apagar(r.corpo).catch((x) => console.error("fala", x.code)); if (ent !== "quadros") return;
   const usa = new Set(todos("quadros").filter((q) => q.id !== r.id).flatMap(figsDe)); for (const f of figsDe(r)) if (!usa.has(f)) await figuras.apagar(f).catch((x) => console.error("figura", x.code));   // imagem que nenhum outro quadro usa
 };
 export const varios = (ent, L) => { const m = new Date().toISOString(); return recolher(L.flatMap((r) => { const x = { excluido: m, lote: novoId() }; return [op(ent, { ...r, ...x }), ...(ent === "contratos" ? arrastar(r, x) : [])]; })); };
