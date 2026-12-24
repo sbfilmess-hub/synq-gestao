@@ -1,21 +1,22 @@
-import { ligarGestos } from "./gestos.js?v=30";
-import { ligarAvisos, painelAvisos, abrirAvisosApp, convite } from "./avisos.js?v=30";
-import { RAMOS, LISTA, TELAS } from "./ramos.js?v=30";
-import { BASES } from "./contratos.js?v=30";
-import { baixarPdf, imprimirDoc } from "./pdf.js?v=30";
-import { DEMO, $, h, iso, brl, curto, hoje, dia, MESES, MESL, norm, soma, somaDias, somaMeses, dias, E, ENTS, cfg, colunas, ehFinal, funil, db, lixeira, aoMudar, gravar, salvarCfg, ligar, receitas, despesas, vendidos, despesasDe, itensDe, deve, contratosDe, situacao, salvarReg, restaurar, apagarDeVez, varios, semTarefa, sincronizar, proximoContato, novo as op, lerCSV, novosDe, sess, PAPEIS, gere, vencida, equipe, estado, conta as K, linkDe, acompanhar, aoChegar, googleAgenda, arquivoAgenda, chavePix, linkGoogle, temGaleria, contratoDaGaleria, semGaleria, galeriaParecida, ligarGaleria, tarefasDe, galeria, faz, coisas, PERFIS, aoSair, trocarRamos, mostra } from "./nucleo.js?v=30";
-import { VERDE, AZUL, FERRO, barrasH, barrasV, rosca, faisca, linhas, tabelaDe, esconde } from "./graficos.js?v=30";
-import { mudouVisual } from "../visual.js?v=66";
-import { camposLocal, docCerto, erroEm, menu, parado, ic, toast, tentar, bt, bi, bz, linkSite, selo, fechar, janela, perguntar, num2, campo, cp, copiar, lerImagem, lerFotoLeve } from "./ui.js?v=30";
-import { editarModelo, atualizarFichas, abrir, ver, verContrato, verDoc, pagar, cobrar, seloP, excluir, virar, perder, moverOrc, iniciais, gerarDoc, modelos, criarBase, criarIlustrado, faltamIlustrados, modelosAntigos, renovarModelos, verModelo, seloDoc, lembrar, gerirColunas, gerirEtapas, gerirTags, gerirCadencias, formularioDe, linkDoc, enviarLink, minhaAssinatura, formContrato } from "./fichas.js?v=30";
-import { ligarSuporte, telaSuporte, atualizarSuporte, novas, sup, irPara } from "./suporte.js?v=30";
-import { verPedido } from "./pedido.js?v=30";
-import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=30";
-import { agendarPortais, avisosCliente, telaAvaliacoes } from "./portal.js?v=30";
-import { abrirAjuda, escrever } from "./ajuda.js?v=30";
-import { abrirSeguranca, campoCodigo, limpo, erro2 } from "./seguranca.js?v=30";
-import { painelCopia, copiaSozinha, copiarAgora, copiaAtrasada, baixarCopia, aoCopiar } from "./copia.js?v=30";
-import { podeG, minhaG, ligadoG, estadoG, conectarG, desligarG, sincronizarG, agendarG, aoSincronizar, confirmarG } from "./gcal.js?v=30";
+import { ligarGestos } from "./gestos.js?v=31";
+import { ligarAvisos, painelAvisos, abrirAvisosApp, convite } from "./avisos.js?v=31";
+import { RAMOS, LISTA, TELAS } from "./ramos.js?v=31";
+import { BASES } from "./contratos.js?v=31";
+import { baixarPdf, imprimirDoc } from "./pdf.js?v=31";
+import { DEMO, $, h, iso, brl, curto, hoje, dia, MESES, MESL, norm, soma, somaDias, somaMeses, dias, E, ENTS, cfg, colunas, ehFinal, funil, db, lixeira, aoMudar, gravar, salvarCfg, ligar, receitas, despesas, vendidos, despesasDe, itensDe, deve, contratosDe, situacao, salvarReg, restaurar, apagarDeVez, varios, semTarefa, sincronizar, proximoContato, novo as op, lerCSV, novosDe, sess, PAPEIS, gere, vencida, equipe, estado, conta as K, linkDe, acompanhar, aoChegar, googleAgenda, arquivoAgenda, chavePix, linkGoogle, temGaleria, contratoDaGaleria, semGaleria, galeriaParecida, ligarGaleria, tarefasDe, galeria, faz, coisas, PERFIS, aoSair, trocarRamos, mostra } from "./nucleo.js?v=31";
+import { VERDE, AZUL, FERRO, barrasH, barrasV, rosca, faisca, linhas, tabelaDe, esconde } from "./graficos.js?v=31";
+import { mudouVisual } from "../visual.js?v=67";
+import { camposLocal, docCerto, erroEm, menu, parado, ic, toast, tentar, bt, bi, bz, linkSite, selo, fechar, janela, perguntar, num2, campo, cp, copiar, lerImagem, lerFotoLeve } from "./ui.js?v=31";
+import { editarModelo, atualizarFichas, abrir, ver, verContrato, verDoc, pagar, cobrar, seloP, excluir, virar, perder, moverOrc, iniciais, gerarDoc, modelos, criarBase, criarIlustrado, faltamIlustrados, modelosAntigos, renovarModelos, verModelo, seloDoc, lembrar, gerirColunas, gerirEtapas, gerirTags, gerirCadencias, formularioDe, linkDoc, enviarLink, minhaAssinatura, formContrato } from "./fichas.js?v=31";
+import { verificacao } from "./humano.js?v=31";
+import { ligarSuporte, telaSuporte, atualizarSuporte, novas, sup, irPara } from "./suporte.js?v=31";
+import { verPedido } from "./pedido.js?v=31";
+import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=31";
+import { agendarPortais, avisosCliente, telaAvaliacoes } from "./portal.js?v=31";
+import { abrirAjuda, escrever } from "./ajuda.js?v=31";
+import { abrirSeguranca, campoCodigo, limpo, erro2 } from "./seguranca.js?v=31";
+import { painelCopia, copiaSozinha, copiarAgora, copiaAtrasada, baixarCopia, aoCopiar } from "./copia.js?v=31";
+import { podeG, minhaG, ligadoG, estadoG, conectarG, desligarG, sincronizarG, agendarG, aoSincronizar, confirmarG } from "./gcal.js?v=31";
 
 /* ---------- período ---------- */
 let per = "mes", busca = "", tela = "", vista = {}, filtros = {}, ordem = {}, mesAg = hoje().slice(0, 7), diaAg = hoje(), anoFunil = +hoje().slice(0, 4), previsto = false, abaP = "Todas", preOrc = false, marcados = new Set();
@@ -332,13 +333,13 @@ function ajustes() {
 let MARCA = null, marcaCx = null;
 function telaMarca() {
   // A tela se refaz sozinha quando chega um dado novo. O que a pessoa está escolhendo não pode sumir por isso.
-  if (marcaCx?.isConnected && marcaCx.querySelector(".mc1")) return marcaCx; const cx = marcaCx = h("div", { class: "mc0" }, h("p", { class: "carrega" }, h("i"), "Abrindo…")); (MARCA ||= import("./marca.js?v=30")).then((m) => cx.isConnected !== undefined && cx.replaceChildren(m.painelMarca(fotosCtr)), (x) => { console.error(x); MARCA = null; cx.replaceChildren(h("p", { class: "fraco" }, "Não consegui abrir. Confira a internet e tente de novo.")); }); return cx; }
+  if (marcaCx?.isConnected && marcaCx.querySelector(".mc1")) return marcaCx; const cx = marcaCx = h("div", { class: "mc0" }, h("p", { class: "carrega" }, h("i"), "Abrindo…")); (MARCA ||= import("./marca.js?v=31")).then((m) => cx.isConnected !== undefined && cx.replaceChildren(m.painelMarca(fotosCtr)), (x) => { console.error(x); MARCA = null; cx.replaceChildren(h("p", { class: "fraco" }, "Não consegui abrir. Confira a internet e tente de novo.")); }); return cx; }
 /* ---------- assinantes: só para quem administra a plataforma ---------- */
 // O painel só é baixado por quem administra.
 let NEG = null, negIndo = false;
 const csv = (nome, L) => { const q = (v) => { v = String(v ?? ""); if (/^[=+\-@\t]/.test(v) && !/^[+-]?[\d\s().,-]+$/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }; baixar(`${nome}-${hoje()}.csv`, "\ufeff" + L.map((l) => l.map(q).join(";")).join("\r\n"), "text/csv"); };
 function assinantes() {
-  if (!NEG) { if (!negIndo) { negIndo = true; import("./assinantes.js?v=30").then((m) => { NEG = m; aoSair(m.esquecerNegocio); }, (x) => { console.error(x); toast("Não consegui abrir o painel. Confira a internet.", "erro"); }).finally(() => { negIndo = false; if (NEG) desenhar(); }); } return [topo("coroa", "Assinantes", "Carregando…")]; }
+  if (!NEG) { if (!negIndo) { negIndo = true; import("./assinantes.js?v=31").then((m) => { NEG = m; aoSair(m.esquecerNegocio); }, (x) => { console.error(x); toast("Não consegui abrir o painel. Confira a internet.", "erro"); }).finally(() => { negIndo = false; if (NEG) desenhar(); }); } return [topo("coroa", "Assinantes", "Carregando…")]; }
   return NEG.telaAssinantes({ desenhar, topo, qtd, kpis, bloco, vazio, abas, sel, vBusca, acha, pct, csv, aba: () => vista.neg, ir: (v) => { vista.neg = v; desenhar(); } });
 }
 /* ---------- busca geral ---------- */
@@ -438,21 +439,26 @@ aoChegar((ent, r, x) => toast(ent === "revisao" ? (x?.decisao === "aprovado" ? `
 // Menu perto da borda desliza para dentro da tela.
 document.addEventListener("toggle", (e) => { const d = e.target; if (!d.matches?.("details.menu") || !d.open) return; const p = d.lastElementChild; p.style.translate = ""; const r = p.getBoundingClientRect(), L = document.documentElement.clientWidth; p.style.translate = `${r.left < 8 ? 8 - r.left : r.right > L - 8 ? L - 8 - r.right : 0}px`; }, true);
 addEventListener("click", (e) => document.querySelectorAll("details.menu[open]").forEach((d) => d.contains(e.target) || (d.open = false)));
-// O fio roxo da página de apresentação chega até a galeria. Entre uma etapa e outra do acesso só o cartão troca, para o desenho não recomeçar.
-const ARTE = `<svg class="fio" viewBox="0 0 600 700" preserveAspectRatio="none"><path pathLength="1" d="M-30 90C150 20 330 60 300 190S60 300 110 420 400 400 400 520 300 640 300 740"/></svg><div class="mosaico"><i><svg viewBox="0 0 100 60"><circle cx="43" cy="30" r="15"/><circle cx="60" cy="30" r="15"/></svg></i><i><svg viewBox="0 0 60 60"><path d="M12 60V30a18 18 0 0 1 36 0v30"/></svg></i><i><svg viewBox="0 0 60 60"><path class="ch" d="M23 18v24l20-12z"/></svg></i><i><svg viewBox="0 0 100 60"><path d="M0 50q25-30 50-8t50-14"/><circle class="ch" cx="74" cy="17" r="6"/></svg></i></div>`;
+// Entre uma etapa e outra do acesso só o cartão troca, para a luz do lado não recomeçar.
+const I0 = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
+const ARTE = `<div class="luz"><i></i><i></i><i></i><i></i></div><div class="dizer"><h2>SYNQ Gestão, seu negócio organizado do orçamento à entrega.</h2><ul>${[["Comercial", "Pedidos, orçamentos e clientes em um lugar.", '<rect x="3" y="7.500" width="18" height="12.500" rx="2.500"/><path d="M8.500 7.500V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.500M8.500 7.500V20M15.500 7.500V20"/>'], ["Contratos", "Modelos prontos e assinatura pelo celular.", '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/>'], ["Finanças", "Parcelas, despesas e o quanto sobra em cada trabalho.", '<path d="M18 7V5.500A1.500 1.500 0 0 0 16.500 4H5a2 2 0 0 0 0 4h14a1.500 1.500 0 0 1 1.500 1.500v9A1.500 1.500 0 0 1 19 20H5a2 2 0 0 1-2-2V6M20.500 12H17a2 2 0 0 0 0 4h3.500"/>']].map(([t, x, d]) => `<li><i>${I0(d)}</i><span><b>${t}</b>${x}</span></li>`).join("")}</ul></div>`.replace(/(\d\.\d)00/g, "$1");
+const escudo = () => { const p = h("p", { class: "prot" }); p.innerHTML = I0('<path d="M12 3l7.500 2.800v5.700c0 4.600-3.200 7.900-7.500 9.500-4.300-1.600-7.500-4.900-7.500-9.500V5.800zM9 12l2.200 2.200L15.200 10"/>'); p.append("Protegido por verificação"); return p; };
+// Campo de senha com o olho para conferir o que foi digitado.
+const comOlho = (i) => { const b = h("button", { type: "button", class: "olho0", "aria-label": "Mostrar a senha", "aria-pressed": "false", onclick: () => { const v = i.type === "password"; i.type = v ? "text" : "password"; b.setAttribute("aria-pressed", String(v)); } }, ic("olho")); return h("span", { class: "senha0" }, i, b); };
 const cartao = (...k) => h("div", { class: "cartao" }, synq(), k);
 const porta = (...k) => {
   vivo = false; tela = ""; document.title = "SYNQ Gestão"; const novo = cartao(k), ja = document.querySelector(".porta>.cartao"); if (ja) return ja.replaceWith(novo);
-  const arte = h("div", { class: "arte", "aria-hidden": "true" }); arte.innerHTML = ARTE; $("#app").replaceChildren(h("main", { class: "porta" }, novo, arte));
+  const arte = h("div", { class: "arte", "aria-hidden": "true" }); arte.innerHTML = ARTE; arte.querySelector(".luz").after(synq()); const luz = arte.querySelector(".luz");
+  if (matchMedia("(hover:hover) and (prefers-reduced-motion:no-preference)").matches) arte.onpointermove = (ev) => { luz.style.setProperty("--lx", (ev.clientX / innerWidth - .25) * 90 + "px"); luz.style.setProperty("--ly", (ev.clientY / innerHeight - .5) * 40 + "px"); }; $("#app").replaceChildren(h("main", { class: "porta" }, novo, arte));
 };
 ligar({
   login: ({ convite: c, logada, entrar, cadastrar, novaConta, esqueci }) => {
-    const e = h("p", { class: "erro", role: "alert" }), ruim = (x) => ({ "auth/network-request-failed": "Sem conexão. Confira a internet.", "auth/too-many-requests": "Muitas tentativas. Aguarde alguns minutos.", "auth/email-already-in-use": "Este e-mail já tem conta. Use a opção de entrar.", "auth/weak-password": "A senha precisa de pelo menos 8 caracteres.", "auth/password-does-not-meet-requirements": "A senha precisa de pelo menos 8 caracteres.", "auth/invalid-email": "Confira o e-mail.", convite: "Este convite já foi usado ou venceu.", "permission-denied": "O convite não foi aceito. Peça um novo.", cancelou: " " })[x?.code] || (/verification-code|code-expired|totp/.test(x?.code) && erro2(x)) || "E-mail ou senha não conferem.";
+    const e = h("p", { class: "erro", role: "alert" }), ruim = (x) => ({ "auth/network-request-failed": "Sem conexão. Confira a internet.", "auth/too-many-requests": "Muitas tentativas. Aguarde alguns minutos.", "auth/email-already-in-use": "Este e-mail já tem conta. Use a opção de entrar.", "auth/weak-password": "A senha precisa de pelo menos 8 caracteres.", "auth/password-does-not-meet-requirements": "A senha precisa de pelo menos 8 caracteres.", "auth/invalid-email": "Confira o e-mail.", humano: "A verificação não passou. Marque de novo e tente outra vez.", convite: "Este convite já foi usado ou venceu.", "permission-denied": "O convite não foi aceito. Peça um novo.", cancelou: " " })[x?.code] || (/verification-code|code-expired|totp/.test(x?.code) && erro2(x)) || "E-mail ou senha não conferem.";
     // Conta com duas etapas: a senha já foi aceita e falta o código. Código errado volta para o começo, com o motivo.
     const codigo2 = () => new Promise((ok, no) => { const k = campoCodigo(), volta = document.querySelector(".cartao"), f = h("form", { onsubmit: (ev) => { ev.preventDefault(); f.querySelector(".bt").disabled = true; fim(); ok(limpo(k)); } }, h("label", { class: "cp" }, h("span", {}, "Código do aplicativo autenticador"), k), h("button", { class: "bt p" }, "Entrar")), cx = cartao(h("h1", {}, "Falta o código"), f, h("div", { class: "opc" }, h("button", { class: "limpar", onclick: () => { fim(); no({ code: "cancelou" }); } }, "Voltar"))), fim = () => cx.replaceWith(volta); volta.replaceWith(cx); k.focus(); });
     const vale = c && c !== "invalido", letras = (s) => /[a-z]/i.test(s) && /\d/.test(s);
     // Três jeitos: entrar, aceitar um convite ("convite") ou abrir uma empresa nova pelo site ("conta").
-    const m = h("input", { type: "email", autocomplete: "username", required: true, maxlength: 200 }), G0 = {}, D0 = {}; let R0 = { ramos: [], perfil: "" };   // o que já foi preenchido não se perde ao voltar
+    const m = h("input", { type: "email", placeholder: "voce@suaempresa.com", autocomplete: "username", required: true, maxlength: 200 }), G0 = {}, D0 = {}; let R0 = { ramos: [], perfil: "" };   // o que já foi preenchido não se perde ao voltar
     // Quem clicou em "Teste grátis" já com uma conta aberta: o cadastro aparece, e voltar para ela é um toque.
     const jaDentro = (fim) => logada && h("p", { class: "seu1 dentro1" }, h("span", {}, "Você já entrou com ", h("b", {}, logada.email), fim ? ". Ao criar outra conta, você sai desta." : "."), h("button", { type: "button", class: "limpar", onclick: logada.seguir }, "Usar esta conta"));
     const tela = (modo, foco) => {
@@ -473,24 +479,24 @@ ligar({
         document.querySelector(".cartao").classList.add("cart1"); return;
       }
       const conta = modo === "conta", novo = modo !== "entrar", txt = (o) => h("input", { type: "text", required: true, ...o }), n = (G0.n ||= txt({ autocomplete: "name", maxlength: 200 })), emp = G0.emp, tel = G0.tel;
-      const s = h("input", { type: "password", autocomplete: novo ? "new-password" : "current-password", required: true, minlength: novo ? 8 : null }), b = h("button", { class: "bt p" }, conta ? "Criar conta grátis" : novo ? "Criar meu acesso" : "Entrar"), cx = (t, i) => h("label", { class: "cp" }, h("span", {}, t), i); e.textContent = "";
-      const aba = (k, t) => h("button", { type: "button", "aria-pressed": String(modo === k), onclick: () => modo === k || tela(k, true) }, t);
+      const s = h("input", { type: "password", placeholder: "••••••••", autocomplete: novo ? "new-password" : "current-password", required: true, minlength: novo ? 8 : null }), b = h("button", { class: "bt p" }, conta ? "Criar conta grátis" : novo ? "Criar meu acesso" : "Entrar"), cx = (t, i) => h("label", { class: "cp" }, h("span", {}, t), i), hu = verificacao((t) => { if (t || e.textContent === hu.falta(true)) e.textContent = t; }); e.textContent = "";
+      const esqueceu = async () => { if (!m.value.trim()) { e.textContent = "Escreva seu e-mail acima e toque de novo."; return m.focus(); } if (hu.falta()) return (e.textContent = hu.falta()); try { await hu.conferir(); } catch (x) { hu.renovar(); return (e.textContent = ruim(x)); } try { await esqueci(m.value.trim()); } catch {} hu.renovar(); e.textContent = ""; toast("Se houver conta com esse e-mail, a mensagem para criar outra senha está a caminho."); };
       const enviar = async (ev) => {
-        ev.preventDefault(); e.textContent = ""; if (novo && !letras(s.value)) return (e.textContent = "Use letras e números na senha."); if (conta && !(n.value.trim() && emp.value.trim())) return (e.textContent = "Preencha seu nome e o nome da empresa."); const rotulo = b.textContent; b.disabled = true; b.textContent = conta ? "Criando sua conta…" : "Entrando…";
+        ev.preventDefault(); e.textContent = ""; if (novo && !letras(s.value)) return (e.textContent = "Use letras e números na senha."); if (conta && !(n.value.trim() && emp.value.trim())) return (e.textContent = "Preencha seu nome e o nome da empresa."); if (hu.falta()) return (e.textContent = hu.falta()); const rotulo = b.textContent; b.disabled = true; b.textContent = conta ? "Criando sua conta…" : "Entrando…";
         // A senha pode ser aceita e os dados demorarem: a pessoa precisa saber o que está acontecendo.
         setTimeout(() => { if (b.isConnected && b.disabled) e.textContent = "Está demorando mais que o normal. Confira a internet; se continuar, recarregue a página."; }, 15000);
-        try { await (conta ? novaConta({ nome: n.value.trim(), empresa: emp.value.trim(), telefone: tel.value.trim(), email: m.value.trim(), senha: s.value, ...R0, dados: { documento: D0.doc.ler(), ...D0.O.ler() } }) : novo ? cadastrar(n.value.trim(), m.value.trim(), s.value) : entrar(m.value.trim(), s.value, codigo2)); }
-        catch (x) { console.error(x.code); const t = ruim(x); e.textContent = conta && t === "E-mail ou senha não conferem." ? "Não foi possível criar a conta. Tente de novo em alguns minutos." : t; b.disabled = false; b.textContent = rotulo; }
+        try { await hu.conferir(); await (conta ? novaConta({ nome: n.value.trim(), empresa: emp.value.trim(), telefone: tel.value.trim(), email: m.value.trim(), senha: s.value, ...R0, dados: { documento: D0.doc.ler(), ...D0.O.ler() } }) : novo ? cadastrar(n.value.trim(), m.value.trim(), s.value) : entrar(m.value.trim(), s.value, codigo2)); }
+        catch (x) { console.error(x.code); const t = ruim(x); e.textContent = conta && t === "E-mail ou senha não conferem." ? "Não foi possível criar a conta. Tente de novo em alguns minutos." : t; b.disabled = false; b.textContent = rotulo; hu.renovar(); }
       };
-      porta(h("h1", {}, conta ? "Teste grátis" : novo ? "Criar acesso" : "Entrar"), c === "invalido" && h("p", { class: "alerta" }, "Este convite já foi usado ou venceu."), vale && h("p", { class: "alerta calmo" }, `Convite para ${c.nomeEmpresa}, como ${PAPEIS[c.papel].toLowerCase()}.`),
-        !vale && h("div", { class: "abas0", role: "group", "aria-label": "Entrar ou criar conta" }, aba("entrar", "Já tenho conta"), aba("conta", "Criar conta")),
+      porta(h("h1", {}, conta ? "Teste grátis" : novo ? "Criar acesso" : "Bem-vindo de volta"), !vale && h("p", { class: "fraco sub0" }, conta ? "Crie a conta da sua empresa." : "Acesse o painel da sua empresa."), c === "invalido" && h("p", { class: "alerta" }, "Este convite já foi usado ou venceu."), vale && h("p", { class: "alerta calmo" }, `Convite para ${c.nomeEmpresa}, como ${PAPEIS[c.papel].toLowerCase()}.`),
         jaDentro(conta),
         conta && h("p", { class: "seu1" }, h("span", {}, `${emp.value.trim()}, ${D0.O.ler().cidade}`), h("button", { type: "button", class: "limpar", onclick: () => { D0.ok = false; tela("conta"); } }, "Voltar")),
-        h("form", { onsubmit: enviar }, novo && cx("Seu nome", n), cx("E-mail", m), cx(novo ? "Crie uma senha, com 8 caracteres ou mais, letras e números" : "Senha", s), e, b,
+        h("form", { onsubmit: enviar }, novo && cx("Seu nome", n), cx("E-mail", m), cx(novo ? "Crie uma senha, com 8 caracteres ou mais, letras e números" : "Senha", comOlho(s)), !novo && h("button", { type: "button", class: "limpar esq0", onclick: esqueceu }, "Esqueci minha senha"), hu.el, e, b,
           conta && h("p", { class: "fraco" }, "Período de teste: uso totalmente gratuito, sem cartão. O sistema será pago no futuro, e nada vira cobrança sozinho. Ao criar a conta, você concorda com os ", h("a", { href: "termos.html" }, "Termos"), " e a ", h("a", { href: "privacidade.html" }, "Política de Privacidade"), ".")),
-        h("div", { class: "opc" }, !novo && h("button", { class: "limpar", onclick: async () => { if (!m.value.trim()) return (e.textContent = "Escreva seu e-mail acima e toque de novo."); try { await esqueci(m.value.trim()); } catch {} e.textContent = ""; toast("Se houver conta com esse e-mail, a mensagem para criar outra senha está a caminho."); } }, "Esqueci a senha"),
-          h("small", { class: "leg" }, h("a", { href: "sobre.html" }, "Conheça"), h("a", { href: "privacidade.html" }, "Privacidade"), h("a", { href: "termos.html" }, "Termos")), vale && h("button", { class: "limpar", onclick: () => tela(novo ? "entrar" : "convite") }, novo ? "Já tenho conta" : "Criar acesso novo")));
-      if (foco) document.querySelector(".abas0 [aria-pressed=true]")?.focus();
+        h("div", { class: "opc" }, !vale && h("p", { class: "troca0" }, conta ? "Já tem uma conta? " : "Ainda não tem uma conta? ", h("button", { type: "button", class: "limpar", onclick: () => tela(conta ? "entrar" : "conta", true) }, conta ? "Entrar" : "Cadastre-se grátis")),
+          vale && h("button", { class: "limpar", onclick: () => tela(novo ? "entrar" : "convite") }, novo ? "Já tenho conta" : "Criar acesso novo"), hu.el && escudo(),
+          h("small", { class: "leg" }, h("a", { href: "sobre.html" }, "Conheça"), h("a", { href: "privacidade.html" }, "Privacidade"), h("a", { href: "termos.html" }, "Termos"))));
+      if (foco) document.querySelector(".cartao form input")?.focus({ preventScroll: true });
     };
     tela(vale ? "convite" : !c && new URLSearchParams(location.search).has("cadastro") ? "conta" : "entrar");
   },
