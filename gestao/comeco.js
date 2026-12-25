@@ -1,6 +1,6 @@
 // Primeiro uso: "O que você quer resolver hoje?". Cada caminho pede o mínimo e termina em um link pronto ou em uma tela preenchida.
 // Também guarda os pedidos de cancelar e de sair com os dados: baixa a cópia e avisa o suporte. Nada é apagado aqui.
-import { h, hoje, dia, iso, cfg, sess, db, faz, temGaleria, servicoDe, numeroNovo, contratoNovo, fatiar, gravar, salvarCfg, galeria, ligarGaleria, galeriaDe, conversas, vencida, fimPlano } from "./nucleo.js?v=40";
+import { h, hoje, dia, iso, cfg, sess, db, faz, temGaleria, servicoDe, numeroNovo, contratoNovo, fatiar, gravar, salvarCfg, galeria, ligarGaleria, galeriaDe, conversas, vencida, fimPlano, semPlano } from "./nucleo.js?v=40";
 import { ic, bt, campo, cp, janela, fechar, tentar, toast, erroEm } from "./ui.js?v=40";
 import { gerarDoc } from "./fichas.js?v=40";
 import { lerVideo } from "./galeria.js?v=40";
@@ -12,7 +12,8 @@ import { sup } from "./suporte.js?v=40";
 export const ehComeco = () => sess.papel === "dono" && cfg.comeco !== false && !db.contratos.length && !db.parcelas.length;
 const doContrato = (c) => ({ fechado: hoje(), data: "", hora: "", fim: "", local: "", origem: "", obs: "", produto: "", servico: servicoDe(c.tipo), numero: numeroNovo(), desconto: 0, vendas: [], titulo: [c.tipo, c.cliente].filter(Boolean).join(" "), itens: c.total ? [{ nome: c.tipo || "Serviço contratado", valor: c.total }] : [], ...c });
 // Um formulário curto. "monta" devolve o que falta fazer depois de gravar, ou nada se algum campo precisa de correção.
-function curto(titulo, dica, C, botao, faz1) { if (vencida()) return toast(fimPlano(), "erro");
+function curto(titulo, dica, C, botao, faz1) { if (vencida() && !Object.values(PEDIDOS).some((p) => p[0] === titulo)) return toast(fimPlano(), "erro");   // sair com os dados funciona mesmo com o teste acabado
+ 
   let indo = false; const ok = h("button", { class: "bt p" }, botao), d = janela(titulo, h("form", { onsubmit: async (e) => { e.preventDefault(); if (indo) return; indo = true; ok.disabled = true; try { await faz1(() => fechar(d)); } finally { indo = false; ok.disabled = false; } } },
     h("p", { class: "txt" }, dica), h("div", { class: "campos" }, C), h("div", { class: "pe" }, bt("Cancelar", () => fechar(d), "vai"), ok)));
 }
@@ -56,4 +57,4 @@ function pedir(k) {
     if (await tentar(() => conversas.enviar(sess.empresa.id, { texto: frase + (m ? " Motivo: " + m : ""), tipo: "outro", imagem: "", onde: "Configurações, Seu plano" }, "empresa", !!sup.minha), "Cópia baixada e pedido enviado.")) sai();
   });
 }
-export const pedidosPlano = () => { if (sess.papel !== "dono" || sess.admin) return []; const p = aberto(); return p ? [h("a", { class: "bt sai1", href: "#/suporte" }, `${p[0]}: pedido enviado em ${dia(iso(new Date(sup.minha.quando || Date.now())))}`)] : Object.keys(PEDIDOS).map((k) => bt(PEDIDOS[k][0], () => pedir(k), k === "cancelar" ? "x sai1" : "sai1")); };
+export const pedidosPlano = () => { if (sess.papel !== "dono" || sess.admin) return []; const p = aberto(); return p ? [h("a", { class: "bt sai1", href: "#/suporte" }, `${p[0]}: pedido enviado em ${dia(iso(new Date(sup.minha.quando || Date.now())))}`)] : Object.keys(PEDIDOS).filter((k) => k !== "cancelar" || !semPlano()).map((k) => bt(PEDIDOS[k][0], () => pedir(k), k === "cancelar" ? "x sai1" : "sai1")); };
