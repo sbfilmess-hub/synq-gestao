@@ -1,5 +1,5 @@
 // Galeria de fotos e filmes dentro do sistema: ficha, editor, envio ao Drive, prévia e link do cliente.
-import { DEMO, $, h, hoje, dia, norm, cfg, colunas, ehFinal, db, vendidos, salvarReg, trocarTexto, novoId, galeria, contratoDaGaleria, ligarGaleria, tarefasDe, temGaleria, zap, daCasa, salvarCfg, faz, coisas, titulosFilme, jeitoDe, ramoDe } from "./nucleo.js?v=40";
+import { DEMO, $, h, hoje, dia, norm, cfg, colunas, ehFinal, db, vendidos, salvarReg, trocarTexto, novoId, galeria, contratoDaGaleria, ligarGaleria, tarefasDe, temGaleria, zap, daCasa, salvarCfg, faz, coisas, titulosFilme, jeitoDe, ramoDe, fimPlano } from "./nucleo.js?v=40";
 import { ic, selo, toast, tentar, bt, bi, fechar, janela, perguntar, campo, cp, secao, copiar } from "./ui.js?v=40";
 import { ficha, cab, dado, dados, fonte, verContrato } from "./fichas.js?v=40";
 import { googleDriveConfig } from "../firebase-config.js";
@@ -67,7 +67,7 @@ async function conectar(trocar) {
   toast("Google Drive conectado."); redesenhar();
 }
 let redesenhar = () => {}; export const aoLigarDrive = (f) => (redesenhar = f);
-const falhaDrive = (x) => { console.error(x); toast(x?.code === "plano" ? "O plano está vencido ou bloqueado: não dá para gravar." : x?.message || "Não consegui conectar. Tente de novo."); };
+const falhaDrive = (x) => { console.error(x); toast(x?.code === "plano" ? fimPlano() : x?.message || "Não consegui conectar. Tente de novo."); };
 // Janela com o botão do Google. Várias telas podem pedir ao mesmo tempo: todas esperam a mesma resposta.
 let pedido = null;
 export function pedirDrive(trocar = false) {

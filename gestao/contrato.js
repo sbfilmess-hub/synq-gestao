@@ -1,5 +1,5 @@
 // Criar e editar contrato: quatro passos curtos, com o resumo sempre à vista.
-import { $, h, brl, hoje, dia, dias, norm, soma, somaDias, somaMeses, FORMAS, E, cfg, db, todos, gravar, parcelasDe, totalDe, numeroNovo, fatiar, contratoNovo, salvarReg, eventoDe, ramoDe, servicoDe, servicoDito, jeitoDe, prazoDe, PERFIS, pode, novoId } from "./nucleo.js?v=40";
+import { $, h, brl, hoje, dia, dias, norm, soma, somaDias, somaMeses, FORMAS, E, cfg, db, todos, gravar, parcelasDe, totalDe, numeroNovo, fatiar, contratoNovo, salvarReg, eventoDe, ramoDe, servicoDe, servicoDito, jeitoDe, prazoDe, PERFIS, pode, novoId, vencida, fimPlano } from "./nucleo.js?v=40";
 import { ligarCep, ic, toast, tentar, bt, fechar, janela, perguntar, campo, cp, lista, erroEm, parado, colarDados, docCerto } from "./ui.js?v=40";
 import { camposM, faltam } from "./mensal.js?v=40";
 import { avisarData, fonte, verContrato, gerarDoc } from "./fichas.js?v=40";
@@ -13,6 +13,7 @@ const PREF = "gestao-pagamento", pref = () => { try { return JSON.parse(localSto
 const MODOS = ["À vista", "Parcelado", "Entrada + parcelas", "Cartão de crédito"];
 
 export function formContrato(item = {}, orc, abreEm = 0) {   // abreEm: já mostra o passo onde está o que falta
+  if (!item.id && vencida()) return toast(fimPlano(), "erro");
   const novo = !item.id, F = Object.fromEntries(E.contratos.f.map((f) => [f.k, f])), C = {}, mexeu = new Set(); let cServ, cData, cHora, cFim, cLocal, d, passo = 0, criado = "", outro = !novo;
   const c = (k, p = "") => (C[k] = campo(F[k], (k === "servico" ? servicoDito(item) || null : item[k]) ?? p)), dobra = (t, s, aberto, ...k) => h("details", { class: "dobra1", open: !!aberto }, h("summary", {}, ic("mais"), h("span", {}, t), s && h("small", {}, s)), h("div", {}, k)), marca = (on) => h("input", { type: "checkbox", checked: !!on });
   for (const [k, p] of [["cliente"], ["tipo", cfg.tipos[0]], ["servico", servicoDe(cfg.tipos[0])], ["origem"], ["fechado", hoje()], ["titulo"], ["numero", novo ? numeroNovo() : ""], ["data"], ["hora"], ["fim"], ["entrega"], ["local"], ["galeria"], ["obs"]]) c(k, p);

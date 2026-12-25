@@ -1,7 +1,7 @@
 // O chat entende um pedido e prepara a mudança. Aqui ficam a leitura do texto, a conferência de cada campo e a gravação.
 // Nada é salvo sem passar por preparar(): valor, data, nome e permissão são conferidos aqui, nunca pela IA.
 import { E, ops, db, norm, hoje, somaDias, despesas, MESL, dia, brl, lerValor, cfg, funil, colunas, ehFinal, gravar, anotar, novo, salvarReg, paraLixeira, contratoNovo, fatiar, numeroNovo, lancar, pagarParcela, servicoDe, CATS_EQ } from "./nucleo.js?v=40";
-import { lerColado } from "./ui.js?v=40";
+import { lerColado, docCerto, docFmt } from "./ui.js?v=40";
 import { catDe } from "./equipamentos.js?v=40";
 export const TIPOS = ["clientes", "orcamentos", "contratos", "agenda", "producao", "parcelas", "equipamentos", "produtos", "notas"];
 // O que nunca muda pelo chat: vínculos internos, números e o que só vale com assinatura.
@@ -31,7 +31,7 @@ const tel = (v) => lerColado("telefone: " + v).telefone || "", cpf = (v) => lerC
 // Transforma o que foi escrito no formato do campo. Devolve undefined quando não serve.
 export function valorDe(ent, f, v) {
   if (v == null || v === "") return undefined; const t = String(v).trim().slice(0, 600);
-  if (f.k === "telefone") return conta(t) ? tel(t) || undefined : undefined; if (f.k === "documento") return [11, 14].includes(t.replace(/\D/g, "").length) ? cpf(t) || undefined : undefined;
+  if (f.k === "telefone") return conta(t) ? tel(t) || undefined : undefined; if (f.k === "documento") { const a = t.replace(/^\s*(cpf|cnpj)\b[\s:]*/i, ""); return /[a-z]/i.test(a) && docCerto(a) ? docFmt(a) : [11, 14].includes(t.replace(/\D/g, "").length) ? cpf(t) || undefined : undefined; }
   if (f.t === "email" || f.k === "email") return t.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)?.[0]; if (f.t === "money") return dinheiroDe(v) || undefined;
   if (f.t === "date") return dataDe(t, ["nascimento", "comprado", "fechado", "criado"].includes(f.k)) || undefined; if (f.t === "time") return horaDe(t) || undefined; if (f.t === "number") return Math.max(1, Math.round(parseFloat(t)) || 0) || undefined;
   const op = f.t === "cat" ? cfg.categorias : f.t === "equipe" ? cfg.equipe.map((x) => x.nome || x) : f.op ? ops(f) : null;
@@ -133,7 +133,7 @@ export function deTexto(t, dica = "") {
 }
 /* ---------- dados que não saem do sistema ---------- */
 export function mascarar(t) { const M = {}, n = {}; const troca = (s, re, k) => s.replace(re, (x) => { const c = `[${k}${(n[k] = (n[k] || 0) + 1)}]`; M[c] = x.trim(); return c; }); let s = String(t);
-  s = troca(s, /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "EMAIL"); s = troca(s, /\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, "CHAVE"); s = troca(s, /\b\d{2}\.?\d{3}\.?\d{3}\/\d{4}-?\d{2}\b|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, "CPF"); s = s.replace(/\b(cpf|cnpj)([\s:]*)(\d{11}|\d{14})\b/gi, (x, a, b, d) => a + b + troca(d, /\d+/, "CPF")); s = troca(s, /(?:\+?55\s*)?\(?\b\d{2}\)?\s*9?\s?\d{4}[-\s.]?\d{4}\b/g, "TEL"); s = troca(s, /\b\d{11,14}\b/g, "CPF"); return [s, M]; }
+  s = troca(s, /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "EMAIL"); s = troca(s, /\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, "CHAVE"); s = troca(s, /\b[\dA-Z]{2}\.?[\dA-Z]{3}\.?[\dA-Z]{3}\/[\dA-Z]{4}-?\d{2}\b|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/gi, "CPF"); s = s.replace(/\b(cpf|cnpj)([\s:]*)(\d{11}|[0-9A-Z]{12}\d{2})\b/gi, (x, a, b, d) => a + b + troca(d, /\w+/, "CPF")); s = troca(s, /(?:\+?55\s*)?\(?\b\d{2}\)?\s*9?\s?\d{4}[-\s.]?\d{4}\b/g, "TEL"); s = troca(s, /\b\d{11,14}\b/g, "CPF"); return [s, M]; }
 export const desmascarar = (x, M) => (typeof x === "string" ? x.replace(/\[(?:EMAIL|CHAVE|CPF|TEL)\d+\]/g, (k) => M[k] ?? "") : Array.isArray(x) ? x.map((y) => desmascarar(y, M)) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, desmascarar(v, M)])) : x);
 /* ---------- regras: resolvem os pedidos diretos sem IA ---------- */
 const PARA = new Set("cadastra cadastre cadastrar cria crie criar marca marque marcar agenda agende agendar muda mude mudar troca troque altera altere passa passe coloca coloque lanca lance adiciona adicione novo nova registra registre reuniao cliente contrato orcamento despesa receita parcela hoje amanha sexta segunda terca quarta quinta sabado domingo whatsapp instagram r por para o a ele ela dia mes ano apaga apague exclui remove quente morno frio".split(" "));

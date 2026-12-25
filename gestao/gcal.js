@@ -1,7 +1,7 @@
 // Google Agenda. O sistema cria uma agenda separada na conta da pessoa e só enxerga essa agenda: a permissão pedida não dá acesso aos compromissos pessoais.
 // Sistema e Google conversam assim: o que nasce aqui vai para lá; o que a pessoa cria ou muda lá, nessa agenda, volta para cá.
 import { googleDriveConfig } from "../firebase-config.js";
-import { DEMO, sess, cfg, db, hoje, somaDias, somaMeses, salvarCfg, gravar, novo as op, vendidos, aoSair, gere, vencida } from "./nucleo.js?v=40";
+import { DEMO, sess, cfg, db, hoje, somaDias, somaMeses, salvarCfg, gravar, novo as op, vendidos, aoSair, gere, vencida, fimPlano } from "./nucleo.js?v=40";
 import { loadGisScript } from "./drive.js?v=40";
 
 const ESCOPO = "https://www.googleapis.com/auth/calendar.app.created", API = "https://www.googleapis.com/calendar/v3/calendars";
@@ -83,7 +83,7 @@ async function fazer(quieto) {
   estadoG.rodando = true; estadoG.erro = ""; avisar();
   try {
     if (DEMO) { await new Promise((o) => setTimeout(o, 700)); const n = desejados().length; Object.assign(estadoG, { em: new Date().toISOString(), feito: `${n} compromissos na sua agenda do Google (simulação).` }); return true; }
-    if (!sessao()) throw new Error("Confirme sua conta do Google para sincronizar."); if (vencida()) throw new Error("O plano está vencido: a sincronização volta quando ele for renovado.");
+    if (!sessao()) throw new Error("Confirme sua conta do Google para sincronizar."); if (vencida()) throw new Error(fimPlano());
     const dono = chave(), token = ses.token, segue = () => { if (chave() !== dono) throw new Error("A conta do sistema mudou."); };
     let m = minhaG(), cal = null;
     if (m) cal = await chamar(token, `${API}/${encodeURIComponent(m.id)}`).catch((e) => { if (e.http === 404 || e.http === 410) return null; if (e.minha) throw new Error("Esta não é a conta do Google usada antes. Escolha a mesma conta, ou desconecte e conecte de novo."); throw e; });

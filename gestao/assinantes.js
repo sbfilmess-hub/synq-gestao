@@ -95,7 +95,7 @@ function receber(e) {
   p.n.in.addEventListener("change", conta); p.m.in.addEventListener("input", conta); conta();
   formulario("Registrar pagamento", [h("p", { class: "rotulo" }, e.nome), h("div", { class: "campos" }, cp("Plano", p.n), cp("Valor recebido *", p.v), cp("Libera quantos meses *", p.m), cp("Recebido em *", d), cp("Forma", fo), cp("Observação", ob)), ate], "Confirmar pagamento", () => {
     const x = p.ler(); if (!(x.valor > 0)) { toast("Informe o valor recebido.", "erro"); return false; } const depois = somaMeses(base, x.meses);
-    return tentar(() => salvar([{ id, reg: { tipo: "lanc", natureza: "Receita", categoria: "Assinatura", empresa: e.id, nome: e.nome, descricao: ob.ler() || `Plano ${x.plano || "avulso"}`, ...x, data: d.ler(), forma: fo.ler(), antes: e.validade, depois, criado: new Date().toISOString() } }, reg(e, { ...x, cancelada: "", motivo: "", cortesia: false })], { id: e.id, status: "ativa", validade: depois }, P), `Pagamento registrado. Acesso até ${dia(depois)}.`);
+    return tentar(() => salvar([{ id, reg: { tipo: "lanc", natureza: "Receita", categoria: "Assinatura", empresa: e.id, nome: e.nome, descricao: ob.ler() || `Plano ${x.plano || "avulso"}`, ...x, data: d.ler(), forma: fo.ler(), antes: e.validade, depois, criado: new Date().toISOString() } }, reg(e, { ...x, cancelada: "", motivo: "", cortesia: false })], { id: e.id, status: "ativa", validade: depois, pago: true }, P), `Pagamento registrado. Acesso até ${dia(depois)}.`);
   });
 }
 async function apagarLanc(x) {

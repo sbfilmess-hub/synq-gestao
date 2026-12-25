@@ -1,6 +1,6 @@
 // Primeiro uso: "O que você quer resolver hoje?". Cada caminho pede o mínimo e termina em um link pronto ou em uma tela preenchida.
 // Também guarda os pedidos de cancelar e de sair com os dados: baixa a cópia e avisa o suporte. Nada é apagado aqui.
-import { h, hoje, dia, iso, cfg, sess, db, faz, temGaleria, servicoDe, numeroNovo, contratoNovo, fatiar, gravar, salvarCfg, galeria, ligarGaleria, galeriaDe, conversas } from "./nucleo.js?v=40";
+import { h, hoje, dia, iso, cfg, sess, db, faz, temGaleria, servicoDe, numeroNovo, contratoNovo, fatiar, gravar, salvarCfg, galeria, ligarGaleria, galeriaDe, conversas, vencida, fimPlano } from "./nucleo.js?v=40";
 import { ic, bt, campo, cp, janela, fechar, tentar, toast, erroEm } from "./ui.js?v=40";
 import { gerarDoc } from "./fichas.js?v=40";
 import { lerVideo } from "./galeria.js?v=40";
@@ -12,7 +12,7 @@ import { sup } from "./suporte.js?v=40";
 export const ehComeco = () => sess.papel === "dono" && cfg.comeco !== false && !db.contratos.length && !db.parcelas.length;
 const doContrato = (c) => ({ fechado: hoje(), data: "", hora: "", fim: "", local: "", origem: "", obs: "", produto: "", servico: servicoDe(c.tipo), numero: numeroNovo(), desconto: 0, vendas: [], titulo: [c.tipo, c.cliente].filter(Boolean).join(" "), itens: c.total ? [{ nome: c.tipo || "Serviço contratado", valor: c.total }] : [], ...c });
 // Um formulário curto. "monta" devolve o que falta fazer depois de gravar, ou nada se algum campo precisa de correção.
-function curto(titulo, dica, C, botao, faz1) {
+function curto(titulo, dica, C, botao, faz1) { if (vencida()) return toast(fimPlano(), "erro");
   let indo = false; const ok = h("button", { class: "bt p" }, botao), d = janela(titulo, h("form", { onsubmit: async (e) => { e.preventDefault(); if (indo) return; indo = true; ok.disabled = true; try { await faz1(() => fechar(d)); } finally { indo = false; ok.disabled = false; } } },
     h("p", { class: "txt" }, dica), h("div", { class: "campos" }, C), h("div", { class: "pe" }, bt("Cancelar", () => fechar(d), "vai"), ok)));
 }
