@@ -1,13 +1,13 @@
 // Chat que cadastra e altera pelos pedidos. Mostra o que vai mudar, salva quando a pessoa confirma e permite desfazer.
-import { botaoVoz } from "./voz.js?v=39";
-import { pode, mostra, h, gere, brl, cfg, sess, conta, hoje, norm, db, colunas, salvarCfg, funil, E, desfazer, DEMO } from "./nucleo.js?v=39";
-import { ic, bt, bi, janela, fechar, tentar, toast } from "./ui.js?v=39";
-import { ver } from "./fichas.js?v=39";
-import { gerarDoc } from "./fichas.js?v=39";
-import { ligarTelas, pedidoDe, entregar, informar, abrirTela } from "./entregas.js?v=39";
-import { limpa, entende, pedidoNovo, ligarEntende, ligarEnvio, ideias, sobre } from "./entende.js?v=39";
-import { ACEITA, ErroArq, lerArquivo } from "./arquivos.js?v=39";
-import { deTabela, deTexto, tipoArquivo, nomeEm, preparar, juntar, executar, regras, camposEm, nomeDe, valorDe, dataDe, mascarar, desmascarar } from "./pedidos.js?v=39";
+import { botaoVoz } from "./voz.js?v=40";
+import { pode, mostra, h, gere, brl, cfg, sess, conta, hoje, norm, db, colunas, salvarCfg, funil, E, desfazer, DEMO } from "./nucleo.js?v=40";
+import { ic, bt, bi, janela, fechar, tentar, toast } from "./ui.js?v=40";
+import { ver } from "./fichas.js?v=40";
+import { gerarDoc } from "./fichas.js?v=40";
+import { ligarTelas, pedidoDe, entregar, informar, abrirTela } from "./entregas.js?v=40";
+import { limpa, entende, pedidoNovo, ligarEntende, ligarEnvio, ideias, sobre } from "./entende.js?v=40";
+import { ACEITA, ErroArq, lerArquivo } from "./arquivos.js?v=40";
+import { deTabela, deTexto, tipoArquivo, nomeEm, preparar, juntar, executar, regras, camposEm, nomeDe, valorDe, dataDe, mascarar, desmascarar } from "./pedidos.js?v=40";
 let falas = [], pend = null, dono0 = "", ultimo = "", espera = null, anexos = [], d = null, rol, ocupado = false, responder = () => null, semIA = "";
 export const ligarAssistente = (f, x) => { responder = f; ligarTelas({ ...x, fecha: (g) => { if (d?.open) fechar(d); g(); }, ir: irPara }); ligarEntende({ ...x, ir: irPara, fecha: (g) => { if (d?.open) fechar(d); g(); } }); ligarEnvio((t) => enviar(t)); };
 // Tela fora do menu: a pessoa recebe a explicação, em vez de cair no Início sem saber por quê.

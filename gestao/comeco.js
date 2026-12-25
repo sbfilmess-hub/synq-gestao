@@ -1,12 +1,12 @@
 // Primeiro uso: "O que você quer resolver hoje?". Cada caminho pede o mínimo e termina em um link pronto ou em uma tela preenchida.
 // Também guarda os pedidos de cancelar e de sair com os dados: baixa a cópia e avisa o suporte. Nada é apagado aqui.
-import { h, hoje, dia, iso, cfg, sess, db, faz, temGaleria, servicoDe, numeroNovo, contratoNovo, fatiar, gravar, salvarCfg, galeria, ligarGaleria, galeriaDe, conversas } from "./nucleo.js?v=39";
-import { ic, bt, campo, cp, janela, fechar, tentar, toast, erroEm } from "./ui.js?v=39";
-import { gerarDoc } from "./fichas.js?v=39";
-import { lerVideo } from "./galeria.js?v=39";
-import { pedirAjuste } from "./portal.js?v=39";
-import { baixarCopia } from "./copia.js?v=39";
-import { sup } from "./suporte.js?v=39";
+import { h, hoje, dia, iso, cfg, sess, db, faz, temGaleria, servicoDe, numeroNovo, contratoNovo, fatiar, gravar, salvarCfg, galeria, ligarGaleria, galeriaDe, conversas } from "./nucleo.js?v=40";
+import { ic, bt, campo, cp, janela, fechar, tentar, toast, erroEm } from "./ui.js?v=40";
+import { gerarDoc } from "./fichas.js?v=40";
+import { lerVideo } from "./galeria.js?v=40";
+import { pedirAjuste } from "./portal.js?v=40";
+import { baixarCopia } from "./copia.js?v=40";
+import { sup } from "./suporte.js?v=40";
 
 // Só para o dono, e só enquanto a empresa não tem nenhum contrato nem parcela.
 export const ehComeco = () => sess.papel === "dono" && cfg.comeco !== false && !db.contratos.length && !db.parcelas.length;

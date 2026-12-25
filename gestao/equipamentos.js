@@ -1,7 +1,7 @@
 // Inventário: o que a empresa tem, quanto vale, onde está e quando volta.
-import { h, brl, dia, hoje, somaDias, norm, soma, db, CATS_EQ } from "./nucleo.js?v=39";
-import { ic, bt, bi, selo, janela, fechar, menu } from "./ui.js?v=39";
-import { abrir, excluir } from "./fichas.js?v=39";
+import { h, brl, dia, hoje, somaDias, norm, soma, db, CATS_EQ } from "./nucleo.js?v=40";
+import { ic, bt, bi, selo, janela, fechar, menu } from "./ui.js?v=40";
+import { abrir, excluir } from "./fichas.js?v=40";
 // Nomes para preencher mais rápido. Quem não achar o seu escreve do jeito que quiser.
 const LISTA = {
   "Câmera": "Sony A7 III|Sony A7 IV|Sony A7 V|Sony A7S III|Sony A7C II|Sony FX3|Sony FX30|Sony FX6|Sony ZV-E10|Canon R5|Canon R6|Canon R6 Mark II|Canon R8|Canon C70|Canon 5D Mark IV|Nikon Z6 II|Nikon Z6 III|Nikon Z8|Fujifilm X-T5|Fujifilm X-H2S|Panasonic S5 II|Panasonic GH6|Blackmagic Pocket 6K|GoPro Hero 12|GoPro Hero 13|DJI Osmo Pocket 3|DJI Osmo Action 5 Pro|Insta360 X4",

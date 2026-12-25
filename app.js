@@ -630,7 +630,7 @@ async function renderDirectGallery(token, pedido = "") {
     if (NEUTRA) { BRAND = shareData.marca || "Galeria"; usaVisual(shareData); }
     try { localStorage.setItem(LAST_GALLERY_KEY, JSON.stringify({ token, galleryId })); } catch {}
     if (pedido) try {
-      const m = await import("./alteracao.js?v=68"), veio = location.hash;
+      const m = await import("./alteracao.js?v=69"), veio = location.hash;
       const r = await m.abrirRevisao(pedido, { h, toast, fmtTime, fb, demo: DEMO_G });
       if (location.hash === veio) { revisao?.sair(); revisao = r; }
       if (!r) toast("O pedido de alterações não está mais disponível. A galeria continua normal.");

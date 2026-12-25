@@ -1,7 +1,7 @@
 // Núcleo: formatos, cadastros, banco e automações. Nunca guarde dados de clientes neste repositório.
-import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=39";
-import { COLUNAS_NOVAS } from "./ramos-novos.js?v=39";
-import { emTeste } from "./recursos.js?v=39";
+import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=40";
+import { COLUNAS_NOVAS } from "./ramos-novos.js?v=40";
+import { emTeste } from "./recursos.js?v=40";
 import { fecharLink } from "../fechadura.js?v=68";
 import { lerVisual, mudouVisual } from "../visual.js?v=68";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
@@ -9,7 +9,7 @@ import { lerVisual, mudouVisual } from "../visual.js?v=68";
 const nossa = () => { try { return parent === top && parent.location.origin === location.origin && /\/publico(\.html)?$/.test(location.pathname) && /[?&]demo=1&previa=(contrato|area)$/.test(location.search); } catch { return false; } };
 if (top !== self && !nossa()) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
-import { sincronia, lojaLocal, novaChave, chaveProducao, limparCopia, temCopia } from "./local.js?v=39";
+import { sincronia, lojaLocal, novaChave, chaveProducao, limparCopia, temCopia } from "./local.js?v=40";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 export const $ = (s, e = document) => e.querySelector(s);
 export const h = (tag, at = {}, ...kids) => {
@@ -207,7 +207,7 @@ const CH = "gestao-demo-publicos", lerP = () => { try { return JSON.parse(localS
 export let publicos = {
   criar: async (t, d) => { const p = lerP(); p[t] = { ...d, status: "aberto" }; localStorage.setItem(CH, JSON.stringify(p)); },
   ler: async (t) => lerP()[t] || null,
-  responder: async (t, resposta) => { const p = lerP(); if (p[t]?.status !== "aberto") throw new Error("fechado"); Object.assign(p[t], { status: "respondido", resposta, respondido: new Date().toISOString() }); localStorage.setItem(CH, JSON.stringify(p)); },
+  responder: async (t, resposta) => { if (!navigator.onLine) throw new Error("sem internet"); const p = lerP(); if (p[t]?.status !== "aberto") throw new Error("fechado"); Object.assign(p[t], { status: "respondido", resposta, respondido: new Date().toISOString() }); localStorage.setItem(CH, JSON.stringify(p)); },
   ouvir: (t, f) => { const v = () => f(lerP()[t] || null); addEventListener("storage", v); v(); return () => removeEventListener("storage", v); },
   apagar: async (t) => { const p = lerP(); delete p[t]; localStorage.setItem(CH, JSON.stringify(p)); }, renovar: async (t, expira) => { const p = lerP(); if (p[t]) { p[t].expira = expira; localStorage.setItem(CH, JSON.stringify(p)); } },
 };
@@ -242,8 +242,8 @@ const firebase = () => (base ??= (async () => {
   const app = A.initializeApp(conf.firebaseConfig, "gestao"), fs = F.getFirestore(app), P = (t) => F.doc(fs, "publicos", t), data = (d) => (d?.toDate ? d.toDate().toISOString() : d);
   const limpa = (s) => { if (!s.exists()) return null; const x = s.data(); return { ...x, expira: data(x.expira), respondido: data(x.respondido) }; };
   publicos = {
-    criar: (t, d) => F.setDoc(P(t), { ...d, status: "aberto", expira: F.Timestamp.fromDate(new Date(d.expira)) }), ler: async (t) => limpa(await F.getDoc(P(t))),
-    responder: async (t, resposta) => { await F.updateDoc(P(t), { status: "respondido", resposta, respondido: F.serverTimestamp() }); avisarEvento({ tipo: "cliente", t }); },
+    criar: async (t, d) => { if (!navigator.onLine) throw new Error("sem internet"); await F.setDoc(P(t), { ...d, status: "aberto", expira: F.Timestamp.fromDate(new Date(d.expira)) }); }, ler: async (t) => limpa(await F.getDoc(P(t))),
+    responder: async (t, resposta) => { if (!navigator.onLine) throw new Error("sem internet"); await F.updateDoc(P(t), { status: "respondido", resposta, respondido: F.serverTimestamp() }); avisarEvento({ tipo: "cliente", t }); },
     ouvir: (t, f) => F.onSnapshot(P(t), (s) => s.metadata.hasPendingWrites || f(limpa(s)), (x) => console.error("link", x.code)), apagar: (t) => F.deleteDoc(P(t)), renovar: (t, expira) => F.updateDoc(P(t), { expira: F.Timestamp.fromDate(new Date(expira)) }),
   };
   const A1 = (t) => F.doc(fs, "portais", t);
@@ -305,12 +305,12 @@ export let conta = {};   // equipe, convites e assinantes
 const DIAS_TESTE = 365;   // validade de quem se cadastra sozinho; o painel de assinantes muda caso a caso
 export async function ligar({ login, recado, confirmar, pronto }) {
   if (DEMO) {
-    const d = (await import("./demo.js?v=39")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
+    const d = (await import("./demo.js?v=40")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
     Object.assign(sess, { uid: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: PAPEIS[q.get("papel")] ? q.get("papel") : "dono", admin: q.has("admin"), empresa: { id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365), teste: q.has("teste") && location.hostname === "localhost" }, membros: [{ id: "u1", nome: "Pessoa Exemplo", email: "exemplo@example.com", papel: "dono" }] });
-    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=39"), import("./fichas.js?v=39"), import("./nucleo.js?v=39"), import("./portal.js?v=39")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
+    if (!zero) try { const [m, f, eu, p] = await Promise.all([import("./demo.js?v=40"), import("./fichas.js?v=40"), import("./nucleo.js?v=40"), import("./portal.js?v=40")]); await m.semear(eu, f.textoDoContrato, p.montar); const ir = m.atalho(q.get("ver")); if (ir) { location.replace(ir); return; } } catch (x) { console.error("demonstração", x); }
     if (!gere()) for (const k in bruto) if (k !== "producao" && k !== "agenda") bruto[k] = db[k] = [];   // como no sistema real: quem é da produção não recebe o resto
     let E0 = [{ id: "demo", nome: "Empresa Exemplo", status: "ativa", validade: somaDias(hoje(), 365), criado: somaDias(hoje(), -400) }], N0 = [], aberto = true;
-    if (sess.admin && !zero) { const x = (await import("./demo.js?v=39")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
+    if (sess.admin && !zero) { const x = (await import("./demo.js?v=40")).negocioDemo({ hoje: hoje(), somaMeses, somaDias }); E0 = [...E0, ...x.E]; N0 = x.N; conversas.semear(x.S); }
     conta = { ia: async (r) => (r === "uso" ? { chat: [6, 40, true], lidos: [212, 4000], gravou: [3, 150] } : { lista: [] }), temSenha: () => true, trocarSenha: async () => {}, perfil: async (x) => { Object.assign(sess.membros.find((m) => m.id === sess.uid), x); sess.nome = x.nome; avisar(); }, convidar: async () => codigo(), papel: async (u, papel) => { sess.membros.find((x) => x.id === u).papel = papel; avisar(); }, remover: async (u) => { sess.membros = sess.membros.filter((x) => x.id !== u); avisar(); }, empresas: async () => E0, criarEmpresa: async (x) => { const e = { ...x, id: novoId(), convite: codigo(), criado: hoje() }; E0 = [...E0, e]; return e; }, negocio: async () => structuredClone(N0), negociar: async (ops, emp) => { for (const o of ops) { N0 = N0.filter((y) => y.id !== o.id); if (!o.apagar) N0.push({ ...semId(o.reg), id: o.id }); } if (emp) await conta.mudarEmpresa(emp.id, emp); }, mudarEmpresa: async (id, x) => { E0 = E0.map((e) => (e.id === id ? { ...e, ...x } : e)); }, reconvidar: async (e) => { const c = codigo(); await conta.mudarEmpresa(e.id, { convite: c }); return c; }, cadastroAberto: async () => aberto, abrirCadastro: async (x) => { aberto = x; } };
     let ap = [], ver = !q.has("semconfirmar"); const certo = (c) => { if (c !== "123456") throw { code: "auth/invalid-verification-code" }; };   // na demonstração, o código é 123456
     conta.duas = { lista: () => ap, verificado: () => ver, confirmarEmail: async () => {}, recarregar: async () => { ver = true; }, iniciar: async (s, pedir) => { if (ap.length) certo(await pedir()); return { chave: "DEMONSTRACAONAOUSAR234567", url: "otpauth://totp/demonstracao", confirmar: async (c, nome) => { certo(c); ap = [...ap, { uid: novoId(), nome, desde: hoje() }]; } }; }, desligar: async (u, s, pedir) => { certo(await pedir()); ap = ap.filter((x) => x.uid !== u); } };
@@ -462,9 +462,9 @@ export async function ligar({ login, recado, confirmar, pronto }) {
         // Links antigos guardavam a senha em texto aberto. Troca pela versão criptografada, sem mudar nada para o cliente.
         fechar: async () => { for (const g of db.galerias) if (g.galleryPassword && g.shareToken) { const s = await F.getDoc(S(g.shareToken)); if (s.data()?.galleryPassword) await F.setDoc(S(g.shareToken), { ...await linkPronto(g.id, g), updatedAt: agora() }, { merge: true }); } },
       };
-      falas = { ler: async (id) => (await F.getDoc(F.doc(col("falas"), id))).data()?.dados || "", repor: async (id, d) => { if (vencida()) throw Object.assign(new Error("plano"), { code: "plano" }); await F.setDoc(F.doc(col("falas"), id), { dados: d, criado: hoje() }); }, apagar: (id) => F.deleteDoc(F.doc(col("falas"), id)) };
+      falas = { ler: async (id) => (await F.getDoc(F.doc(col("falas"), id))).data()?.dados || "", repor: async (id, d) => { if (!navigator.onLine) throw new Error("sem internet"); if (vencida()) throw Object.assign(new Error("plano"), { code: "plano" }); await F.setDoc(F.doc(col("falas"), id), { dados: d, criado: hoje() }); }, apagar: (id) => F.deleteDoc(F.doc(col("falas"), id)) };
       const guardaFig = new Map(); figuras = {
-        guardar: async (d) => { if (vencida()) throw Object.assign(new Error("plano"), { code: "plano" }); const id = novoId(); await F.setDoc(F.doc(col("figuras"), id), { dados: d, criado: hoje() }); guardaFig.set(id, d); return id; },
+        guardar: async (d) => { if (!navigator.onLine) throw new Error("sem internet"); if (vencida()) throw Object.assign(new Error("plano"), { code: "plano" }); const id = novoId(); await F.setDoc(F.doc(col("figuras"), id), { dados: d, criado: hoje() }); guardaFig.set(id, d); return id; },
         ler: async (id) => { if (guardaFig.has(id)) return guardaFig.get(id); const d = (await F.getDoc(F.doc(col("figuras"), id))).data()?.dados || ""; if (guardaFig.size > 80) guardaFig.clear(); guardaFig.set(id, d); return d; },
         repor: (id, d) => { guardaFig.set(id, d); return F.setDoc(F.doc(col("figuras"), id), { dados: d, criado: hoje() }); }, apagar: (id) => { guardaFig.delete(id); return F.deleteDoc(F.doc(col("figuras"), id)); },
       };

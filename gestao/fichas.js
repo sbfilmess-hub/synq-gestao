@@ -1,25 +1,25 @@
 // Formulários e fichas de detalhes.
-import { abrirPeca } from "./conteudo.js?v=39";
-import { adiar, ultimoAdiamento } from "./adiar.js?v=39";
-import { avisarCliente } from "./avisocliente.js?v=39";
-import { mensagemCob, marcarCob } from "./regua.js?v=39";
-import { contas, quadroC, opcoesCob, meioDe } from "./encargos.js?v=39";
-import { nomeServ, quadroLink } from "./cobranca.js?v=39";
-import { pode, publicos, $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, lixeira, restaurar, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, montarTexto, temEtiqueta, eventoDe, EVENTOS, perfilDe, PERFIS, servicos, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe, modelosDe, jeitoDe, prazoDe } from "./nucleo.js?v=39";
-import { RAMOS } from "./ramos.js?v=39";
-import { BASES } from "./contratos.js?v=39";
-import { camposLocal, colarDados, ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista, nomear, abrirJanela, menu, docFmt, docCerto, erroEm } from "./ui.js?v=39";
-import { papel, assinado, ilustrado } from "./papel.js?v=39";
-import { vesteA4, aparelhoDe } from "./capas.js?v=39";
-import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=39";
-import { verPedido } from "./pedido.js?v=39";
-import { secaoCliente } from "./portal.js?v=39";
-import { roteiroDe } from "./questionario.js?v=39";
-import { temposDe, passar } from "./cronometro.js?v=39";
-import { backupsDe } from "./backup.js?v=39";
-import { faixaM, textoM, TEXTO_M } from "./mensal.js?v=39";
-import { formContrato } from "./contrato.js?v=39";
-import { baixarPdf, imprimirDoc } from "./pdf.js?v=39";
+import { abrirPeca } from "./conteudo.js?v=40";
+import { adiar, ultimoAdiamento } from "./adiar.js?v=40";
+import { avisarCliente } from "./avisocliente.js?v=40";
+import { mensagemCob, marcarCob } from "./regua.js?v=40";
+import { contas, quadroC, opcoesCob, meioDe } from "./encargos.js?v=40";
+import { nomeServ, quadroLink } from "./cobranca.js?v=40";
+import { pode, publicos, $, h, brl, hoje, dia, norm, soma, lerValor, somaDias, somaMeses, zap, FORMAS, GRUPOS, CORES, E, ops, cfg, colunas, ehFinal, funil, db, todos, gravar, salvarCfg, parcelasDe, despesasDe, despesaDe, deve, itensDe, totalDe, contratosDe, situacao, numeroNovo, fatiar, parcelasNovas, contratoNovo, salvarReg, paraLixeira, lixeira, restaurar, cancelar, reativar, pagarParcela, lancar, daSerie, proximoContato, trocarTexto, montarTexto, temEtiqueta, eventoDe, EVENTOS, perfilDe, PERFIS, servicos, novo as op, novoId, pixCodigo, qr, pedirAssinatura, pedirDados, linkDe, gere, temGaleria, galeriaDe, galeriaParecida, ligarGaleria, tarefasDe, modelosDe, jeitoDe, prazoDe } from "./nucleo.js?v=40";
+import { RAMOS } from "./ramos.js?v=40";
+import { BASES } from "./contratos.js?v=40";
+import { camposLocal, colarDados, ligarCep, copiar, quadroAssinatura, ic, selo, toast, tentar, bt, bi, bz, fechar, janela, perguntar, num2, campo, cp, secao, lista, nomear, abrirJanela, menu, docFmt, docCerto, erroEm } from "./ui.js?v=40";
+import { papel, assinado, ilustrado } from "./papel.js?v=40";
+import { vesteA4, aparelhoDe } from "./capas.js?v=40";
+import { blocoG, verGaleria, enviarGaleria, formGaleria, pronta, situacaoG } from "./galeria.js?v=40";
+import { verPedido } from "./pedido.js?v=40";
+import { secaoCliente } from "./portal.js?v=40";
+import { roteiroDe } from "./questionario.js?v=40";
+import { temposDe, passar } from "./cronometro.js?v=40";
+import { backupsDe } from "./backup.js?v=40";
+import { faixaM, textoM, TEXTO_M } from "./mensal.js?v=40";
+import { formContrato } from "./contrato.js?v=40";
+import { baixarPdf, imprimirDoc } from "./pdf.js?v=40";
 export { formContrato };
 
 /* ---------- fichas que se atualizam sozinhas ---------- */
@@ -236,14 +236,14 @@ export const desenharDoc = (texto, titulo = "") => papel(texto, { empresa: cfg.e
 // A roupa do PDF: a mesma para contratos, propostas, recibos e relatórios.
 export const marcaPdf = (x = {}) => ({ empresa: cfg.empresa, documento: cfg.documento, logo: cfg.logo, fotos: cfg.fotosContrato, visual: cfg.visual, pdf: cfg.pdf, ...x });
 // O editor só é baixado quando alguém vai mexer em um contrato.
-const editor = () => import("./editor.js?v=39").catch((x) => { console.error(x); toast("Não consegui abrir o editor. Confira a internet."); });
+const editor = () => import("./editor.js?v=40").catch((x) => { console.error(x); toast("Não consegui abrir o editor. Confira a internet."); });
 export async function editarModelo(m = {}) {
   const ed = await editor(); if (!ed) return;
   const salvar = (x) => tentar(() => salvarReg("modelos", { ...(m.id && !m.base ? m : {}), nome: x.nome, texto: x.texto, guardadas: x.guardadas, meu: true }, m.id && !m.base ? m : null), "Modelo salvo. Vale para os próximos contratos.");
   if (!m.id) return ed.novoModelo(BASE(), salvar);
   // Primeira mudança em um contrato que veio pronto: os da empresa passam a existir, e este abre para editar.
   if (m.base) { if (!await tentar(criarBase)) return; m = db.modelos.find((y) => y.nome === m.nome) || m; }
-  let texto = m.texto || ""; if (ed.precisaOrganizar(texto)) { const { organizar } = await import("./clausulas.js?v=39"); texto = organizar(texto, m.nome); }
+  let texto = m.texto || ""; if (ed.precisaOrganizar(texto)) { const { organizar } = await import("./clausulas.js?v=40"); texto = organizar(texto, m.nome); }
   return ed.abrirEditor({ titulo: "Editar modelo", nome: m.nome, texto, guardadas: m.guardadas || [], original: originalDe(m.nome), salvar, menuExtra: [["Excluir modelo", "lixeira", (sai) => excluir("modelos", m, sai)]] });
 }
 async function editarDoc(x) {

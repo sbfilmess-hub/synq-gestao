@@ -1,8 +1,8 @@
 // Leitura da transcrição: capítulos, emoções, melhores momentos, roteiros e tradução.
 // Três caminhos: a leitura automática (feita aqui, sempre disponível), a IA do SYNQ e o ChatGPT ou Claude da própria empresa.
-import { DEMO, meuToken } from "./nucleo.js?v=39";
-import { destaques, tituloDe, palavras } from "./historia.js?v=39";
-import { ini, fim, txtS, mmss, nomeV } from "./escuta.js?v=39";
+import { DEMO, meuToken } from "./nucleo.js?v=40";
+import { destaques, tituloDe, palavras } from "./historia.js?v=40";
+import { ini, fim, txtS, mmss, nomeV } from "./escuta.js?v=40";
 
 export const EMO = { Amor: ["#e0457b", "amo |amor|minha vida|minha casa|eu te |apaixon|para sempre|pra sempre|do meu lado|ao meu lado|coração"], Gratidão: ["#2b7bd6", "obrigad|agrade|grato|grata|gratidão|segurar a minha mão|segurou a minha|apoio|ajudou|me ensin"], Carinho: ["#2f9e6e", "cuid|abraç|beij|carinh|colo|juntos|companheir|querid"], Alegria: ["#e0a012", "feliz|felicidade|alegr|celebr|festa|brinde|parabéns|viva |comemor"], Humor: ["#e2711d", "cachorro|bolo|torta|engraçad|piada|kkk|rindo|risad|rir |desculpas para|esqueci até|não ia contar"], Saudade: ["#6b6fc9", "saudade|lembro|infância|quando eu era|faz falta|não está mais|faleceu|partiu|avô|avó|memória"], Emoção: ["#b0417a", "chor|lágrima|emocion|doente|difícil|difíceis|perd|hospital|medo|sofr|a coisa mais bonita"], Confiança: ["#1f8a8a", "promet|confi|certeza|acredit|sempre vou|vou estar|palavra de"], Reflexão: ["#6a5a86", "não é |é escolher|aprendi|entendi|percebi|na vida|o que importa|significa|verdade é"], Surpresa: ["#a23bc4", "de repente|nunca imagin|surpres|do nada|não acreditei|inesperad"], Orgulho: ["#8a6d1f", "orgulh|conquist|trabalharam|consegui|vitória|venc|superou"] };
 const E1 = Object.entries(EMO).map(([n, [, k]]) => [n, k.split("|")]); export const corE = (n) => EMO[n]?.[0] || "#7c7488";

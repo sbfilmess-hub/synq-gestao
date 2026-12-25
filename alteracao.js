@@ -68,8 +68,9 @@ export async function abrirRevisao(pt, { h, toast, fmtTime, fb, demo }) {
 
   async function envia(decisao, d, b) {
     const nome = R.nome.trim(); if (nome.length < 2) return erro(d, "Escreva o seu nome.");
-    b.disabled = true;
+    b.disabled = true; const lento = setTimeout(() => erro(d, "Está demorando mais que o normal. Não feche esta página: seus ajustes continuam guardados."), 9000);
     try {
+      if (!navigator.onLine) throw new Error("sem internet");
       const resposta = { decisao, nome: nome.slice(0, 200), itens: decisao === "aprovado" ? [] : R.L, obs: decisao === "aprovado" ? "" : R.obs.trim().slice(0, 5000) };
       if (demo) { const T = banco(); if (T[pt]?.status !== "aberto") throw new Error("fechado"); Object.assign(T[pt], { status: "respondido", resposta, respondido: new Date().toISOString() }); localStorage.setItem(CH, JSON.stringify(T)); }
       else { await fb.updateDoc(ref, { status: "respondido", resposta, respondido: fb.serverTimestamp() }); fetch("/avisos/evento", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo: "cliente", t: pt }) }).catch(() => {}); }
@@ -78,7 +79,7 @@ export async function abrirRevisao(pt, { h, toast, fmtTime, fb, demo }) {
       console.error(e); b.disabled = false; const q = await ler().catch(() => null);
       if (q && q.status !== "aberto") { p = q; d.close(); pinta(); return toast("Este pedido já foi enviado por outro aparelho.", true); }
       erro(d, navigator.onLine ? "Não consegui enviar. Seus ajustes continuam guardados." : "Sem internet. Seus ajustes continuam guardados.");
-    }
+    } finally { clearTimeout(lento); }
   }
   const campoNome = () => { const n = h("input", { maxlength: 200, autocomplete: "name" }); n.value = R.nome; n.addEventListener("input", () => { R.nome = n.value; salva(); }); return campo("Seu nome", n); };
   function aprovar() {

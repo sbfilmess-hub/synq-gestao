@@ -1,8 +1,8 @@
 // Pedido de alteração visto pela empresa: a imagem do quadro, o timecode e o que o cliente pediu.
 // A imagem não é guardada: o próprio filme abre no instante marcado e o quadro é desenhado aqui.
-import { DEMO, h, dia, iso, db, tempo, timecode, fimTrecho, nomeItem, linhaPedido, ehFinal, gere, temGaleria, galeriaDe, salvarReg } from "./nucleo.js?v=39";
-import { ic, bt, janela, copiar, tentar, toast } from "./ui.js?v=39";
-import { lerVideo, toca, tocar } from "./galeria.js?v=39";
+import { DEMO, h, dia, iso, db, tempo, timecode, fimTrecho, nomeItem, linhaPedido, ehFinal, gere, temGaleria, galeriaDe, salvarReg } from "./nucleo.js?v=40";
+import { ic, bt, janela, copiar, tentar, toast } from "./ui.js?v=40";
+import { lerVideo, toca, tocar } from "./galeria.js?v=40";
 import { lerFotos, urlFoto } from "../fotos.js?v=68";
 
 const quandoFoi = (s) => { const d = /T/.test(s || "") && new Date(s); return d && !isNaN(d) ? `${dia(iso(d))} às ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : dia(s); };

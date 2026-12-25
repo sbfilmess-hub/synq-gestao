@@ -1,11 +1,11 @@
 // Roteiros: caminhos lado a lado, conferência da história, troca de falas, ajuste palavra por palavra e vídeo do roteiro inteiro.
-import { h, gere } from "./nucleo.js?v=39";
-import { bt, bi, menu, toast, janela, fechar, cp } from "./ui.js?v=39";
-import { mmss, duraTxt, trechosDe } from "./escuta.js?v=39";
-import * as IA from "./escuta-ia.js?v=39";
-import * as H from "./historia.js?v=39";
-import { baixar, docx, nomeLimpo, xmeml, fcpxml } from "./escuta-textos.js?v=39";
-import { criarCorte } from "./cortes.js?v=39";
+import { h, gere } from "./nucleo.js?v=40";
+import { bt, bi, menu, toast, janela, fechar, cp } from "./ui.js?v=40";
+import { mmss, duraTxt, trechosDe } from "./escuta.js?v=40";
+import * as IA from "./escuta-ia.js?v=40";
+import * as H from "./historia.js?v=40";
+import { baixar, docx, nomeLimpo, xmeml, fcpxml } from "./escuta-textos.js?v=40";
+import { criarCorte } from "./cortes.js?v=40";
 
 let aberto = -1, vendo = false, lido = [null, "", null]; export const zerarR = () => { aberto = -1; vendo = false; lido = [null, "", null]; };
 const cop = (x) => structuredClone(x), sel = (L, v) => { const s = h("select", {}, L.map(([k, n]) => h("option", { value: k }, n))); s.value = v; return { el: s, in: s }; };

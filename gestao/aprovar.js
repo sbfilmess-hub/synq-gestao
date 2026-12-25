@@ -1,7 +1,7 @@
 // Página que o cliente abre para aprovar as peças: uma por vez, com Aprovar ou Pedir ajuste. Não pede senha.
 // O que ele marca fica guardado no aparelho até enviar. Tudo que veio de fora entra na tela como texto puro.
-import { h, dia, zap, publicos } from "./nucleo.js?v=39";
-import { ic, bt, toast } from "./ui.js?v=39";
+import { h, dia, zap, publicos } from "./nucleo.js?v=40";
+import { ic, bt, toast, vigiar } from "./ui.js?v=40";
 
 const CH = (t) => "aprov-" + t.slice(0, 12), ler = (t) => { try { return JSON.parse(localStorage.getItem(CH(t))) || {}; } catch { return {}; } }, guarda = (t, x) => { try { localStorage.setItem(CH(t), JSON.stringify({ ...ler(t), ...x })); } catch {} };
 const seguro = (u) => { try { return new URL(u).protocol === "https:" ? u : ""; } catch { return ""; } }, figura = (s) => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s || "") || /^img\//.test(s || "");
@@ -32,7 +32,7 @@ export function aprovar(p, token, { pagina, aviso }) {
     vez++; const A = R.filter((x) => x.ok).length, J = n - A, nome = h("input", { type: "text", required: true, minLength: 2, maxLength: 200, autocomplete: "name" }), av = h("p", { class: "apv-n", role: "status" }), b = h("button", { class: "bt p grandao" }, "Enviar respostas"); nome.value = ler(token).nome || p.cliente || ""; let indo = false;
     const manda = async () => {
       if (indo) return; const quem = nome.value.trim(); if (quem.length < 2) return nome.focus(); indo = b.disabled = true; guarda(token, { nome: quem });
-      try { await publicos.responder(token, J ? { nome: quem, decisao: "alterar", itens: R.map((x, k) => ({ n: k, x: x.ok ? "" : x.x.slice(0, 1000), ok: x.ok })), obs: "" } : { nome: quem, decisao: "aprovado", itens: [], obs: "" }); guarda(token, { feito: 1, r: null }); aviso(p, "Respostas enviadas", `Obrigado! ${p.nomeEmpresa} já recebeu.`); scrollTo(0, 0); }
+      try { await vigiar(() => publicos.responder(token, J ? { nome: quem, decisao: "alterar", itens: R.map((x, k) => ({ n: k, x: x.ok ? "" : x.x.slice(0, 1000), ok: x.ok })), obs: "" } : { nome: quem, decisao: "aprovado", itens: [], obs: "" }), (t) => (av.textContent = t)); guarda(token, { feito: 1, r: null }); aviso(p, "Respostas enviadas", `Obrigado! ${p.nomeEmpresa} já recebeu.`); scrollTo(0, 0); }
       catch (e) { console.error(e); indo = b.disabled = false; if (!navigator.onLine) { av.textContent = "Sem internet. As suas respostas estão guardadas e vão assim que a conexão voltar, com esta página aberta."; addEventListener("online", () => b.isConnected && manda(), { once: true }); return; } const v = await publicos.ler(token).catch(() => null); if (v?.status === "respondido") { guarda(token, { feito: 1, r: null }); return recebido(); } av.textContent = "Não consegui enviar. As suas respostas continuam guardadas. Tente de novo em um minuto."; }
     };
     pagina(p, h("section", { class: "bloco apv" }, h("h1", { tabindex: -1 }, "Confira e envie"), h("p", { class: "fraco" }, [A && `${A} ${A === 1 ? "aprovada" : "aprovadas"}`, J && `${J} com ajuste`].filter(Boolean).join(" e ") + ". Depois de enviar, não dá para mudar por aqui."),
