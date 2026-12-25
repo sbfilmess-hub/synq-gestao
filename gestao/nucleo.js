@@ -59,7 +59,7 @@ export const FORMAS = ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de dé
 export const GRUPOS = ["Não classificada", "Custo direto", "Despesa operacional"];
 export const CORES = ["#7c3aed", "#c77f0a", "#2b7bd6", "#12937f", "#c8463c", "#b04a78", "#2f8f94", "#8b929d"];
 // Data da versão dos Termos que a pessoa aceita ao criar o acesso. Mudou termos.html, mude aqui.
-const TERMOS = "2026-12-22";
+const TERMOS = "2026-12-25";
 const PADRAO = { cobMeio: "conta", cobEnc: { multa: 0, juros: 0, carencia: 0, extra: 0, extraTipo: "R$", extraQuando: "sempre", extraNome: "" }, cobServ: "", cobDias: [-3, 0, 3, 7, 15],
   msgCobHoje: "Olá {cliente}! A {parcela}, de {valor}, vence hoje. Se já pagou, pode desconsiderar. {empresa}",
   msgCobAtraso: "Olá {cliente}! A {parcela}, de {valor}, venceu em {vencimento} e ainda aparece em aberto aqui. Se já pagou, me envie o comprovante, por favor. Se precisar conversar sobre o pagamento, é só me chamar. {empresa}",
@@ -155,8 +155,8 @@ export const PAPEIS = { dono: "Dono", gestor: "Gestor", producao: "Produção" }
 export const equipe = () => [...new Set([...sess.membros.map((x) => x.nome), ...cfg.equipe])].filter(Boolean);
 export const gere = () => sess.papel !== "producao";
 export const vencida = () => !!sess.empresa && (sess.empresa.status !== "ativa" || sess.empresa.validade < hoje());
-// Quem nunca pagou está no teste grátis: o texto não fala em plano nem em renovação.
-export const semPlano = () => !!sess.empresa && !sess.empresa.pago, fimPlano = () => (sess.empresa?.status !== "ativa" ? "O acesso desta empresa está bloqueado." : semPlano() ? "Seu teste grátis acabou." : "O plano está vencido.") + " Você pode consultar e baixar tudo.", vaiAte = () => `${semPlano() ? "Seu teste grátis" : "Seu plano"} vai até ${dia(sess.empresa.validade)}.`;
+// Quem se cadastrou sozinho e nunca pagou está no teste grátis: o texto não fala em plano nem em renovação. Empresa aberta pelo painel tem prazo combinado.
+export const semPlano = () => sess.empresa?.origem === "site" && !sess.empresa.pago, fimPlano = () => (sess.empresa?.status !== "ativa" ? "O acesso desta empresa está bloqueado." : semPlano() ? "Seu teste grátis acabou." : "O plano está vencido.") + " Você pode consultar e baixar tudo.", vaiAte = () => `${semPlano() ? "Seu teste grátis" : "Seu plano"} vai até ${dia(sess.empresa.validade)}.`;
 export const codigo = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"[x % 54]).join("");
 export const linkDe = (x) => new URL(x, location.href.split(/[?#]/)[0]).href + (DEMO ? "&demo=1" : "");
 /* ---------- banco ---------- */
@@ -306,7 +306,7 @@ export const semGaleria = () => (temGaleria() ? vendidos().filter((ct) => !galer
 const saidas = []; const esquecer = () => saidas.forEach((f) => { try { f(); } catch (x) { console.error(x); } }); export const aoSair = (f) => saidas.push(f);   // cada conexão com o Google limpa a sua
 const semId = (r) => { const { id, ...x } = JSON.parse(JSON.stringify(r)); return x; };
 export let conta = {};   // equipe, convites e assinantes
-const DIAS_TESTE = 365;   // validade de quem se cadastra sozinho; o painel de assinantes muda caso a caso
+const DIAS_TESTE = 14;   // validade de quem se cadastra sozinho; o painel de assinantes muda caso a caso
 export async function ligar({ login, recado, confirmar, pronto }) {
   if (DEMO) {
     const d = (await import("./demo.js?v=40")).default({ hoje: hoje(), somaMeses, somaDias, linhaPedido }); const q = new URLSearchParams(location.search), zero = q.has("vazio"); /* ?demo=1&vazio=1: a conta de quem acabou de comprar */ const rq = (q.get("ramo") || "").split(",").filter((r) => RAMOS[r]); for (const k in d) k === "config" ? Object.assign(cfg, zero ? { empresa: "Minha Empresa", ...(rq.length ? partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos") : {}) } : d[k]) : trocar(k, zero ? [] : d[k]); if (rq.length && !zero) Object.assign(cfg, partida(rq, PERFIS[q.get("faz")] ? q.get("faz") : "ambos", cfg));
