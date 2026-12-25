@@ -9,7 +9,7 @@ export const RECURSOS = {
   ferramentas: ["Todas as ferramentas", "liberada"], transcricoes: ["Transcrição", "liberada"], quadros: ["Quadros visuais", "liberada"], galerias: ["Galerias", "liberada"], backup: ["Backup dos cartões", "liberada"],
   produtos: ["Produtos", "liberada"], equipamentos: ["Equipamentos", "liberada"], digitais: ["Contratos digitais", "liberada"], notas: ["Notas", "liberada"], lixeira: ["Lixeira", "liberada"], ajustes: ["Configurações", "liberada"], suporte: ["Suporte", "liberada"],
   // tipos de agência e o que eles usam
-  agencias: ["Agência, redes sociais, anúncios e podcast", "teste"],
+  agencias: ["Agência, redes sociais, anúncios e podcast", "teste"], mensal: ["Contrato mensal", "teste"],
   // partes que dependem de um serviço de fora e ainda não foram provadas com uma conta de verdade
   ia: ["IA do SYNQ no chat e na transcrição", "teste"], conexao: ["Conexão com Claude e ChatGPT", "teste"],
   infinitepay: ["Recebimento pela InfinitePay", "teste"], mercadopago: ["Recebimento pelo Mercado Pago", "teste"], asaas: ["Recebimento pelo Asaas", "teste"],

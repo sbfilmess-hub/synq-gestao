@@ -572,7 +572,7 @@ const MENSAL = [topo("Contrato de serviço mensal", ":data!: Início: {data}", "
 
 ?:dinheiro: Verba combinada: {verba}
 :moeda+: #. Pagamento: a verba é paga pelo contratante direto às plataformas e não faz parte do valor deste contrato.
-:alerta: #. Se a contratada repassar a verba, o valor é registrado como repasse, com comprovante, e não como preço do serviço.`, pagar("", "O valor é mensal. Se uma parcela atrasar, há multa de 2% e juros, e o serviço fica em pausa até o pagamento.", ":data: #. Vencimento: cada mês vence na data da lista acima.\n:calendario: #. Reajuste: a cada 12 meses, o valor é corrigido pelo IPCA ou pelo índice que o substituir."), `## Direitos, sigilo e dados
+:alerta: #. Se a contratada repassar a verba, o valor é registrado como repasse, com comprovante, e não como preço do serviço.`, pagar("", "O valor é mensal. Se uma parcela atrasar, há multa de 2% e juros, e o serviço fica em pausa até o pagamento.", ":data: #. Vencimento: cada mês vence na data da lista acima.\n:calendario: #. Reajuste: {reajuste}."), `## Direitos, sigilo e dados
 
 ### @uso De quem é o resultado
 
@@ -588,10 +588,10 @@ ${dados}
 
 ### @multa Duração, renovação e aviso
 
-> O contrato continua mês a mês. Quem quiser sair avisa 30 dias antes.
+> Quem quiser sair avisa {aviso} dias antes.
 
-:calendario: #. Renovação: o contrato se renova por meses iguais enquanto ninguém avisar que quer sair.
-:hora: #. Aviso: a saída é avisada por escrito com 30 dias de antecedência. O mês do aviso é trabalhado e pago.
+:calendario: #. Renovação: {renovacao}.
+:hora: #. Aviso: a saída é avisada por escrito com {aviso} dias de antecedência. O mês do aviso é trabalhado e pago.
 :porcento: #. Saída sem aviso: é devido o valor de um mês.
 :arquivo: #. Entrega final: a contratada entrega o que estiver pronto e pago.`, fim()].join("\n\n");
 const NOVOS = { mensal: ["Contrato de serviço mensal", MENSAL, true], estudio: ["Contrato de ensaio e estúdio", ESTUDIO], imoveis: ["Contrato de imagens de imóveis", IMOVEIS], empresas: ["Contrato para empresas e publicidade", EMPRESAS], edicao: ["Contrato de edição", EDICAO], diaria: ["Contrato de freelance", DIARIA] };

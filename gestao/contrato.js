@@ -1,6 +1,7 @@
 // Criar e editar contrato: quatro passos curtos, com o resumo sempre à vista.
-import { $, h, brl, hoje, dia, dias, norm, soma, somaDias, somaMeses, FORMAS, E, cfg, db, todos, gravar, parcelasDe, totalDe, numeroNovo, fatiar, contratoNovo, salvarReg, eventoDe, ramoDe, servicoDe, servicoDito, jeitoDe, prazoDe, PERFIS } from "./nucleo.js?v=38";
+import { $, h, brl, hoje, dia, dias, norm, soma, somaDias, somaMeses, FORMAS, E, cfg, db, todos, gravar, parcelasDe, totalDe, numeroNovo, fatiar, contratoNovo, salvarReg, eventoDe, ramoDe, servicoDe, servicoDito, jeitoDe, prazoDe, PERFIS, pode, novoId } from "./nucleo.js?v=38";
 import { ligarCep, ic, toast, tentar, bt, fechar, janela, perguntar, campo, cp, lista, erroEm, parado, colarDados, docCerto } from "./ui.js?v=38";
+import { camposM, faltam } from "./mensal.js?v=38";
 import { avisarData, fonte, verContrato, gerarDoc } from "./fichas.js?v=38";
 
 const CAD = ["telefone", "email", "documento", "nascimento", "instagram", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf"];
@@ -91,8 +92,12 @@ export function formContrato(item = {}, orc, abreEm = 0) {   // abreEm: já most
     L.push(...fatiar(Math.round((t - e) * 100) / 100, vista || cartaoC ? 1 : n, prim.ler() || hoje()).map((p) => ({ ...p, forma: cartaoC ? "Cartão de crédito" : forma.ler(), paga: "Não" }))); parc.limpar(); L.forEach((p) => parc.add(p));
   };
   const resumoP = () => { const L = parc.ler().filter((p) => p.valor), e = L.find((p) => p.descricao === "Entrada"), R = L.filter((p) => p !== e), iguais = R.length > 1 && Math.abs(R[0].valor - R.at(-1).valor) < 1; return [e && `Entrada de ${brl(e.valor)}`, R.length === 1 ? `${e ? "mais " : ""}${brl(R[0].valor)} em ${dia(R[0].vencimento)}` : R.length ? `${e ? "mais " : ""}${R.length}x ${iguais ? "de " + brl(R[0].valor) : "que somam " + brl(soma(R))}` : ""].filter(Boolean).join(", "); };
+  // Mensal: o total dos itens é o valor de cada mês, e as parcelas são criadas sozinhas.
+  const temM = novo && pode("mensal"), jeitoM = campo({ t: "bot", nome: "Tipo de contrato", op: ["Projeto", "Mensal"] }), eM = () => (novo ? temM && jeitoM.ler() === "Mensal" : !!item.mensal), M1 = temM && camposM({ valor: total, data: () => (jeitoDe(C.tipo.ler()).hora ? "" : C.data.ler()), mudou: () => resumir() });
+  jeitoM.in.addEventListener("change", () => { mexeu.add("mensal"); contas(1); });
   function contas(re) {
-    const t = total(); tot.replaceChildren(h("span", {}, "Total do contrato"), h("b", {}, brl(t)));
+    if (temM && !mexeu.has("mensal")) jeitoM.por(jeitoDe(C.tipo.ler()).mensal ? "Mensal" : "Projeto");
+    const t = total(), mm = novo && eM(); tot.replaceChildren(h("span", {}, mm ? "Valor por mês" : "Total do contrato"), h("b", {}, brl(t))); if (temM) { M1.el.hidden = !mm; cxPag.hidden = mm; dbVen.hidden = mm; if (mm) { M1.pinta(); confere.className = "confere ok"; return resumir(); } }
     if (novo) {
       if (re) refaz(); const L = parc.ler(), s = soma(L), dif = Math.round((t - s) * 100) / 100, ok = !dif;
       rolP.replaceChildren(...L.filter((p) => p.valor).map((p) => h("div", {}, h("span", {}, p.descricao), h("span", {}, dia(p.vencimento)), h("small", {}, p.paga === "Sim" ? "Paga" : p.forma), h("b", {}, brl(p.valor)))));
@@ -111,9 +116,9 @@ export function formContrato(item = {}, orc, abreEm = 0) {   // abreEm: já most
   const bloco1 = (p, t, a, b) => h("button", { type: "button", onclick: () => ir(p) }, h("small", {}, t), h("b", {}, a || "Não informado"), b && h("span", {}, b), h("em", {}, "Alterar"));
   const lado = h("aside", { class: "resumo1", "aria-label": "Resumo do contrato" });
   function resumir() {
-    if (!d) return; const n = C.cliente.ler(), t = total(), I = linhasI(), dt = C.data.ler(), M = pendencias(), hor = [C.hora.ler(), C.fim.ler()].filter(Boolean).join(" às "), pg = novo ? resumoP() : "";
-    lado.replaceChildren(...[h("p", { class: "tt1" }, h("small", {}, C.tipo.ler()), h("b", {}, n || "Escolha o cliente")), h("p", {}, ic("agenda"), h("span", {}, dt ? [dia(dt), hor && ` · ${hor}`, h("small", {}, quando(dt))] : h("em", {}, "Sem data"))), C.local.ler() && h("p", {}, ic("entrega"), h("span", {}, C.local.ler())), I.length > 0 && h("ul", {}, I.map((x) => h("li", {}, h("span", {}, x.nome || "Item"), h("b", {}, brl(x.valor)))), desc.ler() > 0 && h("li", {}, h("span", {}, "Desconto"), h("b", {}, "− " + brl(desc.ler())))), h("p", { class: "soma1" }, h("span", {}, "Total"), h("strong", {}, brl(t))), t > 0 && pg && h("small", {}, pg), novo && n && passo < 3 && h("button", { type: "button", class: "limpar", onclick: criarJa }, "Criar agora")].filter(Boolean));
-    totM.replaceChildren(h("small", {}, "Total"), h("b", {}, brl(t)));
+    if (!d) return; const n = C.cliente.ler(), t = total(), I = linhasI(), dt = C.data.ler(), M = pendencias(), hor = [C.hora.ler(), C.fim.ler()].filter(Boolean).join(" às "), pg = !novo ? "" : eM() ? M1.resumo() : resumoP();
+    lado.replaceChildren(...[h("p", { class: "tt1" }, h("small", {}, C.tipo.ler()), h("b", {}, n || "Escolha o cliente")), h("p", {}, ic("agenda"), h("span", {}, dt ? [dia(dt), hor && ` · ${hor}`, h("small", {}, quando(dt))] : h("em", {}, "Sem data"))), C.local.ler() && h("p", {}, ic("entrega"), h("span", {}, C.local.ler())), I.length > 0 && h("ul", {}, I.map((x) => h("li", {}, h("span", {}, x.nome || "Item"), h("b", {}, brl(x.valor)))), desc.ler() > 0 && h("li", {}, h("span", {}, "Desconto"), h("b", {}, "− " + brl(desc.ler())))), h("p", { class: "soma1" }, h("span", {}, novo && eM() ? "Por mês" : "Total"), h("strong", {}, brl(t))), t > 0 && pg && h("small", {}, pg), novo && n && passo < 3 && h("button", { type: "button", class: "limpar", onclick: criarJa }, "Criar agora")].filter(Boolean));
+    totM.replaceChildren(h("small", {}, novo && eM() ? "Por mês" : "Total"), h("b", {}, brl(t)));
     rev.replaceChildren(bloco1(0, "Cliente", n, [novo ? fc.telefone.ler() : fonte(n).telefone, s2.checked && S.nome.ler() && `com ${S.nome.ler()}`].filter(Boolean).join(" · ")), bloco1(1, C.tipo.ler(), dt && `${dia(dt)}${hor ? " · " + hor : ""}`, C.local.ler()), bloco1(2, "Valor", brl(t), pg || I.map((x) => x.nome).join(", ")));
     falta.replaceChildren(...(M.length ? [h("p", {}, "Ainda falta para o contrato ficar completo. Você pode criar agora e preencher depois."), h("div", { class: "atalhos" }, M.map(([r, p, x]) => h("button", { type: "button", onclick: () => irCampo(p, x) }, ic("mais"), r)))] : [h("p", { class: "ok1" }, ic("ok"), "Tudo preenchido. É só criar.")]));
     const feito = [!!n, !!dt, t > 0, false]; nav.forEach((b, i) => { b.classList.toggle("ok", feito[i] && i !== passo); $("i", b).replaceChildren(feito[i] && i !== passo ? ic("ok") : String(i + 1)); });
@@ -122,12 +127,13 @@ export function formContrato(item = {}, orc, abreEm = 0) {   // abreEm: já most
   /* montagem */
   const pas = (t, s, ...k) => h("section", { "aria-label": t }, h("header", {}, h("h3", { tabindex: -1 }, t), s && h("p", { class: "fraco" }, s)), k);
   cServ = cp("O contrato é de", C.servico, 1); cServ.hidden = (cfg.perfil || "ambos") !== "ambos" && C.servico.ler() === PERFIS[cfg.perfil]; cData = cp("Data do trabalho", C.data, 1); cHora = cp("Início", C.hora); cFim = cp("Término", C.fim); cLocal = cp("Local", C.local, 1); C.data.in.after(dica, avisarData(C.data, item));
+  const cxPag = h("div", { class: "pag1" }, h("h4", {}, "Como o cliente vai pagar?"), modo.el, h("div", { class: "campos" }, cE, cEF, cJa, cQ, cF, cP), h("div", { class: "bt0" }, h("h4", {}, "Parcelas"), btP), rolP, edP, confere), dbVen = dobra("Vendas extras", "somam no total", item.vendas?.length, vendas.el);
   const Q = [
     pas("Quem está contratando?", novo ? "Escolha um cliente ou escreva um nome novo." : "", h("div", { class: "campos" }, cp("Cliente", C.cliente, 1)), cartao, dados, colar?.el, h("div", { class: "campos sep1" }, cp("Tipo de trabalho", C.tipo, 1)), cx15, h("label", { class: "marca1" }, s2, r2), cxS),
     pas("Quando e como?", "O dia entra sozinho na agenda e na produção.", h("div", { class: "campos" }, cData, cHora, cFim, cLocal, h("div", { class: "cp tudo" }, h("span", {}, "Data de entrega"), (C.entrega.in.setAttribute("aria-label", "Data de entrega"), C.entrega.el), prazos), cServ), cxR, datas && dobra("Outras datas", "ensaio, segundo dia", 0, datas.el)),
-    pas(novo ? "Valores e pagamento" : "Valores", novo && db.produtos.length ? "Toque no que foi vendido. As parcelas são calculadas sozinhas." : "", db.produtos.length > 0 && prods, h("div", { class: "itens1" }, itens.el), h("div", { class: "campos" }, h("div", { class: "cp" }, h("span", {}, "Desconto"), (desc.in.setAttribute("aria-label", "Desconto"), desc.el), pct)), tot,
-      novo && h("div", { class: "pag1" }, h("h4", {}, "Como o cliente vai pagar?"), modo.el, h("div", { class: "campos" }, cE, cEF, cJa, cQ, cF, cP), h("div", { class: "bt0" }, h("h4", {}, "Parcelas"), btP), rolP, edP, confere), !novo && h("p", { class: "fraco" }, "As parcelas são alteradas na ficha do contrato."),
-      dobra("Vendas extras", "somam no total", item.vendas?.length, vendas.el), despesas && dobra("Despesas deste contrato", "entram nas contas a pagar", 0, despesas.el)),
+    pas(novo ? "Valores e pagamento" : "Valores", novo && db.produtos.length ? "Toque no que foi vendido. As parcelas são calculadas sozinhas." : "", temM && h("div", { class: "campos" }, cp("Tipo de contrato", jeitoM, 1)), ...(item.mensal ? [h("p", { class: "txt" }, "Este contrato é mensal. O valor, a pausa e o encerramento ficam na página do contrato.")] : [db.produtos.length > 0 && prods, h("div", { class: "itens1" }, itens.el), h("div", { class: "campos" }, h("div", { class: "cp" }, h("span", {}, "Desconto"), (desc.in.setAttribute("aria-label", "Desconto"), desc.el), pct)), tot]),
+      novo && cxPag, temM && M1.el, !novo && !item.mensal && h("p", { class: "fraco" }, "As parcelas são alteradas na ficha do contrato."),
+      dbVen, despesas && dobra("Despesas deste contrato", "entram nas contas a pagar", 0, despesas.el)),
     pas(novo ? "Confira e crie" : "Outros detalhes", "", rev, falta, novo && h("label", { class: "marca1 destaque1" }, doc, h("span", {}, "Já preparar o documento para assinatura", h("small", {}, "Você revisa o texto antes de enviar ao cliente."))), h("div", { class: "campos" }, cp("Observações", C.obs, 1)),
       dobra(novo ? "Título, número e testemunha" : "Título, número, origem e testemunha", "", !novo, h("div", { class: "campos" }, cp("Título na agenda", C.titulo, 1), cp("Número do contrato", C.numero), cp("Fechado em", C.fechado), !novo && cp("De onde veio o cliente", C.origem, 1), cp("Galeria", C.galeria, 1)), h("label", { class: "marca1" }, tw, "Incluir testemunha"), cxT)),
   ];
@@ -146,6 +152,7 @@ export function formContrato(item = {}, orc, abreEm = 0) {   // abreEm: já most
       if (!anoCerto(t)) return no(1, C.data, "Confira o ano da data.");
       if (!anoCerto(en) || (t && en && en < t)) return no(1, C.entrega, "A entrega precisa ser depois do trabalho.");
     }
+    if (ate >= 2 && novo && eM()) { const x = !total() ? [null, "Escreva o valor de cada mês."] : M1.certo(); if (x) { ir(2); if (!x[0]) { toast(x[1]); return false; } return no(2, x[0], x[1]); } }
     if (ate >= 2 && desc.ler() > base()) return no(2, desc, "O desconto é maior que o valor do contrato.");
     return true;
   }
@@ -158,9 +165,9 @@ export function formContrato(item = {}, orc, abreEm = 0) {   // abreEm: já most
   function mostra() { Q.forEach((q, i) => (q.hidden = i !== passo)); nav.forEach((b, i) => (i === passo ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current"))); volta.hidden = !passo || !novo; vai.textContent = !novo ? "Salvar alterações" : passo < 3 ? "Continuar" : "Criar contrato"; resumir(); }
   const grava = () => {
     const r = { ...item, ...Object.fromEntries(Object.entries(C).map(([k, x]) => [k, x.ler()])), itens: linhasI(), desconto: desc.ler(), vendas: vendas.ler().filter((x) => x.nome || x.valor), aniversariante: eventoDe(C.tipo.ler()) === "15anos" && N15.nome.ler() ? { nome: N15.nome.ler(), nascimento: N15.nascimento.ler() } : item.aniversariante || null, segundo: s2.checked && S.nome.ler() ? { nome: S.nome.ler(), documento: S.documento.ler(), telefone: S.telefone.ler() } : null, extra: extraDe(), testemunha: tw.checked ? { nome: T.nome.ler(), documento: T.documento.ler() } : null };
-    r.total = totalDe(r); r.produto = r.itens.map((x) => x.nome).filter(Boolean).join(", "); r.titulo ||= `${r.tipo} ${r.cliente}`;
+    r.total = totalDe(r); if (novo && eM()) { r.id = novoId(); r.vendas = []; r.mensal = M1.ler(); if (!jeitoDe(r.tipo).hora && !r.data) { r.data = r.mensal.inicio; r.entrega ||= somaDias(r.data, prazo()); } } r.produto = r.itens.map((x) => x.nome).filter(Boolean).join(", "); r.titulo ||= `${r.tipo} ${r.cliente}`;
     if (!novo) return salvarReg("contratos", r, item);
-    const L = contratoNovo(r, { orc, ficha: Object.fromEntries(Object.entries(fc).map(([k, x]) => [k, x.ler()])), datas: datas.ler(), despesas: despesas.ler(), parcelas: parc.ler().filter((p) => p.valor).map(({ paga, ...p }) => ({ ...p, pago: paga === "Sim" ? (p.vencimento < hoje() ? p.vencimento : hoje()) : "" })) });
+    const L = contratoNovo(r, { orc, ficha: Object.fromEntries(Object.entries(fc).map(([k, x]) => [k, x.ler()])), datas: datas.ler(), despesas: despesas.ler(), parcelas: r.mensal ? faltam(r) : parc.ler().filter((p) => p.valor).map(({ paga, ...p }) => ({ ...p, pago: paga === "Sim" ? (p.vencimento < hoje() ? p.vencimento : hoje()) : "" })) });
     return gravar(L).then((x) => { criado = L[0].reg.id; try { localStorage.setItem(PREF, JSON.stringify({ modo: modo.ler(), n: +qtd.ler() || 1, forma: forma.ler(), entF: entF.ler(), pct: pe0 })); } catch {} return x; });
   };
   async function criarJa() {
@@ -169,7 +176,7 @@ export function formContrato(item = {}, orc, abreEm = 0) {   // abreEm: já most
     if (!n) return noNumero("Escreva o número do contrato."); if (todos("contratos").some((x) => x.numero === n && x.id !== item.id)) return noNumero("Já existe um contrato com esse número.");
     if (!certo(3)) return;
     if (novo && confere.classList.contains("mal")) { ir(2); confere.scrollIntoView({ block: "center" }); return toast("Acerte as parcelas: a soma não bate com o total."); }
-    if (novo && parc.ler().some((p) => p.valor && (!p.vencimento || !anoCerto(p.vencimento)))) { ir(2); return toast("Confira o vencimento das parcelas."); }
+    if (novo && !eM() && parc.ler().some((p) => p.valor && (!p.vencimento || !anoCerto(p.vencimento)))) { ir(2); return toast("Confira o vencimento das parcelas."); }
     if (novo && !total() && !await perguntar("Criar contrato sem valor?", "Sem valor, ele não entra no financeiro. Se for esquecimento, volte e escolha o produto.", "Criar sem valor")) return;
     if (vai.disabled) return; vai.disabled = true; const r = await tentar(grava, novo ? "Contrato criado, com parcelas, agenda e produção." : "Contrato salvo."); vai.disabled = false; if (!r) return;
     fechar(d);

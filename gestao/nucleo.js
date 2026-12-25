@@ -162,7 +162,12 @@ let avisar = () => {}, espera = 0, salvando = 0;
 export const estado = () => (DEMO ? "demo" : !navigator.onLine ? "fora" : salvando ? "salvando" : "ok");
 if (!DEMO) for (const e of ["online", "offline"]) addEventListener(e, () => avisar());
 export const aoMudar = (f) => (avisar = f);
-function trocar(k, L) { bruto[k] = L; if (DEMO && k === "galerias") try { localStorage.setItem("gestao-demo-galerias", JSON.stringify(Object.fromEntries(L.map((g) => [g.shareToken, { ...publica(g.id, g), ...naGaleria() }])))); } catch {} db[k] = L.filter((x) => !x.excluido); clearTimeout(espera); espera = setTimeout(avisar, 30); }
+function trocar(k, L) { bruto[k] = L; if (DEMO && k === "galerias") try { localStorage.setItem("gestao-demo-galerias", JSON.stringify(Object.fromEntries(L.map((g) => [g.shareToken, { ...publica(g.id, g), ...naGaleria() }])))); } catch {} db[k] = L.filter((x) => !x.excluido); if (k === "contratos" || k === "parcelas") somarMensais(); clearTimeout(espera); espera = setTimeout(avisar, 30); }
+// O total do contrato mensal é sempre a soma das parcelas que existem hoje.
+function somarMensais() {
+  if (!db.contratos.some((c) => c.mensal)) return; const S = {}; for (const p of db.parcelas) if (p.natureza !== "Despesa" && p.contrato) S[p.contrato] = (S[p.contrato] || 0) + Math.round(p.valor * 100);
+  db.contratos = db.contratos.map((c) => (!c.mensal || c.total === (S[c.numero] || 0) / 100 ? c : { ...c, total: (S[c.numero] || 0) / 100 }));
+}
 let enviar = async (ops) => {
   const muda = {};
   for (const o of ops) { if (o.ent === "config") { Object.assign(cfg, o.reg); continue; } const L = muda[o.ent] ??= [...bruto[o.ent]], i = L.findIndex((x) => x.id === o.reg.id); if (o.apagar) L.splice(i, 1); else if (i < 0) L.push(o.reg); else L[i] = o.reg; }
@@ -176,6 +181,12 @@ export async function gravar(ops) {
   if (!DEMO && vencida()) throw Object.assign(new Error("plano vencido"), { code: "plano" });
   const eram = diario && ops.map((o) => ({ ent: o.ent, id: o.reg.id, mudou: o.reg.mudou, antes: bruto[o.ent]?.find((x) => x.id === o.reg.id) || null }));
   salvando++; avisar(); try { for (let i = 0; i < ops.length; i += 400) { await enviar(ops.slice(i, i + 400)); if (eram) diario.push(...eram.slice(i, i + 400)); } } finally { salvando--; avisar(); }
+}
+// Cria só o que ainda não existe, conferindo no banco: o que outro aparelho já criou, pagou ou apagou fica como está. Devolve quantos criou.
+let criarNovos = async (ops) => { const L = ops.filter((o) => !bruto[o.ent].some((x) => x.id === o.reg.id)); if (L.length) await enviar(L); return L.length; };
+export async function criarSeFaltar(ops) {
+  if (!DEMO && !navigator.onLine) throw new Error("sem internet"); if (!DEMO && vencida()) throw Object.assign(new Error("plano vencido"), { code: "plano" });
+  let n = 0; salvando++; avisar(); try { for (let i = 0; i < ops.length; i += 100) n += await criarNovos(ops.slice(i, i + 100)); } finally { salvando--; avisar(); } return n;
 }
 // O chat anota o que gravou para poder desfazer. O que outra pessoa mudou depois fica como está.
 let diario = null;
@@ -422,6 +433,7 @@ export async function ligar({ login, recado, confirmar, pronto }) {
       // Toda gravação leva a data de agora: é por ela que os outros aparelhos descobrem o que mudou.
       const emDia = (r) => (Math.abs(Date.now() - Date.parse(r.mudou)) < 36e5 ? r : { ...r, mudou: new Date().toISOString() });
       enviar = async (ops) => { const b = F.writeBatch(fs); for (const o of ops) { const r = F.doc(col(o.ent), o.reg.id); if (o.apagar) b.delete(r); else b.set(r, o.ent === "config" ? o.reg : emDia(o.reg)); if (o.ent === "config") b.set(F.doc(col("config"), "producao"), paraProducao(o.reg)); } await b.commit(); for (const o of ops) if (o.apagar) sinc?.tirar(o.ent, o.reg.id); setTimeout(() => sinc?.gravou(), 0); };
+      criarNovos = async (ops) => { const n = await F.runTransaction(fs, async (tr) => { const V = await Promise.all(ops.map((o) => tr.get(F.doc(col(o.ent), o.reg.id)))), L = ops.filter((_, i) => !V[i].exists()); for (const o of L) tr.set(F.doc(col(o.ent), o.reg.id), emDia(o.reg)); return L.length; }); if (n) setTimeout(() => sinc?.gravou(), 0); return n; };
       const casa = daCasa(), G = (id) => (casa ? D("galleries", id) : D("empresas", e, "galerias", id)), S = (t) => D("shares", t), V = (t) => D("galleryFavorites", t), agora = F.serverTimestamp;
       cofre = {
         criar: async (id, t, g) => { const b = F.writeBatch(fs), pub = await linkPronto(id, g); b.set(G(id), { ...g, shareToken: t, createdAt: agora(), updatedAt: agora() }); b.set(S(t), { ...pub, createdAt: agora(), updatedAt: agora() }); await b.commit(); },
@@ -631,11 +643,13 @@ const arrastar = (r, m) => LIGADOS.flatMap((k) => db[k].filter((p) => r.numero &
 const recolher = (L) => { const T = []; for (const x of L) if (x.ent === "documentos" && x.reg.token && x.reg.status === "Enviado") { T.push(x.reg.token); x.reg = { ...x.reg, token: "", status: "Rascunho", enviado: "" }; } return gravar(L).then((r) => { T.forEach((k) => publicos.apagar(k).catch(() => {})); return r; }); };
 export function paraLixeira(ent, r) { const m = { excluido: new Date().toISOString(), lote: novoId() }; return recolher([op(ent, { ...r, ...m }), ...(ent === "contratos" ? arrastar(r, m) : [])]); }
 export function cancelar(ct) { const m = { excluido: new Date().toISOString(), lote: novoId() }; return recolher([op("contratos", { ...ct, status: "Cancelado", cancelado: hoje(), loteCancel: m.lote }), ...arrastar(ct, m)]); }
-const voltar = (lote) => lixeira().filter((x) => x.r.lote === lote).map((x) => { const y = { ...x.r }; delete y.excluido; delete y.lote; return op(x.ent, y); });
+const voltar = (lote) => { const L = lixeira().filter((x) => x.r.lote === lote), fixas = new Set(L.filter((x) => x.r.segue === false).map((x) => x.r.serie)); return [...db.parcelas.filter((p) => p.segue === false && fixas.has(p.serie)).map((p) => op("parcelas", { ...p, segue: true })), ...L.map((x) => { const y = { ...x.r }; delete y.excluido; delete y.lote; if (y.segue === false) y.segue = true; return op(x.ent, y); })]; };
 export const reativar = (ct) => { const y = { ...ct, status: "Ativo" }; delete y.cancelado; delete y.loteCancel; return gravar([op("contratos", y), ...(ct.loteCancel ? voltar(ct.loteCancel) : [])]); };
 export const restaurar = (r) => gravar(voltar(r.lote));
 export const apagarDeVez = async (ent, r) => {
-  await gravar([{ ent, reg: r, apagar: 1 }]); if (ent === "transcricoes") return r.corpo && falas.apagar(r.corpo).catch((x) => console.error("fala", x.code)); if (ent !== "quadros") return;
+  // Mensalidade apagada de vez: o contrato lembra o mês, para ela não ser criada de novo.
+  const mens = ent === "parcelas" && String(r.id).match(/^m-(.+)-(\d{4})(\d\d)$/), dono = mens && bruto.contratos.find((x) => x.id === mens[1]);
+  await gravar([{ ent, reg: r, apagar: 1 }, ...(dono?.mensal ? [op("contratos", { ...dono, mensal: { ...dono.mensal, sem: [...(dono.mensal.sem || []), `${mens[2]}-${mens[3]}`] } })] : [])]); if (ent === "transcricoes") return r.corpo && falas.apagar(r.corpo).catch((x) => console.error("fala", x.code)); if (ent !== "quadros") return;
   const usa = new Set(todos("quadros").filter((q) => q.id !== r.id).flatMap(figsDe)); for (const f of figsDe(r)) if (!usa.has(f)) await figuras.apagar(f).catch((x) => console.error("figura", x.code));   // imagem que nenhum outro quadro usa
 };
 export const varios = (ent, L) => { const m = new Date().toISOString(); return recolher(L.flatMap((r) => { const x = { excluido: m, lote: novoId() }; return [op(ent, { ...r, ...x }), ...(ent === "contratos" ? arrastar(r, x) : [])]; })); };
@@ -653,12 +667,12 @@ export function adiarParcelas(p, { data, acresc = 0, motivo = "", junto = [] }) 
   return gravar([um(p, data, Math.round(acresc * 100) / 100), ...junto.map((x) => um(x, somaDias(x.vencimento, n), x.acresc || 0))]);
 }
 // Lançamentos repetidos: parcelados (n vezes) ou fixos (12 meses), ligados por "serie".
-export function lancar(r, vezes, fixa) { const n = fixa ? 12 : Math.max(1, Math.min(120, vezes || 1)), serie = n > 1 ? novoId() : ""; return gravar(Array.from({ length: n }, (_, i) => op("parcelas", { ...r, vencimento: somaMeses(r.vencimento, i), pago: i ? "" : r.pago, descricao: n > 1 && !fixa ? `${r.descricao} (${i + 1}/${n})` : r.descricao, serie, fixa: !!fixa }))); }
+export function lancar(r, vezes, fixa) { const n = fixa ? 12 : Math.max(1, Math.min(120, vezes || 1)), serie = n > 1 ? novoId() : ""; const segue = !!fixa && pode("mensal"); return gravar(Array.from({ length: n }, (_, i) => op("parcelas", { ...r, ...(segue ? { id: serie + somaMeses(r.vencimento, i).slice(0, 7).replace("-", ""), segue, diaFixo: +r.vencimento.slice(8) } : {}), vencimento: somaMeses(r.vencimento, i), pago: i ? "" : r.pago, descricao: n > 1 && !fixa ? `${r.descricao} (${i + 1}/${n})` : r.descricao, serie, fixa: !!fixa }))); }
 // O lançamento fixo é criado de 12 em 12 meses. Perto do último, o sistema avisa. Quem apagou os próximos já encerrou, e não recebe aviso.
 const mesN = (s) => +s.slice(0, 4) * 12 + +s.slice(5, 7);
 export function fixasNoFim(P = db.parcelas, h0 = hoje()) {
   const G = {}; for (const p of P) if (p.serie && p.fixa && p.vencimento) (G[p.serie] ||= []).push(p);
-  return Object.values(G).map((L) => L.sort((a, b) => a.vencimento.localeCompare(b.vencimento))).filter((L) => { const u = L.at(-1).vencimento; return !L.at(-1).fim && (mesN(u) - mesN(L[0].vencimento) + 1) % 12 === 0 && u >= somaDias(h0, -30) && u <= somaDias(h0, 30); }).map((L) => L.at(-1));
+  return Object.values(G).map((L) => L.sort((a, b) => a.vencimento.localeCompare(b.vencimento))).filter((L) => { const u = L.at(-1).vencimento; return !L.at(-1).fim && L.at(-1).segue === undefined && (mesN(u) - mesN(L[0].vencimento) + 1) % 12 === 0 && u >= somaDias(h0, -30) && u <= somaDias(h0, 30); }).map((L) => L.at(-1));
 }
 // Endereço igual em qualquer aparelho: renovar duas vezes ao mesmo tempo não cria em dobro.
 export function renovarFixa(u) {
