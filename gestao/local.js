@@ -1,6 +1,6 @@
 // Leitura econômica do banco. O navegador guarda uma cópia criptografada dos registros e, ao abrir, busca só o que mudou.
 // A chave fica no banco: quem perde o acesso à empresa não consegue mais abrir a cópia. Na dúvida, lê tudo de novo.
-const DIA = 864e5, VALE = 7 * DIA, FOLGA = DIA;   // a folga cobre relógios errados entre aparelhos
+const DIA = 864e5, VALE = 30 * DIA, FOLGA = DIA;   // a folga cobre relógios errados entre aparelhos
 const porId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 export function sincronia({ F, loja, ocupado = () => false, agora = Date.now, fora = () => !navigator.onLine }) {
@@ -44,6 +44,7 @@ export function sincronia({ F, loja, ocupado = () => false, agora = Date.now, fo
 const abrir = () => new Promise((ok, no) => { const r = indexedDB.open("gestao-copia", 1); r.onupgradeneeded = () => r.result.createObjectStore("c"); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error || new Error("copia")); });
 const usar = async (modo, f) => { const b = await abrir(); try { return await new Promise((ok, no) => { const t = b.transaction("c", modo), r = f(t.objectStore("c")); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); } finally { b.close(); } };
 export const novaChave = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+export const chaveProducao = async (c) => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("producao|" + c)))));
 export const temCopia = () => usar("readonly", (s) => s.count()).then((n) => n > 0, () => false);
 export const limparCopia = () => usar("readwrite", (s) => s.clear()).catch(() => {});
 export async function lojaLocal(dono, chave) {

@@ -9,7 +9,7 @@ import { lerVisual, mudouVisual } from "../visual.js?v=68";
 const nossa = () => { try { return parent === top && parent.location.origin === location.origin && /\/publico(\.html)?$/.test(location.pathname) && /[?&]demo=1&previa=(contrato|area)$/.test(location.search); } catch { return false; } };
 if (top !== self && !nossa()) { document.documentElement.replaceChildren(); throw new Error("moldura"); }
 export const DEMO = new URLSearchParams(location.search).has("demo");
-import { sincronia, lojaLocal, novaChave, limparCopia, temCopia } from "./local.js?v=39";
+import { sincronia, lojaLocal, novaChave, chaveProducao, limparCopia, temCopia } from "./local.js?v=39";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 export const $ = (s, e = document) => e.querySelector(s);
 export const h = (tag, at = {}, ...kids) => {
@@ -195,7 +195,9 @@ export async function desfazer(L) { const visto = new Map(); for (const x of L) 
 // O banco devolve os campos em outra ordem: compara sem depender dela.
 const ordenado = (v) => (Array.isArray(v) ? v.map(ordenado) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordenado(v[k])])) : v), iguais = (a, b) => JSON.stringify(ordenado(a)) === JSON.stringify(ordenado(b));
 // O que a equipe de produção precisa ver. O resto das configurações (Pix, assinatura, metas, mensagens) fica só com dono e gestor.
-const paraProducao = (g) => ({ id: "producao", ...JSON.parse(JSON.stringify(Object.fromEntries(["empresa", "logo", "perfil", "ramos", "colunas", "tags", "tipos", "equipe", "formatos"].map((k) => [k, g[k] ?? PADRAO[k] ?? ""])))) });
+// chaveP abre a cópia local de quem é da Produção. Sai da chave da empresa por um caminho sem volta: com ela não se chega à chave dos dados de dinheiro.
+let chaveP = "";
+const paraProducao = (g) => ({ id: "producao", ...(chaveP ? { chave: chaveP } : {}), ...JSON.parse(JSON.stringify(Object.fromEntries(["empresa", "logo", "perfil", "ramos", "colunas", "tags", "tipos", "equipe", "formatos"].map((k) => [k, g[k] ?? PADRAO[k] ?? ""])))) });
 export const salvarCfg = (x) => gravar([{ ent: "config", reg: { ...cfg, ...x, id: "geral" } }]);
 
 // Links que o cliente abre sem senha (assinatura e formulário). Na demonstração ficam só neste navegador.
@@ -459,15 +461,16 @@ export async function ligar({ login, recado, confirmar, pronto }) {
         ler: async (id) => { if (guardaFig.has(id)) return guardaFig.get(id); const d = (await F.getDoc(F.doc(col("figuras"), id))).data()?.dados || ""; if (guardaFig.size > 80) guardaFig.clear(); guardaFig.set(id, d); return d; },
         repor: (id, d) => { guardaFig.set(id, d); return F.setDoc(F.doc(col("figuras"), id), { dados: d, criado: hoje() }); }, apagar: (id) => { guardaFig.delete(id); return F.deleteDoc(F.doc(col("figuras"), id)); },
       };
-      const vejo = gere() ? ENTS : ["producao", "agenda", "transcricoes"]; let chave = ""; sinc = null; if (!gere()) limparCopia();
+      const vejo = gere() ? ENTS : ["producao", "agenda", "transcricoes"]; let chave = ""; sinc = null; chaveP = "";
       const config = gere()
-        ? ouvir(col("config"), lista((L) => {
+        ? ouvir(col("config"), lista(async (L) => {
           const g = L.find((x) => x.id === "geral"), p = L.find((x) => x.id === "producao"); chave = L.find((x) => x.id === "copia")?.chave || ""; if (g) Object.assign(cfg, roxo(g)); cfg.empresa = g?.empresa || sess.empresa.nome; avisar(); /* nunca a marca de outra empresa */
+          if (chave && !chaveP) { const c = await chaveProducao(chave); if (fim) return; chaveP = c; }
           const novo = paraProducao(cfg), igual = p && Object.keys(novo).every((k) => iguais(novo[k], p[k])); if (!igual && !vencida()) F.setDoc(F.doc(col("config"), "producao"), novo).catch((x) => console.error("produção", x.code));
         }))
-        : ouvir(F.doc(col("config"), "producao"), (d) => { const p = d.data(); if (p) Object.assign(cfg, p, { id: "geral" }); cfg.empresa = p?.empresa || sess.empresa.nome; avisar(); });
-      if (gere()) try {
-        const abreLoja = async () => { await config; if (!chave && !vencida()) { const R = F.doc(col("config"), "copia"); chave = await F.runTransaction(fs, async (tr) => { const x = (await tr.get(R)).data(); if (x?.chave) return x.chave; const nova = novaChave(); tr.set(R, { id: "copia", chave: nova }); return nova; }); } return chave ? lojaLocal(e + "|" + u.uid, chave) : null; };
+        : ouvir(F.doc(col("config"), "producao"), (d) => { const { chave: c, ...p } = d.data() || {}; chave = c || ""; if (d.exists()) Object.assign(cfg, p, { id: "geral" }); cfg.empresa = p.empresa || sess.empresa.nome; avisar(); });
+      try {
+        const abreLoja = async () => { await config; if (!chave && gere() && !vencida()) { const R = F.doc(col("config"), "copia"); chave = await F.runTransaction(fs, async (tr) => { const x = (await tr.get(R)).data(); if (x?.chave) return x.chave; const nova = novaChave(); tr.set(R, { id: "copia", chave: nova }); return nova; }); } if (!chave) await limparCopia(); return chave ? lojaLocal(e + "|" + u.uid + (gere() ? "" : "|p"), chave) : null; };
         let loja = null;
         if (await temCopia()) { loja = await abreLoja(); if (fim || auth.currentUser?.uid !== u.uid) return; }
         else {   // logo depois do login não há cópia para abrir: lê os dados já, sem esperar a chave, que só serve para guardar
@@ -476,8 +479,9 @@ export async function ligar({ login, recado, confirmar, pronto }) {
         if (loja) { const s = sinc = sincronia({ F, loja, ocupado: () => salvando > 0 }); soltar.push(s.parar); }
       } catch (x) { if (fim) return; console.error("cópia local", x?.code || x); sinc = null; }
       // Se o banco ainda não conhece equipamentos, notas ou quadros, a tela fica vazia e o resto do sistema abre normalmente.
-      const novaTela = (k) => new Promise((ok) => soltar.push(F.onSnapshot(col(k), (s) => { trocar(k, s.docs.map((x) => ({ ...x.data(), id: x.id }))); ok(); }, (x) => { console.error(k, x.code); ok(); })));
-      const seguir = (k) => (["equipamentos", "notas", "quadros", "transcricoes"].includes(k) ? novaTela(k) : sinc ? sinc.ouvir(k, col(k), (L) => trocar(k, L), (x) => { if (!fim) falha(x); }) : ouvir(col(k), lista((L) => trocar(k, L))));
+      const NOVAS = ["equipamentos", "notas", "quadros", "transcricoes"];
+      const seguir = (k) => { const quieta = NOVAS.includes(k), erro = (x) => (quieta ? console.error(k, x.code) : fim || falha(x)), poe = (L) => trocar(k, L);
+        const f = sinc ? sinc.ouvir(k, col(k), poe, erro) : new Promise((ok, no) => soltar.push(F.onSnapshot(col(k), (s) => { lista(poe)(s); ok(); }, (x) => { erro(x); no(x); }))); return quieta ? f.catch((x) => console.error(k, x?.code || x)) : f; };
       await Promise.all([config, ...vejo.map(seguir), ouvir(col("membros"), lista((L) => { sess.membros = L; avisar(); })), ...(contaGaleria() ? [ouvir(casa ? C("galleries") : col("galerias"), lista((L) => trocar("galerias", L)))] : [])]);
       if (contaGaleria() && !vencida()) cofre.fechar().catch((x) => console.error("links", x.code));
       pronto(sai);
