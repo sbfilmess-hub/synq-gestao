@@ -692,7 +692,7 @@ ligar({
     };
     // Primeira visita: a tela de boas-vindas. Quem já entrou neste aparelho, ou veio da página de apresentação, vai direto.
     let ja = false; try { ja = localStorage.getItem(JAE) === "1"; } catch {}
-    tela(vale ? "convite" : !c && new URLSearchParams(location.search).has("cadastro") ? "conta" : ja || c || logada || /\/sobre(\.html)?$/.test(document.referrer.split("?")[0]) ? "entrar" : "boas");
+    tela(vale ? "convite" : !c && new URLSearchParams(location.search).has("cadastro") ? "conta" : ja || c || logada || /\/(sobre|para-quem-filma)(\.html)?$/.test(document.referrer.split("?")[0]) ? "entrar" : "boas");
   },
   // Conta criada, mas ainda sem empresa: falta confirmar o e-mail ou dizer o nome da empresa.
   confirmar: ({ email, verificado, inicial, erro, sair: sai, reenviar, criar, conferir }) => {
