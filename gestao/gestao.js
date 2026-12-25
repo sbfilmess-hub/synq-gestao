@@ -26,6 +26,7 @@ import { telaEquipamentos, avisosE } from "./equipamentos.js?v=38";
 import { botao as cron, passar, verTempos } from "./cronometro.js?v=38";
 import { telaBackup, avisosB } from "./backup.js?v=38";
 import { conferirMensais, avisosM } from "./mensal.js?v=38";
+import { avisosP } from "./enviopecas.js?v=38";
 import { painelIA, autorizar } from "./conexao.js?v=38";
 import { avatar, comOlho, cartForm, painelPerfil, abrirPerfil, painelEquipe, convidar, painelUso } from "./perfil.js?v=38";
 import { abrirAssistente, ligarAssistente } from "./assistente.js?v=38";
@@ -567,7 +568,7 @@ function avisos() {
   return [...(novas() ? sess.admin ? sup.todas.filter((c) => c.naoSup > 0).map((c) => ["suporte", `Mensagem de ${c.nome}`, c.texto, () => irConversa(c.id), "Responder"]) : [["suporte", "O suporte respondeu", sup.minha.texto, () => (location.hash = "#/suporte"), "Ler"]] : []), ...(gere() ? avisosCliente() : []),
     ...(paraCobrar().length ? [["zap", `Cobranças de hoje: ${paraCobrar().length}`, "mensagens prontas para enviar pelo WhatsApp", centralCob, "Enviar"]] : []),
     ...db.parcelas.filter((p) => situacao(p) === "Vencidas").map((p) => { const e = p.natureza !== "Despesa", c = e && p.cliente; return ["alerta", `${e ? "Parcela" : "Conta"} vencida: ${p.cliente || p.descricao}`, `${brl(p.valor)} · venceu em ${dia(p.vencimento)}`, () => (c ? cobrar(p) : pagar(p)), c ? "Cobrar" : "Registrar"]; }),
-    ...(gere() ? avisosM() : []), ...fixasNoFim().map((p) => ["girar", `Lançamento fixo ${p.vencimento < h0 ? "terminou" : "termina"} em ${dia(p.vencimento)}: ${p.descricao}`, "renove para os próximos 12 meses", () => fimDaFixa(p), "Renovar"]),
+    ...(gere() ? avisosM() : []), ...(gere() && mostra("conteudo") ? avisosP() : []), ...fixasNoFim().map((p) => ["girar", `Lançamento fixo ${p.vencimento < h0 ? "terminou" : "termina"} em ${dia(p.vencimento)}: ${p.descricao}`, "renove para os próximos 12 meses", () => fimDaFixa(p), "Renovar"]),
     ...db.orcamentos.map((o) => [o, proximoContato(o)]).filter(([, p]) => p?.vencido).map(([o, p]) => ["zap", `${o.etapa === "Novo" && !o.feitas && !p.marcado ? "Responder" : "Falar com"} ${o.cliente}`, p.nome || "retorno", () => ver("orcamentos", o), "Responder"]),
     ...abertas.filter((p) => p.vencimento < h0).map((p) => ["relogio", `Entrega atrasada: ${p.titulo}`, `prazo era ${dia(p.vencimento)}`, () => abrir("producao", p), "Abrir"]),
     ...abertas.filter((p) => p.vencimento >= h0 && p.vencimento <= somaDias(h0, 3)).map((p) => ["relogio", `Entrega ${emD(p.vencimento)}: ${p.titulo}`, [p.etapa, p.responsavel].filter(Boolean).join(" · "), () => abrir("producao", p), "Abrir"]),
@@ -629,7 +630,7 @@ aoMudar(() => { desenhar(); atualizarFichas(); if (vivo) { acompanhar(); agendar
 aoSincronizar(() => vivo && desenhar());
 aoLigarDrive(() => { desenhar(); copiaSozinha(); });
 aoCopiar(() => vivo && desenhar());
-aoChegar((ent, r, x) => toast(ent === "revisao" ? (x?.decisao === "aprovado" ? `Entrega aprovada por ${r.cliente}.` : `Alterações pedidas por ${r.cliente}. A tarefa já está na Produção.`) : ent === "roteiro" ? `${r.cliente} respondeu o questionário.` : ent === "avalia" ? `Avaliação recebida de ${r.cliente}.` : ent === "documentos" ? `${r.cliente || "O cliente"} assinou “${r.titulo}”.` : `${r.cliente} enviou os dados.`));
+aoChegar((ent, r, x) => toast(ent === "pecas" ? (x?.decisao === "aprovado" ? `${r.cliente} aprovou todas as peças.` : `${r.cliente} respondeu as peças e pediu ajuste. Veja em Conteúdo.`) : ent === "revisao" ? (x?.decisao === "aprovado" ? `Entrega aprovada por ${r.cliente}.` : `Alterações pedidas por ${r.cliente}. A tarefa já está na Produção.`) : ent === "roteiro" ? `${r.cliente} respondeu o questionário.` : ent === "avalia" ? `Avaliação recebida de ${r.cliente}.` : ent === "documentos" ? `${r.cliente || "O cliente"} assinou “${r.titulo}”.` : `${r.cliente} enviou os dados.`));
 // Menu perto da borda desliza para dentro da tela.
 document.addEventListener("toggle", (e) => { const d = e.target; if (!d.matches?.("details.menu") || !d.open) return; const p = d.lastElementChild; p.style.translate = ""; const r = p.getBoundingClientRect(), L = document.documentElement.clientWidth; p.style.translate = `${r.left < 8 ? 8 - r.left : r.right > L - 8 ? L - 8 - r.right : 0}px`; }, true);
 addEventListener("click", (e) => document.querySelectorAll("details.menu[open]").forEach((d) => d.contains(e.target) || (d.open = false)));

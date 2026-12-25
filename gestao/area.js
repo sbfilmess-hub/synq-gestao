@@ -34,13 +34,14 @@ export async function areaDoCliente(token, { aviso }) {
   if (!p || new Date(p.expira) < new Date()) return some();
   document.title = p.nomeEmpresa + " · Área do cliente";
   // A cópia só muda quando a empresa abre o sistema. O que o próprio cliente acabou de fazer é conferido aqui.
-  await Promise.all([...p.docs.filter((x) => x.s === "assinar").map(async (x) => { const v = await vivo(x.k); if (v?.status === "respondido") Object.assign(x, { s: "assinado", d: v.respondido }); else if (!v || new Date(v.expira) < new Date()) x.k = ""; }), p.rev?.s === "aberto" && vivo(p.rev.k).then((v) => { if (v?.status === "respondido") p.rev.s = v.resposta?.decisao === "aprovado" ? "aprovado" : "alterar"; else if (!v) p.rev = null; }), p.aval?.s === "aberta" && vivo(p.aval.k).then((v) => { if (!v) p.aval = null; else if (v.status === "respondido") p.aval.s = "feita"; }), p.quest?.s === "aberto" && vivo(p.quest.k).then((v) => { if (v?.status !== "aberto") p.quest = null; })]);
+  await Promise.all([...p.docs.filter((x) => x.s === "assinar").map(async (x) => { const v = await vivo(x.k); if (v?.status === "respondido") Object.assign(x, { s: "assinado", d: v.respondido }); else if (!v || new Date(v.expira) < new Date()) x.k = ""; }), ...p.docs.filter((x) => x.s === "aprovar").map(async (x) => { const v = await vivo(x.k); if (v?.status !== "aberto") x.k = ""; }), p.rev?.s === "aberto" && vivo(p.rev.k).then((v) => { if (v?.status === "respondido") p.rev.s = v.resposta?.decisao === "aprovado" ? "aprovado" : "alterar"; else if (!v) p.rev = null; }), p.aval?.s === "aberta" && vivo(p.aval.k).then((v) => { if (!v) p.aval = null; else if (v.status === "respondido") p.aval.s = "feita"; }), p.quest?.s === "aberto" && vivo(p.quest.k).then((v) => { if (v?.status !== "aberto") p.quest = null; })]);
   desenhaArea(p, token);
 }
 // O desenho da área. A prévia de “Sua marca” usa este mesmo, com dados de exemplo.
 export function desenhaArea(p, token) {
   const V = vestir(p.visual); fundo(V);
   const h0 = hoje(), passou = p.data && p.data < h0, r = p.rev, revAberta = p.gal && r?.s === "aberto" && COD.test(r.k), zapE = zap(p.contato);
+  const paraVer = p.docs.filter((x) => x.s === "aprovar" && COD.test(x.k)); p = { ...p, docs: p.docs.filter((x) => x.s !== "aprovar") };
   const assinar = p.docs.find((x) => x.s === "assinar"), P = p.parcelas, ab = P.filter((x) => !x.p), prox = ab[0], atraso = prox?.v && prox.v < h0;
   const linkDoc = (x) => linkDe(`publico.html?t=${encodeURIComponent(x.k)}&de=${token}`), galeria = p.gal && certo(p.gal.t) && new URL("../", location.href.split(/[?#]/)[0]).href + (p.gal.casa ? "" : "filmes.html" + (DEMO ? "?demo=1" : "")) + "#" + p.gal.t;
   const edita = /edi[çc][ãa]o|^cor e|cortes/i.test(p.tipo || ""), foto = p.perfil === "foto", filme = p.perfil === "filme", tem = p.gal?.tem, oque = tem === "f" || (!tem && foto) ? "Suas fotos" : tem === "v" || (!tem && filme) ? "Seu filme" : "Suas fotos e seu filme", soFoto = oque === "Suas fotos", pronto = p.edicao.ok || !!galeria, falta = p.data ? dias(h0, p.data) : -1;
@@ -57,6 +58,7 @@ export function desenhaArea(p, token) {
   // Uma coisa por vez: o primeiro item é o destaque, os outros ficam logo abaixo.
   const fazer = [
     assinar?.k && { t: "Assine o seu contrato", s: "Leia e assine com o dedo, aqui mesmo.", b: "Ler e assinar", u: linkDoc(assinar) },
+    ...paraVer.map((x) => ({ t: "Tem peças para você aprovar", s: `Veja uma por vez, aprove ou peça ajuste.${x.d ? ` Se puder, até ${dia(x.d)}.` : ""}`, b: "Ver peças", u: linkDoc(x) })),
     p.quest?.s === "aberto" && COD.test(p.quest.k) && { t: "Conte os detalhes para a gente", s: "Algumas perguntas para tudo sair como você imagina.", b: "Responder", u: linkDe(`publico.html?t=${p.quest.k}&de=${token}`) },
     atraso && (prox.x || linkP(prox)) && { t: `${prox.n} venceu em ${dia(prox.v)}`, s: `${brl(prox.r)}. Se já pagou, desconsidere.`, b: linkP(prox) ? "Pagar" : "Pagar com Pix", f: () => pagar(prox, p, zapE) },
     revAberta && { t: r.so ? "A nova versão está pronta" : `${oque} para você conferir`, s: r.so ? (soFoto ? "Confira" : "Assista") + " e aprove para a entrega final." : "Se quiser mudar algo, comente. Se gostou, aprove.", b: r.so ? "Ver e aprovar" : "Ver agora", u: galeria + "/" + r.k },

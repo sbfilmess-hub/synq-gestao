@@ -514,6 +514,8 @@ async function chegouRoteiro(ct, t, p) {
   await salvarReg("contratos", { ...ct, roteiro: r }, ct, T.map((x) => op("producao", { ...x, roteiro: r }))); publicos.apagar(t).catch(() => {});
 }
 const respondida = (r) => r?.status === "alterar" || r?.status === "aprovado";
+// Link de aprovação das peças (enviopecas.js) e as figuras dele. Vale 60 dias e some assim que a resposta é lida.
+export const pecasPublico = (t, d) => publicos.criar(t, { ...(d.dados ? { empresa: sess.empresa.id, tipo: "quadro" } : { ...marcaPub(), tipo: "alteracao" }), ...d, expira: emDias(60) });
 export async function pedirRevisao(ct, soAprovar = false) {
   const token = codigo(), a = ct.revisao, rodada = (a?.rodada || 0) + (a && !respondida(a) ? 0 : 1);
   await publicos.criar(token, { empresa: sess.empresa.id, nomeEmpresa: cfg.empresa, tipo: "alteracao", titulo: "Pedido de alterações", cliente: ct.cliente, soAprovar, rodada, expira: emDias(180) });
@@ -548,6 +550,14 @@ async function chegouRevisao(ct, t, p) {
   const r = p.resposta || {}, ok = r.decisao === "aprovado", itens = ok ? [] : comArquivo(lerItens(r.itens), galeriaDe(ct)), obs = ok ? "" : txt1(r.obs, 5000), feito = "Não", S = [...itens.map((x) => ({ nome: linhaPedido(x), feito })), ...(obs ? [{ nome: "Geral: " + obs, feito }] : [])];
   await salvarReg("contratos", { ...ct, revisao: { ...ct.revisao, status: ok ? "aprovado" : "alterar", itens, obs, nome: txt1(r.nome, 200), quando: p.respondido } }, ct, ok ? [] : [tarefa(ct, { id: "alt" + t, titulo: `Alterações · ${ct.titulo || ct.cliente}`, prioridade: "Alta", vencimento: somaDias(hoje(), 15), subtarefas: S, pedido: { nome: txt1(r.nome, 200), quando: p.respondido, obs, itens } })]);   // mesmo id: dois aparelhos abertos não duplicam
 }
+// Cada peça recebe a própria resposta. Só vale para peça que estava no link, e quem não respondeu uma peça não aprovou.
+async function chegouPecas(t, p) {
+  const r = p.resposta || {}, tudo = r.decisao === "aprovado", I = Array.isArray(r.itens) ? r.itens.slice(0, 30) : [], E1 = (p.pecas || []).slice(0, 30), et = colunas(), volta = et[et.findIndex((c) => /com o cliente/i.test(c)) - 1], L = [];
+  let figs = 0; E1.forEach((x, n) => { const y = bruto.producao.find((k) => k.id === x.id && k.conteudo && k.aprova?.token === t && k.aprova.status === "aberto"); if (!y) return; figs = y.aprova.figs || 0;
+    const i = I.find((k) => k?.n === n), ok = tudo || i?.ok === true, a = { ...y.aprova, status: ok ? "aprovado" : "alterar", versao: x.versao || 1, por: txt1(r.nome, 200), quando: p.respondido, texto: ok ? "" : txt1(i?.x, 1000) || "Sem resposta para esta peça." };
+    L.push(op("producao", { ...y, ...(!ok && volta && /com o cliente/i.test(y.etapa) ? { etapa: volta } : {}), aprova: a, aprovaHist: [...(y.aprovaHist || []), { versao: a.versao, status: a.status, por: a.por, quando: a.quando, texto: a.texto }].slice(-20) })); });
+  if (L.length) await gravar(L); for (let n = 0; n < figs; n++) publicos.apagar(`${t}-${n}`).catch(() => {}); publicos.apagar(t).catch(() => {}); return L.length;
+}
 async function chegouAvaliacao(ct, t, p) {
   const r = p.resposta || {}, ind = (Array.isArray(r.indicacoes) ? r.indicacoes : []).slice(0, 3).map((x) => ({ nome: txt1(x?.nome, 200), telefone: txt1(x?.telefone, 30), tipo: cfg.tipos.includes(x?.tipo) ? x.tipo : "" })).filter((x) => x.nome && x.telefone);
   await salvarReg("contratos", { ...ct, avaliacao: { nota: Math.min(5, Math.max(1, Math.round(Number(r.nota)) || 1)), texto: txt1(r.texto, 3000), publicar: r.publicar === true, nome: txt1(r.nome, 200), quando: p.respondido, indicacoes: ind.length } }, ct, ind.map((x, i) => op("orcamentos", { id: `ind${t}${i}`, cliente: x.nome, telefone: x.telefone, email: "", tipo: x.tipo, origem: cfg.origens.find((o) => norm(o).startsWith("indica")) || "Indicação", etapa: "Novo", numero: numeroNovo("ORC-", "orcamentos"), valor: 0, criado: hoje(), desde: hoje(), feitas: 0, obs: `Indicação de ${ct.cliente}.` })));
@@ -560,10 +570,11 @@ const ouvindo = new Map(); let chegou = () => {};
 export const aoChegar = (f) => (chegou = f);
 export function acompanhar() {
   if (!gere()) return;
-  const quer = new Map([...db.documentos.filter((x) => x.token && x.status === "Enviado").map((x) => [x.token, "documentos"]), ...db.orcamentos.filter((x) => x.token && !x.ficha).map((x) => [x.token, "orcamentos"]), ...vendidos().filter((x) => x.revisao?.status === "aberto").map((x) => [x.revisao.token, "revisao"]), ...vendidos().filter((x) => x.avalia?.token && !x.avaliacao).map((x) => [x.avalia.token, "avalia"]), ...vendidos().filter((x) => x.roteiro?.token).map((x) => [x.roteiro.token, "roteiro"])]);
+  const quer = new Map([...db.documentos.filter((x) => x.token && x.status === "Enviado").map((x) => [x.token, "documentos"]), ...db.orcamentos.filter((x) => x.token && !x.ficha).map((x) => [x.token, "orcamentos"]), ...vendidos().filter((x) => x.revisao?.status === "aberto").map((x) => [x.revisao.token, "revisao"]), ...vendidos().filter((x) => x.avalia?.token && !x.avaliacao).map((x) => [x.avalia.token, "avalia"]), ...vendidos().filter((x) => x.roteiro?.token).map((x) => [x.roteiro.token, "roteiro"]), ...bruto.producao.filter((x) => x.conteudo && x.aprova?.status === "aberto").map((x) => [x.aprova.token, "pecas"])]);
   for (const [t, solta] of ouvindo) if (!quer.has(t)) { solta(); ouvindo.delete(t); }
   for (const [t, ent] of quer) if (!ouvindo.has(t)) { let feito = false; ouvindo.set(t, () => {}); ouvindo.set(t, publicos.ouvir(t, async (p) => {
-    if (feito || p?.status !== "respondido") return; const doCt = ["revisao", "avalia", "roteiro"].includes(ent), r = doCt ? db.contratos.find((x) => x[ent]?.token === t) : db[ent].find((x) => x.token === t); if (!r) return; feito = true;
+    if (feito || p?.status !== "respondido") return; if (ent === "pecas") { feito = true; try { const n = await chegouPecas(t, p); if (n) chegou(ent, p, p.resposta); } catch (x) { feito = false; console.error(x); } return; }
+    const doCt = ["revisao", "avalia", "roteiro"].includes(ent), r = doCt ? db.contratos.find((x) => x[ent]?.token === t) : db[ent].find((x) => x.token === t); if (!r) return; feito = true;
     try {
       if (doCt) { await ({ revisao: chegouRevisao, avalia: chegouAvaliacao, roteiro: chegouRoteiro })[ent](r, t, p); return chegou(ent, db.contratos.find((x) => x.id === r.id) || r, p.resposta); }
       p = { ...p, resposta: soCampos(p.resposta, ent === "documentos" ? ["nome", "documento", "assinatura", "aceite", "aparelho"] : FICHA) };
