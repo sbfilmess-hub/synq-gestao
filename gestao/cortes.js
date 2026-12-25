@@ -1,9 +1,9 @@
 // Cortes: lista, modelos prontos e editor com prévia igual ao vídeo final.
-import { h, db, novoId, hoje, salvarReg } from "./nucleo.js?v=37";
-import { ic, bt, bi, menu, toast, janela, fechar, cp, lerFotoLeve } from "./ui.js?v=37";
-import * as E from "./escuta.js?v=37";
-import * as M from "./cortes-motor.js?v=37";
-import { baixar, nomeLimpo, noTempo, blocos, srt, PRESETS, xmeml, audioDe } from "./escuta-textos.js?v=37";
+import { h, db, novoId, hoje, salvarReg } from "./nucleo.js?v=38";
+import { ic, bt, bi, menu, toast, janela, fechar, cp, lerFotoLeve } from "./ui.js?v=38";
+import * as E from "./escuta.js?v=38";
+import * as M from "./cortes-motor.js?v=38";
+import { baixar, nomeLimpo, noTempo, blocos, srt, PRESETS, xmeml, audioDe } from "./escuta-textos.js?v=38";
 
 const cop = (x) => structuredClone(x), dur = (c) => (c.p ? c.p.reduce((s, [a, b]) => s + b - a, 0) : c.b - c.a), partes = (c) => c.p || [[c.a, c.b]];
 const faixas = (C, c) => partes(c).flatMap(([a, b]) => E.trechosDe(C, a, b, { fora: c.fora, pausas: c.v.pausas, vicios: c.v.vicios }));

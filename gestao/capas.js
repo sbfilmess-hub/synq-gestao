@@ -1,5 +1,5 @@
 // O acabamento do PDF: capa, cabeçalho, papel timbrado e certificado de assinatura. O texto do documento não muda, só a roupa.
-import { h } from "./nucleo.js?v=37";
+import { h } from "./nucleo.js?v=38";
 import { vesteFolha, contatos, logotipo } from "../visual.js?v=68";
 export const ESTILOS_PDF = { cor: ["Cor cheia", "A cor da sua marca na capa inteira"], foto: ["Foto", "Uma foto sua abre o documento"], revista: ["Revista", "Branco, com título grande e faixa lateral"], classico: ["Clássico", "Tudo no centro, com moldura fina"], simples: ["Sem capa", "O texto começa na primeira página"] };
 export const TAMANHOS = { compacto: "Compacta", normal: "Normal", grande: "Grande" };

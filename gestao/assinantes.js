@@ -1,9 +1,9 @@
 // O negócio de quem administra a plataforma: assinaturas, cobranças, interessados e dinheiro.
 // Tudo o que é seu fica em "negocio", que nenhuma empresa lê. O cadastro da empresa guarda só nome, situação e validade.
-import { DEMO, h, brl, hoje, dia, MESES, norm, soma, somaDias, somaMeses, dias, sess, cfg, conta as K, linkDe, novoId, pixCodigo, qr, trocarTexto, zap, FORMAS } from "./nucleo.js?v=37";
-import { telaConversas, conversarCom, novas, sup, irPara, semResposta, enviarPara, PRONTAS } from "./suporte.js?v=37";
-import { AZUL, FERRO, barrasV, barrasH, linhas } from "./graficos.js?v=37";
-import { ic, toast, tentar, bt, bi, bz, selo, fechar, janela, perguntar, campo, cp, secao, lista, copiar } from "./ui.js?v=37";
+import { DEMO, h, brl, hoje, dia, MESES, norm, soma, somaDias, somaMeses, dias, sess, cfg, conta as K, linkDe, novoId, pixCodigo, qr, trocarTexto, zap, FORMAS } from "./nucleo.js?v=38";
+import { telaConversas, conversarCom, novas, sup, irPara, semResposta, enviarPara, PRONTAS } from "./suporte.js?v=38";
+import { AZUL, FERRO, barrasV, barrasH, linhas } from "./graficos.js?v=38";
+import { ic, toast, tentar, bt, bi, bz, selo, fechar, janela, perguntar, campo, cp, secao, lista, copiar } from "./ui.js?v=38";
 
 let ir = () => {}, S = null, P = null, falta = false, V = { aba: "v", sit: "", etapa: "", ano: hoje().slice(0, 4), nat: "" };
 export const esquecerNegocio = () => { S = P = null; falta = false; };
@@ -116,6 +116,11 @@ async function bloquear(e) {
   const b = e.status === "ativa"; if (b && !await perguntar(`Bloquear ${e.nome}?`, "Ela continua podendo consultar e exportar, mas não grava nada novo.", "Bloquear", "x")) return;
   await tentar(async () => { await K.mudarEmpresa(e.id, { status: b ? "bloqueada" : "ativa" }); await ler(); P(); }, b ? "Empresa bloqueada." : "Empresa liberada.");
 }
+// A conta de teste vê também o que ainda não foi liberado para as outras empresas (recursos.js). A marca é gravada só pelo administrador.
+async function contaTeste(e) {
+  if (!e.teste && !await perguntar(`Liberar funções em teste para ${e.nome}?`, "Ela passa a ver e usar funções que as outras empresas ainda não veem, como IA e recebimento automático. Elas podem falhar: escolha uma empresa sua.", "Liberar")) return;
+  await tentar(async () => { await K.mudarEmpresa(e.id, { teste: !e.teste }); await ler(); P(); }, e.teste ? "As funções em teste foram escondidas nesta empresa." : "Funções em teste liberadas para esta empresa.");
+}
 function cancelar(e) { const m = campo({ t: "sel", op: MOTIVOS }), o = campo({ t: "area" }); formulario(`Cancelar ${e.nome}`, [h("p", { class: "txt" }, `O acesso continua até ${dia(e.validade)}. Depois, a empresa só consulta e exporta. Nenhum dado dela é apagado.`), h("div", { class: "campos" }, cp("Motivo", m, 1), cp("O que ela contou", o, 1))], "Marcar como cancelada", () => tentar(() => salvar([reg(e, { cancelada: hoje(), motivo: m.ler(), saida: o.ler() })], null, P), "Assinatura cancelada.")); }
 const reativar = (e) => tentar(() => salvar([reg(e, { cancelada: "", motivo: "" })], null, P), "Assinatura reativada.");
 function darDias(e) { const n = campo({ t: "number", ob: 1 }, 7), b = e.validade > hoje() ? e.validade : hoje(); n.in.min = 1; n.in.max = 365; formulario("Dar mais dias", [h("p", { class: "txt" }, `${e.nome} tem acesso até ${dia(e.validade)}. Os dias somam sem registrar pagamento.`), cp("Quantos dias", n)], "Liberar", () => tentar(async () => { await K.mudarEmpresa(e.id, { validade: somaDias(b, Math.min(365, Math.max(1, Math.round(+n.ler()) || 1))) }); await ler(); P(); }, "Dias liberados.")); }
@@ -125,14 +130,14 @@ async function reconvidar(e) { let c; if (await tentar(async () => { c = await K
 function abrir(id) {
   const e = S.E.find((x) => x.id === id); if (!e) return; const f = ficha(e), p = plano(e), s = sit(e), H = pagos(e), minha = s === "minha", dado = (t, v) => h("div", { class: "dado" }, h("small", {}, t), h("b", {}, v || h("em", {}, "Não informado"))); let d; const vai = (g) => () => { fechar(d); g(e); };
   const nota = campo({ dica: "Ex.: pediu ajuda com a galeria" }), id0 = novoId(), conversa = h("form", { class: "linkc", onsubmit: async (x) => { x.preventDefault(); const t = nota.ler(); if (t && await tentar(() => salvar([reg(e, { conversas: [{ id: id0, em: hoje(), texto: t }, ...(f.conversas || []).filter((y) => y.id !== id0)].slice(0, 100) })], null, P), "Conversa anotada.")) { fechar(d); abrir(id); } } }, nota.el, h("button", { class: "bt" }, "Anotar")); nota.in.setAttribute("aria-label", "Anotar conversa");
-  d = janela(e.nome, h("div", { class: "neg1" }, h("p", { class: "faixa" }, seloE(e), h("small", {}, `acesso até ${dia(e.validade)}`)),
+  d = janela(e.nome, h("div", { class: "neg1" }, h("p", { class: "faixa" }, seloE(e), e.teste && selo("Vê funções em teste", "a"), h("small", {}, `acesso até ${dia(e.validade)}`)),
     !minha && h("div", { class: "faixa ini" }, bt("Registrar pagamento", vai(receber), "p", "certo"), bt("Cobrar", vai(cobrar), "", "recibo"), bt("Conversar", vai(() => { conversarCom(e); ir("c"); }), "", "suporte"), bt("WhatsApp", vai(falar), "", "zap")),
     secao("Assinatura", h("div", { class: "dados" }, dado("Plano", p.nome), dado("Valor", p.valor ? `${brl(p.valor)} ${periodo(p.meses)}` : ""), dado("Cliente desde", dia(e.criado)), dado("Já pagou", brl(soma(H))), f.cancelada && dado("Cancelada em", `${dia(f.cancelada)}${f.motivo ? " · " + f.motivo : ""}`))),
     secao("Contato", h("div", { class: "dados" }, dado("Responsável", f.responsavel || e.contato), dado("WhatsApp", f.telefone), dado("E-mail", f.email), dado("CPF ou CNPJ", f.documento), dado("Cidade", f.cidade), dado("Como conheceu", f.origem))),
     f.notas && secao("Anotações só suas", h("p", { class: "txt" }, f.notas)), f.saida && secao("Ao sair, contou", h("p", { class: "txt" }, f.saida)),
     !minha && secao("Pagamentos", H.length ? H.map((x) => h("div", { class: "linha" }, h("span", {}, brl(x.valor), h("small", {}, [dia(x.data), x.forma, x.depois && `liberou até ${dia(x.depois)}`].filter(Boolean).join(" · "))), bi("lixeira", "Apagar pagamento", async () => { fechar(d); await apagarLanc(x); }, "f"))) : h("p", { class: "fraco" }, "Nenhum pagamento registrado.")),
     !minha && secao("Registro de contatos", conversa, (f.conversas || []).map((x) => h("div", { class: "linha" }, h("span", {}, x.texto, h("small", {}, dia(x.em)))))),
-    h("div", { class: "pe faixa" }, bt("Editar", vai(editar), "vai", "lapis"), !minha && [bt("Dar mais dias", vai(darDias), "", "agenda"), bt("Novo convite", vai(reconvidar), "", "link"), f.cancelada ? bt("Reativar", vai(reativar)) : bt("Cancelar assinatura", vai(cancelar)), bt(e.status === "ativa" ? "Bloquear" : "Liberar", vai(bloquear), e.status === "ativa" ? "x" : "p")])));
+    h("div", { class: "pe faixa" }, bt("Editar", vai(editar), "vai", "lapis"), !minha && [bt("Dar mais dias", vai(darDias), "", "agenda"), bt("Novo convite", vai(reconvidar), "", "link"), bt(e.teste ? "Esconder funções em teste" : "Liberar funções em teste", vai(contaTeste)), f.cancelada ? bt("Reativar", vai(reativar)) : bt("Cancelar assinatura", vai(cancelar)), bt(e.status === "ativa" ? "Bloquear" : "Liberar", vai(bloquear), e.status === "ativa" ? "x" : "p")])));
 }
 
 /* ---------- contas do painel ---------- */

@@ -1,6 +1,6 @@
 // Ferramentas: o alto das telas de ferramenta (o horizonte) e a página que reúne todas, cada uma com uma cena que mostra o que ela faz.
-import { h } from "./nucleo.js?v=37";
-import { ic, parado } from "./ui.js?v=37";
+import { h } from "./nucleo.js?v=38";
+import { ic, parado } from "./ui.js?v=38";
 
 let ultima = "";   // o horizonte nasce ao entrar na tela, nunca quando ela só é redesenhada
 addEventListener("hashchange", () => { ultima = ""; });
@@ -26,7 +26,7 @@ const cena = (k) => h("div", { class: "cn cn-" + k, "aria-hidden": "true" }, h("
 
 /* ---------- a página ---------- */
 const GRUPOS = { c: "Criação", a: "Arquivos", r: "Clientes" };
-const LISTA = [["transcricoes", "Transcrição", "A fala dos seus vídeos vira texto, legenda, roteiro e corte.", "c"], ["quadros", "Quadros visuais", "Referências, mapa mental e sequência de cenas em um espaço livre.", "c"], ["galerias", "Galerias", "Entregue fotos e filmes em uma página com a sua marca.", "a"], ["backup", "Backup dos cartões", "Copie o cartão para vários discos e confira cada arquivo.", "a"], ["digitais", "Contratos digitais", "Prepare, envie e acompanhe a assinatura pelo celular.", "r"], ["cobranca", "Cobranças", "A mensagem pronta para o WhatsApp, com o link de pagamento.", "r"], ["conversa", "Pedir pelo chat", "Escreva o que precisa. Você confere e confirma antes de salvar.", "c"], ["reunioes", "Reuniões", "Horários, confirmações e o histórico de cada conversa.", "r"]];
+const LISTA = [["transcricoes", "Transcrição", "A fala dos seus vídeos vira texto, legenda, roteiro e corte.", "c"], ["quadros", "Quadros visuais", "Referências, mapa mental e sequência de cenas em um espaço livre.", "c"], ["galerias", "Galerias", "Entregue fotos e filmes em uma página com a sua marca.", "a"], ["backup", "Backup dos cartões", "Copie o cartão para vários discos e confira cada arquivo.", "a"], ["digitais", "Contratos digitais", "Prepare, envie e acompanhe a assinatura pelo celular.", "r"], ["cobranca", "Cobranças", "A mensagem pronta para o WhatsApp, com a forma de pagamento incluída.", "r"], ["conversa", "Pedir pelo chat", "Escreva o que precisa. Você confere e confirma antes de salvar.", "c"], ["reunioes", "Reuniões", "Horários, confirmações e o histórico de cada conversa.", "r"]];
 const vistas = new Set();   // a cena toca uma vez quando aparece e de novo quando o mouse chega
 const olho = "IntersectionObserver" in window ? new IntersectionObserver((L) => { for (const x of L) if (x.isIntersecting) { vistas.add(x.target.dataset.f); x.target.classList.add("toca"); olho.unobserve(x.target); } }, { threshold: .35 }) : null;
 const denovo = (e) => { if (e.pointerType === "mouse") for (const a of e.currentTarget.getAnimations({ subtree: true })) if (a.animationName) { a.cancel(); a.play(); } };

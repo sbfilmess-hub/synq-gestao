@@ -1,8 +1,8 @@
 // Conexão com o Claude e o ChatGPT. A pessoa escolhe se a IA apenas consulta ou se também cadastra. Quem cuida disso é o servidor (nuvem/_worker.js).
-import { DEMO, h, sess, gere, conta, db, ENTS } from "./nucleo.js?v=37";
-import { bt, janela, fechar, perguntar, tentar, copiar, toast, ic, selo, cart } from "./ui.js?v=37";
-import { opcoes } from "./perfil.js?v=37";
-import { ver } from "./fichas.js?v=37";
+import { pode, DEMO, h, sess, gere, conta, db, ENTS } from "./nucleo.js?v=38";
+import { bt, janela, fechar, perguntar, tentar, copiar, toast, ic, selo, cart } from "./ui.js?v=38";
+import { opcoes } from "./perfil.js?v=38";
+import { ver } from "./fichas.js?v=38";
 const ENDERECO = "https://synqgestao.com.br/ia", COMANDO = "claude mcp add --transport http synq " + ENDERECO;
 const PASSOS = {
   Claude: { i: "raio", p: ["No Claude, abra Personalizar e depois Conectores.", "Escolha adicionar um conector personalizado. O nome é SYNQ Gestão, e o endereço é o que está aqui em cima.", "Clique em Conectar. O SYNQ abre e pergunta o que você quer liberar.", "Pronto. Peça, por exemplo: cadastre a Ana Souza e crie um orçamento de casamento de 4.500 reais."], n: "Funciona no site, no computador e no celular. No plano gratuito, o Claude aceita um conector próprio. Nos planos Team e Enterprise, quem adiciona é o dono da conta." },
@@ -35,7 +35,7 @@ export function painelIA() {
 const CAMPOS = ["response_type", "client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state", "scope", "resource"];
 export function autorizar() {
   const q = new URLSearchParams(location.search); if (!q.has("ia")) return; const p = Object.fromEntries(CAMPOS.filter((k) => q.has(k)).map((k) => [k, q.get(k)])); history.replaceState(null, "", location.pathname + (DEMO ? "?demo" : "") + location.hash);
-  let nome = "", local = false; try { const x = new URL(p.redirect_uri); nome = /(^|\.)claude\.(ai|com)$/.test(x.hostname) ? "Claude" : x.hostname === "chatgpt.com" ? "ChatGPT" : ""; if (/^(localhost|127\.0\.0\.1)$/.test(x.hostname)) { local = true; nome = "programa deste computador"; } } catch {}
+  if (!pode("conexao")) return toast("A conexão com Claude e ChatGPT ainda não está disponível."); let nome = "", local = false; try { const x = new URL(p.redirect_uri); nome = /(^|\.)claude\.(ai|com)$/.test(x.hostname) ? "Claude" : x.hostname === "chatgpt.com" ? "ChatGPT" : ""; if (/^(localhost|127\.0\.0\.1)$/.test(x.hostname)) { local = true; nome = "programa deste computador"; } } catch {}
   if (!nome) return toast("Este pedido de conexão não é válido. Comece de novo pela IA.", "erro"); if (!gere()) return void janela("Conexão com IA", h("p", { class: "txt" }, "Só o dono e os gestores podem conectar uma IA aos dados da empresa."));
   let grava = false; const d = janela(local ? "Autorizar um programa?" : `Autorizar o ${nome}?`, h("p", { class: "txt" }, h("b", {}, local ? "Um programa neste computador" : `O ${nome}`), " quer se conectar aos dados de ", h("b", {}, sess.empresa.nome), ". Autorize apenas se foi você quem pediu agora."), opcoes([["ler", "Apenas consultar", "Responde perguntas sobre agenda, clientes, contratos e finanças.", "olho"], ["gravar", "Consultar e cadastrar", "Também cria e altera cadastros quando você pedir. Não apaga nada.", "lapis"]], "ler", (v) => (grava = v === "gravar")), h("div", { class: "ia-l" }, lista("Nunca", NAO, "proibido", "nao")), h("p", { class: "fraco" }, "Você desconecta quando quiser em Configurações, Claude e ChatGPT."),
     h("div", { class: "pe" }, bt("Agora não", () => fechar(d), "vai"), bt("Autorizar", async () => { if (DEMO) return toast("Na demonstração, nada é conectado."); await tentar(async () => { const r = await conta.ia("conceder", { pedido: p, grava }, true); cx = null; location.assign(r.ir); }); }, "p")));

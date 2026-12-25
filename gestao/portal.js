@@ -1,13 +1,13 @@
 // Área do cliente, pedido de alteração e avaliação, do lado da empresa.
-import { avisarCliente } from "./avisocliente.js?v=37";
-import { contas, resumoC } from "./encargos.js?v=37";
-import { linkServe, formasDe } from "./cobranca.js?v=37";
-import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, comVisual, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, mostra, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, proximoContato, aoSair } from "./nucleo.js?v=37";
-import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=37";
-import { linkG, pronta, situacaoG, capaG, filmesDe } from "./galeria.js?v=37";
-import { verPedido } from "./pedido.js?v=37";
-import { linhaRoteiro } from "./questionario.js?v=37";
-import { fonte, enviarLink, verContrato, abrir } from "./fichas.js?v=37";
+import { avisarCliente } from "./avisocliente.js?v=38";
+import { contas, resumoC } from "./encargos.js?v=38";
+import { linkServe, formasDe } from "./cobranca.js?v=38";
+import { h, brl, hoje, dia, diaDe, norm, soma, somaDias, cfg, sess, db, todos, ehFinal, gere, vencida, estado, codigo, linkDe, daCasa, zap, perfilDe, comVisual, parcelasDe, vendidos, tarefasDe, galeriaDe, temGaleria, mostra, pixCodigo, trocarTexto, salvarReg, portais, publicos, pedirRevisao, fecharRevisao, pedirAvaliacao, proximoContato, aoSair } from "./nucleo.js?v=38";
+import { ic, selo, toast, tentar, bt, perguntar, copiar, secao, janela, fechar } from "./ui.js?v=38";
+import { linkG, pronta, situacaoG, capaG, filmesDe } from "./galeria.js?v=38";
+import { verPedido } from "./pedido.js?v=38";
+import { linhaRoteiro } from "./questionario.js?v=38";
+import { fonte, enviarLink, verContrato, abrir } from "./fichas.js?v=38";
 
 export const ehAlteracao = (t) => String(t.id).startsWith("alt");
 const linkArea = (ct) => linkDe("publico.html?c=" + ct.portal);

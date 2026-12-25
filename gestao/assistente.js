@@ -1,17 +1,19 @@
 // Chat que cadastra e altera pelos pedidos. Mostra o que vai mudar, salva quando a pessoa confirma e permite desfazer.
-import { botaoVoz } from "./voz.js?v=37";
-import { h, gere, brl, cfg, sess, conta, hoje, norm, db, colunas, salvarCfg, funil, E, desfazer, DEMO } from "./nucleo.js?v=37";
-import { ic, bt, bi, janela, fechar, tentar, toast } from "./ui.js?v=37";
-import { ver } from "./fichas.js?v=37";
-import { gerarDoc } from "./fichas.js?v=37";
-import { ligarTelas, pedidoDe, entregar, informar, abrirTela } from "./entregas.js?v=37";
-import { limpa, entende, pedidoNovo, ligarEntende, ligarEnvio, ideias, sobre } from "./entende.js?v=37";
-import { ACEITA, ErroArq, lerArquivo } from "./arquivos.js?v=37";
-import { deTabela, deTexto, tipoArquivo, nomeEm, preparar, juntar, executar, regras, camposEm, nomeDe, valorDe, dataDe, mascarar, desmascarar } from "./pedidos.js?v=37";
+import { botaoVoz } from "./voz.js?v=38";
+import { pode, mostra, h, gere, brl, cfg, sess, conta, hoje, norm, db, colunas, salvarCfg, funil, E, desfazer, DEMO } from "./nucleo.js?v=38";
+import { ic, bt, bi, janela, fechar, tentar, toast } from "./ui.js?v=38";
+import { ver } from "./fichas.js?v=38";
+import { gerarDoc } from "./fichas.js?v=38";
+import { ligarTelas, pedidoDe, entregar, informar, abrirTela } from "./entregas.js?v=38";
+import { limpa, entende, pedidoNovo, ligarEntende, ligarEnvio, ideias, sobre } from "./entende.js?v=38";
+import { ACEITA, ErroArq, lerArquivo } from "./arquivos.js?v=38";
+import { deTabela, deTexto, tipoArquivo, nomeEm, preparar, juntar, executar, regras, camposEm, nomeDe, valorDe, dataDe, mascarar, desmascarar } from "./pedidos.js?v=38";
 let falas = [], pend = null, dono0 = "", ultimo = "", espera = null, anexos = [], d = null, rol, ocupado = false, responder = () => null, semIA = "";
 export const ligarAssistente = (f, x) => { responder = f; ligarTelas({ ...x, fecha: (g) => { if (d?.open) fechar(d); g(); }, ir: irPara }); ligarEntende({ ...x, ir: irPara, fecha: (g) => { if (d?.open) fechar(d); g(); } }); ligarEnvio((t) => enviar(t)); };
-const irPara = (k) => { if (d?.open) fechar(d); location.hash = "#/" + k; };
-const ligada = () => cfg.iaChat === true, limpar = () => { falas = []; pend = null; espera = null; anexos = []; ultimo = ""; semIA = ""; ultR = null; };
+// Tela fora do menu: a pessoa recebe a explicação, em vez de cair no Início sem saber por quê.
+const semTela = (k) => { const b = k.split("/")[0]; return mostra(b) ? "" : pode(b) ? "Essa tela está fora do seu menu. Para usar, ligue em Configurações, Ramo e menu." : "Essa função ainda não está disponível."; };
+const irPara = (k) => { const n = semTela(k); if (n) return toast(n); if (d?.open) fechar(d); location.hash = "#/" + k; };
+const ligada = () => pode("ia") && cfg.iaChat === true, limpar = () => { falas = []; pend = null; espera = null; anexos = []; ultimo = ""; semIA = ""; ultR = null; };
 const diz = (...k) => { const x = { de: "ia", el: h("div", { class: "cvb as-b" }, ...k), t: k.filter((y) => typeof y === "string").join(" ") || k[0]?.textContent || "" }; falas.push(x); pintar(); return x; };
 const fala = (t, ...k) => diz(h("p", {}, t), ...k), rapidas = (L) => h("div", { class: "as-r" }, L.map(([t, f]) => h("button", { type: "button", onclick: (e) => { e.currentTarget.parentElement.replaceChildren(); f(); } }, t)));
 function pintar() { if (!rol) return; rol.replaceChildren(...(falas.length ? falas.map((x) => x.el) : [inicio()])); rol.scrollTop = rol.scrollHeight; }
@@ -73,7 +75,7 @@ async function receber(A, t) {
     if (!acoes.length) acoes = tabela(); if (!acoes.length) acoes = deTexto(tx, dica);
   } catch (e) { if (e instanceof ErroArq) er = e.message; else { console.error("arquivo", e.message); if (/429/.test(e.message)) semIA = "cota"; if (!acoes.length && tx) acoes = deTexto(tx, tipoArquivo(t) || tipoArquivo(nomes)); ia = false; } }
   ocupado = false; fim(); if (eu !== dono0) return; if (er) return fala(er); if (semIA === "cota") fala("A cota de IA de hoje acabou. Li o arquivo sem ela, então confira com mais atenção.");
-  if (!acoes.length) return fala(ia ? "Li o arquivo, mas não encontrei nada para cadastrar. Diga o que ele tem, como “são os meus produtos”." : "Li o arquivo, mas não reconheci os dados. Em planilha, a primeira linha precisa ter os títulos, como Nome e Valor.", !ligada() && sess.papel === "dono" && h("div", { class: "as-p" }, bt("Ligar a IA para ler melhor", ligarIA, "", "raio")));
+  if (!acoes.length) return fala(ia ? "Li o arquivo, mas não encontrei nada para cadastrar. Diga o que ele tem, como “são os meus produtos”." : "Li o arquivo, mas não reconheci os dados. Em planilha, a primeira linha precisa ter os títulos, como Nome e Valor.", pode("ia") && !ligada() && sess.papel === "dono" && h("div", { class: "as-p" }, bt("Ligar a IA para ler melhor", ligarIA, "", "raio")));
   pend?.fecha?.("Substituído"); pend = { acoes: juntar(acoes).slice(0, 200), arquivo: nomes, corte }; seguir();
 }
 async function pelaIA(t, arquivo) {
@@ -87,7 +89,7 @@ async function enviar(t) {
   if (/^(desfaz|desfazer|desfaca|volta atras)\b/.test(n) && ultR) { const x = ultR; ultR = null; return voltar(x); }
   const esp = espera; espera = null; if (esp && !novo1 && t.length < 60 && !/^(cancel|deixa|nao|esquece)/.test(n)) { const r = esp === "cliente" ? informar("cliente", t, "") : entregar(esp, t, ""); if (r) return responde(r); return contratoSem("", t); }
   const E1 = !(pend?.pronto && /^(muda|troca|altera|corrige|na verdade|nao,|e |o |a |com )/.test(n) && !regrasNova(t)) && !(pend?.falta && !novo1) && entende(t, ultimo);
-  if (E1) { const q = nomeEm(t); if (q) ultimo = q; if (E1.ir) return irPara(E1.ir); if (E1.k) return mostra1(E1.k); if (E1.r) return responde(E1.r); pend?.fecha?.("Substituído"); pend = { acoes: juntar(E1.acoes.map(cheio)) }; seguir(); if (E1.nota && pend?.pronto) fala(E1.nota); return; }
+  if (E1) { const q = nomeEm(t); if (q) ultimo = q; if (E1.ir) return semTela(E1.ir) ? fala(semTela(E1.ir)) : irPara(E1.ir); if (E1.k) return mostra1(E1.k); if (E1.r) return responde(E1.r); pend?.fecha?.("Substituído"); pend = { acoes: juntar(E1.acoes.map(cheio)) }; seguir(); if (E1.nota && pend?.pronto) fala(E1.nota); return; }
   const ped = pedidoDe(t, ultimo); if (ped) { const q = nomeEm(t) || ultimo, r = ped(); if (nomeEm(t)) ultimo = nomeEm(t); if (r) return responde(r); if (q && /contrato/.test(n)) return contratoSem(t, q); }
   if (pend?.pronto && pend.acoes.length > MAXL && noLote(t, n)) return;
   const pq = responder(null, n), R = regras(t, ultimo), pergunta = pq && (!R.acoes.length || /\?|^(quanto|quem|qual|quais|o que|tenho)\b/.test(n));
@@ -108,7 +110,7 @@ async function enviar(t) {
 function local(t, R) {
   if (pend?.pronto && pend.acoes.length === 1 && (/^(muda|troca|altera|corrige|na verdade|nao,|e |o |a |com |em |por |para |no |na |as |dia |\d)/.test(norm(t)) && !regrasNova(t))) { const a = pend.acoes[0], c = camposEm(t, a.tipo); for (const k in c) if (c[k] === undefined) delete c[k]; if (Object.keys(c).length) { Object.assign(a.campos, c); pend.pronto = null; return seguir(); } }
   const alguem = !R.acoes.length && nomeEm(t); if (alguem && ["clientes", "orcamentos", "contratos"].some((k) => db[k].some((r) => norm(r.nome || r.cliente).includes(norm(alguem))))) return fala(`O que você quer fazer com ${alguem}?`, rapidas(sobre(alguem)), h("p", { class: "fraco" }, `Para guardar um recado, escreva “anota: ${t.slice(0, 80)}”.`));
-  if (!R.acoes.length) return fala("Isso eu ainda não sei responder. Cuido dos clientes, da agenda, do dinheiro, dos contratos e dos arquivos da empresa. Escreva o que fazer e com quem, ou escolha:", rapidas(ideias()), !ligada() && sess.papel === "dono" && h("div", { class: "as-p" }, bt("Ligar a IA para entender melhor", ligarIA, "", "raio")));
+  if (!R.acoes.length) return fala("Isso eu ainda não sei responder. Cuido dos clientes, da agenda, do dinheiro, dos contratos e dos arquivos da empresa. Escreva o que fazer e com quem, ou escolha:", rapidas(ideias()), pode("ia") && !ligada() && sess.papel === "dono" && h("div", { class: "as-p" }, bt("Ligar a IA para entender melhor", ligarIA, "", "raio")));
   pend?.fecha?.("Substituído"); pend = { acoes: juntar(R.acoes) }; seguir();
 }
 // Correção em uma lista grande: muda ou tira um item pelo nome, sem mandar a lista para a IA.
@@ -119,11 +121,12 @@ function noLote(t, n) {
 const regrasNova = (t) => /\b(reuniao|despesa|receita|contrato|cliente|equipamento|orcamento)\b/.test(norm(t));
 /* ---------- ligar a IA: escolha do dono de cada empresa ---------- */
 export function ligarIA(depois) {
+  if (!pode("ia")) return;
   if (ligada()) return salvarCfg({ iaChat: false }).then(() => { toast("IA desligada. O chat continua com os pedidos diretos."); estadoIA(); });
   const j = janela("Ligar a IA do chat?", h("p", { class: "txt" }, "Com ela, o chat entende textos longos, erros de digitação e vários pedidos juntos. É grátis, com um limite de uso por dia."), h("ul", { class: "pontos" }, ["O que for escrito no chat é lido por uma IA na Cloudflare, onde o SYNQ funciona. Ela informa que não usa esse conteúdo para treinar modelos.", "CPF, CNPJ, telefone, e-mail e chave Pix são trocados por códigos antes de sair do sistema. Nomes, datas e valores são enviados.", "Os arquivos são lidos no seu aparelho. Só o texto deles vai para a IA, com os mesmos códigos.", "A IA só prepara. Nada é salvo sem alguém da empresa confirmar.", "A empresa responde pelos dados que a equipe escreve e confirma, e pode desligar quando quiser."].map((x) => h("li", {}, x))), h("div", { class: "pe" }, bt("Agora não", () => fechar(j), "vai"), bt("Ligar a IA", () => tentar(() => salvarCfg({ iaChat: true }), "IA ligada.").then((r) => { if (r) { semIA = ""; fechar(j); estadoIA(); if (typeof depois === "function") depois(); } }), "p", "raio")));
 }
 let bxA; const pintaAnexo = () => bxA?.replaceChildren(...anexos.map((a, i) => h("span", {}, ic("anexo"), h("b", {}, a.name), h("button", { type: "button", "aria-label": `Tirar ${a.name}`, onclick: () => { anexos.splice(i, 1); pintaAnexo(); } }, ic("x"))))), anexar = (L) => { L = [...L].slice(0, 5 - anexos.length); if (!L.length) return; anexos.push(...L); pintaAnexo(); };
-let est; const estadoIA = () => { if (est) est.replaceChildren(...(sess.papel === "dono" ? [h("button", { type: "button", role: "switch", "aria-checked": String(ligada()), class: ligada() ? "on" : "", onclick: ligarIA }, h("i"), ligada() ? "IA ligada" : "IA desligada")] : [h("small", {}, ligada() ? "IA ligada" : "")])); };
+let est; const estadoIA = () => { if (est) est.replaceChildren(...(!pode("ia") ? [] : sess.papel === "dono" ? [h("button", { type: "button", role: "switch", "aria-checked": String(ligada()), class: ligada() ? "on" : "", onclick: ligarIA }, h("i"), ligada() ? "IA ligada" : "IA desligada")] : [h("small", {}, ligada() ? "IA ligada" : "")])); };
 export function abrirAssistente(texto = "", arquivos = null, rascunho = "") {
   if (!gere()) return toast("O chat de pedidos é para dono e gestor.");
   const q = sess.uid + (sess.empresa?.id || ""); if (q !== dono0) { limpar(); dono0 = q; } if (d?.open) return arquivos ? anexar(arquivos) : texto ? enviar(texto) : null;

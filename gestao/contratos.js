@@ -1,7 +1,7 @@
-// Contratos dos outros ramos: estúdio, imóveis, empresas, edição e diária. O de casamento, 15 anos e eventos está em papel.js.
+// Contratos dos outros ramos: estúdio, imóveis, empresas, edição e freelance. O de casamento, 15 anos e eventos está em papel.js.
 // As cláusulas iguais ficam escritas uma vez só. "@apelido" vira o número certo, e "⟦apelido⟧" cita a cláusula.
-import { CONTRATO, IMAGEM } from "./papel.js?v=37";
-import { numerar } from "./clausulas.js?v=37";
+import { CONTRATO, IMAGEM } from "./papel.js?v=38";
+import { numerar } from "./clausulas.js?v=38";
 
 const quem = (neste) => `## Quem assina
 
@@ -449,7 +449,7 @@ Em caso de doença grave, acidente ou perda de equipamento, a contratada avisa e
 :dinheiro: Ou devolve o valor do que deixou de ser feito.`, fim()].join("\n\n");
 
 /* ---------- diária ---------- */
-const DIARIA = [topo("Contrato de diária", ":data!: Data: {data}", ":hora!: Horário: {horario}", ":local!: Local: {local}", ":moeda!: Valor: {total}"), quem(`Neste contrato, "contratante" é a empresa ou o profissional que chama para a diária, e "contratada" é quem trabalha na diária.`), `## A diária
+const DIARIA = [topo("Contrato de freelance", ":data!: Data: {data}", ":hora!: Horário: {horario}", ":local!: Local: {local}", ":moeda!: Valor: {total}"), quem(`Neste contrato, "contratante" é a empresa ou o profissional que chama para o freelance, e "contratada" é quem faz o trabalho.`), `## O trabalho
 
 ### @servico Função, data e horário
 
@@ -463,7 +463,7 @@ const DIARIA = [topo("Contrato de diária", ":data!: Data: {data}", ":hora!: Hor
 :local: Local: {local}
 ?:lista: Equipamento: {equipamento}
 
-:hora: #. Hora extra: cada hora além do horário combinado custa 15% do valor da diária e é avisada na hora ao contratante.
+:hora: #. Hora extra: cada hora além do horário combinado custa 15% do valor do freelance e é avisada na hora ao contratante.
 :lista: #. Orientações: o contratante envia, até 2 dias antes, o roteiro, o contato de quem coordena, as configurações de câmera e o estilo esperado.
 :talher: #. Alimentação: o contratante oferece alimentação e água em diárias de mais de 5 horas.
 
@@ -473,7 +473,7 @@ const DIARIA = [topo("Contrato de diária", ":data!: Data: {data}", ":hora!: Hor
 
 :camera: #. Equipamento da contratada: vai revisado, com bateria e cartões suficientes para a diária.
 :balanca: #. Dano: quem danificar o equipamento da outra parte responde pelo conserto ou pela reposição, salvo desgaste normal de uso.`, pagar(`:carro: #. Deslocamento: transporte, estacionamento, pedágio e hotel fora de {cidade}, cidade da contratada são pagos pelo contratante, com comprovante.
-:data: #. Prazo: sem data definida acima, o pagamento é feito em até 5 dias depois da diária, mesmo que o cliente final ainda não tenha pago o contratante.
+:data: #. Prazo: sem data definida acima, o pagamento é feito em até 5 dias depois do trabalho, mesmo que o cliente final ainda não tenha pago o contratante.
 `, "O valor é pela diária, e não depende de o cliente final pagar o contratante. Se atrasar, há multa de 2% e juros.", ":data: #. Reserva da data: a data fica reservada com a assinatura deste contrato."), `## Material e sigilo
 
 ### @entrega Entrega do material
@@ -496,7 +496,7 @@ const DIARIA = [topo("Contrato de diária", ":data!: Data: {data}", ":hora!: Hor
 
 > No dia, você representa quem chamou. Contato e orçamento com o cliente final passam pelo contratante.
 
-:escudo+: #. Cliente do contratante: a contratada não oferece serviços nem entrega cartão ao cliente final durante a diária, e encaminha qualquer pedido ao contratante.
+:escudo+: #. Cliente do contratante: a contratada não oferece serviços nem entrega cartão ao cliente final durante o trabalho, e encaminha qualquer pedido ao contratante.
 :carta: #. Sigilo: valores, contratos e dados do cliente final não são divulgados.
 
 ${dados}
@@ -508,8 +508,8 @@ ${dados}
 > Quanto mais perto da data, maior a multa, porque fica difícil repor o dia.
 
 :porcento: **Com mais de 15 dias:** sem multa.
-:porcento: **De 15 a 3 dias antes:** multa de 30% do valor da diária.
-:porcento: **Com menos de 3 dias:** multa de 50% do valor da diária.
+:porcento: **De 15 a 3 dias antes:** multa de 30% do valor do freelance.
+:porcento: **Com menos de 3 dias:** multa de 50% do valor do freelance.
 :balanca: #. Regra igual para todos: a multa vale para as duas partes.
 :calendario: #. Evento adiado: se a data mudar, a contratada tem preferência na nova data. Se não puder, não há multa para ninguém.
 
@@ -517,7 +517,7 @@ ${dados}
 
 :equipe+: Em caso de doença, acidente ou motivo grave, a contratada avisa o quanto antes e ajuda a encontrar um substituto do mesmo nível, aceito pelo contratante. Nesse caso, não há multa.`, fim()].join("\n\n");
 
-const NOVOS = { estudio: ["Contrato de ensaio e estúdio", ESTUDIO], imoveis: ["Contrato de imagens de imóveis", IMOVEIS], empresas: ["Contrato para empresas e publicidade", EMPRESAS], edicao: ["Contrato de edição", EDICAO], diaria: ["Contrato de diária para freelancer", DIARIA] };
+const NOVOS = { estudio: ["Contrato de ensaio e estúdio", ESTUDIO], imoveis: ["Contrato de imagens de imóveis", IMOVEIS], empresas: ["Contrato para empresas e publicidade", EMPRESAS], edicao: ["Contrato de edição", EDICAO], diaria: ["Contrato de freelance", DIARIA] };
 export const BASES = { evento: { nome: "Contrato de casamento, 15 anos e eventos", texto: CONTRATO }, ...Object.fromEntries(Object.entries(NOVOS).map(([k, [nome, t]]) => [k, { nome, texto: numerar(t) }])), imagem: { nome: "Termo de uso de imagem", texto: IMAGEM } };
 
 /* ---------- cláusulas prontas para acrescentar ---------- */

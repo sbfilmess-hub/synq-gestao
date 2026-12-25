@@ -1,5 +1,5 @@
 // Transcrição: lê o áudio aos pedaços, transcreve no próprio computador, separa as vozes e guarda só o texto. O vídeo nunca sai daqui.
-import { h, falas, novoId } from "./nucleo.js?v=37";
+import { h, falas, novoId } from "./nucleo.js?v=38";
 export const lib = () => import("../vendor/mediabunny-1.66.8.js");
 export const ACEITA = "video/*,audio/*,.mp4,.mov,.mkv,.webm,.m4v,.mp3,.wav,.m4a,.aac,.ogg,.opus,.flac,.ts,.mts";
 export const CORES_V = ["#7c3aed", "#2b7bd6", "#c8463c", "#12937f", "#c77f0a", "#b04a78", "#4d6b8a", "#6b8e23"];
@@ -12,7 +12,7 @@ const erro = (m, code) => Object.assign(new Error(m), { code });
 /* ---------- trabalhador ---------- */
 let W = null, espera = new Map(), nId = 0, aoBaixar = null;
 function motor() {
-  if (W) return W; W = new Worker(new URL("./escuta-motor.js?v=37", import.meta.url), { type: "module" });
+  if (W) return W; W = new Worker(new URL("./escuta-motor.js?v=38", import.meta.url), { type: "module" });
   W.onmessage = ({ data: x }) => { if (x.tipo === "baixa") return aoBaixar?.(x.feito, x.total); if (x.tipo === "pronto") return aoBaixar?.(1, 1); const e = espera.get(x.n); if (!e) return; espera.delete(x.n); x.tipo === "erro" ? e.no(x.erro === "placa" ? erro("Este computador não tem a placa de vídeo que este modo pede. Escolha “Equilibrada” ou “Rápida”.", "placa") : x.erro === "rede" ? erro("Não consegui baixar o modelo de voz. Confira a internet e tente de novo.", "rede") : erro("O computador não conseguiu transcrever. Feche outros programas e tente um modo mais leve. (" + x.erro.slice(0, 80) + ")", "motor")) : e.ok(x); };
   W.onerror = () => { const L = [...espera.values()]; desligar(); L.forEach((e) => e.no(erro("O navegador não abriu o modelo de voz. Atualize o Chrome ou o Edge.", "motor"))); }; return W;
 }

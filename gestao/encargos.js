@@ -1,8 +1,12 @@
 // Multa, juros e adicional das cobranças, e por onde o cliente paga. A empresa define a regra geral e pode mudar em cada parcela.
 // O valor da parcela nunca muda: os acréscimos são calculados na hora de cobrar e entram no financeiro como uma receita à parte.
-import { h, brl, cfg, dias, dia, hoje, db, salvarReg, salvarCfg } from "./nucleo.js?v=37";
-import { bt, campo, cp, tentar, toast, cart, ic } from "./ui.js?v=37";
-export const cobAtiva = () => ["infinitepay", "mercadopago", "asaas"].includes(cfg.cobServ);
+import { h, brl, cfg, pode, dias, dia, hoje, db, salvarReg, salvarCfg } from "./nucleo.js?v=38";
+import { bt, campo, cp, tentar, toast, cart, ic } from "./ui.js?v=38";
+const SV = ["infinitepay", "mercadopago", "asaas"];
+export const temCob = () => SV.some(pode);   // há algum serviço que esta empresa pode ligar
+export const nomeCob = () => (temCob() ? "Recebimento automático" : "Regras de cobrança");
+export const cobLigada = () => SV.includes(cfg.cobServ);   // há conta conectada, mesmo que o serviço tenha voltado para teste
+export const cobAtiva = () => cobLigada() && pode(cfg.cobServ);
 export const meioDe = (p) => (cobAtiva() && (p?.cobMeio || cfg.cobMeio) !== "pix" ? "conta" : "pix");
 const c2 = (v) => Math.round((Number(v) || 0) * 100) / 100, num = (v, max) => Math.min(max, Math.max(0, Number(v) || 0));
 export const NADA = { multa: 0, juros: 0, carencia: 0, extra: 0, extraTipo: "R$", extraQuando: "sempre", extraNome: "" };
@@ -38,11 +42,11 @@ const chips = (nome, L, v, muda) => h("div", { class: "rg-d", role: "group", "ar
 export function opcoesCob(p, nomeConta, refaz) {
   const guarda = async (x) => { const a = db.parcelas.find((y) => y.id === p.id) || p; if (await tentar(() => salvarReg("parcelas", { ...a, ...x }, a))) refaz(); };
   const zero = (e) => !(+e.multa || +e.juros || +e.extra), modo = !p.enc ? "regra" : zero(p.enc) ? "nada" : "nesta", caixa = h("div", {}), abreF = () => { const F = formEnc(regraDe(p), p.valor); caixa.replaceChildren(F.el, h("p", { class: "dir ini" }, bt("Aplicar nesta cobrança", () => guarda({ enc: F.ler() }), "p"))); };
-  const el = h("div", { class: "enc-o" }, h("p", { class: "rotulo" }, "Como o cliente paga"), cobAtiva() ? chips("Como o cliente paga", [["conta", `Conta de recebimento (${nomeConta})`], ["pix", "Pix direto"]], meioDe(p), (k) => guarda({ cobMeio: k })) : h("p", { class: "fraco" }, "Pix direto na sua chave. Para aceitar cartão e baixar sozinho, conecte uma conta em Configurações, Recebimento automático."),
+  const el = h("div", { class: "enc-o" }, h("p", { class: "rotulo" }, "Como o cliente paga"), cobAtiva() ? chips("Como o cliente paga", [["conta", `Conta de recebimento (${nomeConta})`], ["pix", "Pix direto"]], meioDe(p), (k) => guarda({ cobMeio: k })) : h("p", { class: "fraco" }, "Pix direto na sua chave." + (temCob() ? " Para aceitar cartão e baixar sozinho, conecte uma conta em Configurações, Recebimento automático." : "")),
     h("p", { class: "rotulo" }, "Multa, juros e adicional"), chips("Multa, juros e adicional", [["regra", "Regra da empresa"], ["nada", "Sem acréscimo"], ["nesta", "Mudar nesta"]], modo, (k) => (k === "regra" ? guarda({ enc: null }) : k === "nada" ? guarda({ enc: { ...NADA } }) : abreF())), caixa);
   if (modo === "nesta") abreF(); return el;
 }
 export function cartaoEnc() {
   const F = formEnc(regraDe()), meio = campo({ t: "sel", op: ["Conta de recebimento conectada", "Pix direto na minha chave"] }, cfg.cobMeio === "pix" ? "Pix direto na minha chave" : "Conta de recebimento conectada"), b = h("button", { class: "bt p" }, "Salvar");
-  return h("form", { onsubmit: async (e) => { e.preventDefault(); b.disabled = true; await tentar(() => salvarCfg({ cobEnc: F.ler(), cobMeio: meio.ler().startsWith("Pix") ? "pix" : "conta" }), "Regras de cobrança salvas."); b.disabled = false; } }, h("div", { class: "campos" }, cp("As cobranças saem por", meio, 1)), h("p", { class: "fraco" }, "Sem conta conectada, a cobrança sai com o seu Pix."), F.el, h("p", { class: "nta" }, ic("contratos"), h("span", {}, "Cobre apenas o que está combinado no contrato com o cliente. A regra vale para parcelas em aberto, e você pode mudar ou tirar os acréscimos em cada cobrança.")), h("p", { class: "dir" }, b));
+  return h("form", { onsubmit: async (e) => { e.preventDefault(); b.disabled = true; await tentar(() => salvarCfg({ cobEnc: F.ler(), cobMeio: meio.ler().startsWith("Pix") ? "pix" : "conta" }), "Regras de cobrança salvas."); b.disabled = false; } }, temCob() ? [h("div", { class: "campos" }, cp("As cobranças saem por", meio, 1)), h("p", { class: "fraco" }, "Sem conta conectada, a cobrança sai com o seu Pix.")] : "", F.el, h("p", { class: "nta" }, ic("contratos"), h("span", {}, "Cobre apenas o que está combinado no contrato com o cliente. A regra vale para parcelas em aberto, e você pode mudar ou tirar os acréscimos em cada cobrança.")), h("p", { class: "dir" }, b));
 }

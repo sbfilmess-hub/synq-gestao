@@ -1,6 +1,7 @@
 // Ajuda dentro do sistema: respostas curtas e o caminho para falar com o suporte.
-import { h, sess, gere, temGaleria } from "./nucleo.js?v=37";
-import { janela, copiar, bt } from "./ui.js?v=37";
+import { h, sess, gere, temGaleria } from "./nucleo.js?v=38";
+import { temCob, nomeCob } from "./encargos.js?v=38";
+import { janela, copiar, bt } from "./ui.js?v=38";
 export const SUPORTE = "suporte@synqgestao.com.br";
 export const escrever = (assunto) => `mailto:${SUPORTE}?subject=${encodeURIComponent(assunto + (sess.empresa ? " · " + sess.empresa.nome : ""))}`;
 const DUVIDAS = () => [
@@ -24,9 +25,9 @@ const DUVIDAS = () => [
   ["Quem da equipe vê minhas transcrições?", "Todas as pessoas da empresa que entram no sistema. O vídeo continua no computador de quem enviou: em outro aparelho, o texto abre normalmente, e o sistema pede o arquivo para tocar ou montar cortes."],
   ["Como uso os quadros visuais?", "Em Quadros visuais, escolha um modelo: referências, mapa mental, funil de vídeos ou cenas. Arraste para mover, puxe a bolinha da borda para ligar dois itens e toque duas vezes para editar. Em Compartilhar, você liga um link só para leitura. O link mostra o quadro inteiro, com as imagens: confira antes de enviar. A cópia completa, baixada em Configurações, leva os quadros e as imagens. A cópia automática leva só os quadros."],
   ["Como crio o link da reunião?", "Em Reuniões, crie a reunião, marque Sim em Criar link do Google Meet. O link aparece depois da próxima sincronização com o Google Agenda. Você também pode colar o link de outro aplicativo."],
-  ["O sistema reconhece quando o cliente paga?", "Sim, se a empresa ligar uma conta em Configurações, Recebimento automático. Dá para usar InfinitePay, Mercado Pago ou Asaas. O cliente recebe um link, escolhe Pix ou cartão, e a parcela é baixada sozinha. Pagamentos feitos direto na sua chave Pix entram pela importação do extrato."],
+  ["O sistema reconhece quando o cliente paga?", !temCob() ? "Ainda não. Quando o dinheiro cair, toque em Registrar pagamento na parcela. Para dar baixa em várias de uma vez, importe o extrato do banco em Minhas parcelas." : "Sim, se a empresa ligar uma conta em Configurações, Recebimento automático. Dá para usar InfinitePay, Mercado Pago ou Asaas. O cliente recebe um link, escolhe Pix ou cartão, e a parcela é baixada sozinha. Pagamentos feitos direto na sua chave Pix entram pela importação do extrato."],
   ["Dá para cobrar os clientes pelo WhatsApp?", "Sim. Em Minhas parcelas, toque em Cobrar pelo WhatsApp. O sistema mostra quem precisa de aviso hoje, com a mensagem e a forma de pagamento prontas. Você toca em enviar, e ela sai do seu próprio número, sem custo. Os dias e os textos podem ser mudados."],
-  ["Como cobro multa e juros por atraso?", "Em Configurações, Recebimento automático, defina a multa, os juros por mês, os dias de tolerância e um valor adicional, ou deixe sem acréscimo. Ao cobrar uma parcela, dá para mudar ou tirar os acréscimos e escolher entre a conta de recebimento e o Pix direto."],
+  ["Como cobro multa e juros por atraso?", `Em Configurações, ${nomeCob()}, defina a multa, os juros por mês, os dias de tolerância e um valor adicional, ou deixe sem acréscimo. Ao cobrar uma parcela, dá para mudar ou tirar os acréscimos${temCob() ? " e escolher entre a conta de recebimento e o Pix direto" : ""}.`],
   ["Como adio uma parcela?", "Em Financeiro, toque no calendário da parcela ou abra Cobrar e use Adiar vencimento. Escolha a nova data, se mantém a multa e os juros que já somaram e se as próximas parcelas também andam. A área do cliente mostra a data nova, e você pode avisar na hora."],
   ["O cliente pode receber notificações?", "Sim. Na área do cliente, ele abre Avisos e ativa as notificações no celular ou no computador. A empresa avisa pelo contrato, em Área do cliente, no botão Avisar, ou ao cobrar uma parcela. Também dá para enviar por e-mail. No iPhone, o cliente precisa colocar a página na tela de início."],
   ["Como importo o extrato do banco?", "Baixe o extrato em OFX ou CSV no site do banco. Em Minhas parcelas, abra Planilha e escolha Importar extrato do banco. O SYNQ sugere as contas que combinam e só salva depois que você confere."],

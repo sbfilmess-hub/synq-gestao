@@ -1,7 +1,7 @@
 // Criar e editar contrato: quatro passos curtos, com o resumo sempre à vista.
-import { $, h, brl, hoje, dia, dias, norm, soma, somaDias, somaMeses, FORMAS, E, cfg, db, todos, gravar, parcelasDe, totalDe, numeroNovo, fatiar, contratoNovo, salvarReg, eventoDe, ramoDe, servicoDe, servicoDito, jeitoDe, prazoDe, PERFIS } from "./nucleo.js?v=37";
-import { ligarCep, ic, toast, tentar, bt, fechar, janela, perguntar, campo, cp, lista, erroEm, parado, colarDados, docCerto } from "./ui.js?v=37";
-import { avisarData, fonte, verContrato, gerarDoc } from "./fichas.js?v=37";
+import { $, h, brl, hoje, dia, dias, norm, soma, somaDias, somaMeses, FORMAS, E, cfg, db, todos, gravar, parcelasDe, totalDe, numeroNovo, fatiar, contratoNovo, salvarReg, eventoDe, ramoDe, servicoDe, servicoDito, jeitoDe, prazoDe, PERFIS } from "./nucleo.js?v=38";
+import { ligarCep, ic, toast, tentar, bt, fechar, janela, perguntar, campo, cp, lista, erroEm, parado, colarDados, docCerto } from "./ui.js?v=38";
+import { avisarData, fonte, verContrato, gerarDoc } from "./fichas.js?v=38";
 
 const CAD = ["telefone", "email", "documento", "nascimento", "instagram", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf"];
 const semana = (d) => new Date(d + "T12:00").toLocaleDateString("pt-BR", { weekday: "long" });
@@ -36,7 +36,7 @@ export function formContrato(item = {}, orc, abreEm = 0) {   // abreEm: já most
   const s2 = marca(item.segundo?.nome), S = { nome: campo({}, item.segundo?.nome), documento: campo({ k: "documento" }, item.segundo?.documento), telefone: campo({ t: "tel", k: "telefone" }, item.segundo?.telefone) }, cxS = h("div", { class: "campos" }, cp("Nome", S.nome, 1), cp("CPF", S.documento), cp("Telefone", S.telefone));
   const tw = marca(item.testemunha?.nome), T = { nome: campo({}, item.testemunha?.nome), documento: campo({ k: "documento" }, item.testemunha?.documento) }, cxT = h("div", { class: "campos" }, cp("Nome da testemunha", T.nome), cp("CPF da testemunha", T.documento));
   const N15 = { nome: campo({}, item.aniversariante?.nome), nascimento: campo({ t: "date" }, item.aniversariante?.nascimento) }, cx15 = h("div", { class: "quadroc" }, h("p", { class: "fraco" }, "Em 15 anos, o cliente do contrato é o pai, a mãe ou o responsável."), h("div", { class: "campos" }, cp("Nome da aniversariante", N15.nome), cp("Nascimento da aniversariante", N15.nascimento))), r2 = h("span", {});
-  // Cada ramo pergunta o que precisa: o imóvel, a campanha, a função na diária. O que já foi escrito volta se a pessoa trocar o tipo.
+  // Cada ramo pergunta o que precisa: o imóvel, a campanha, a função no freelance. O que já foi escrito volta se a pessoa trocar o tipo.
   const X = { ...item.extra }, cxR = h("div", { class: "campos" }), camposR = {}; let ramoR = "";
   function pintaRamo() {
     const t = C.tipo.ler(), j = jeitoDe(t), nome = (c, n) => { const s = c.firstElementChild; if (s) s.textContent = n; }; if (!cData) return; nome(cData, j.data); nome(cLocal, j.local || "Local");

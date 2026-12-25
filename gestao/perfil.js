@@ -1,9 +1,9 @@
 // Meu perfil, equipe e uso. As partes das Configurações que cuidam de pessoas e de limites.
-import { h, sess, cfg, db, hoje, conta as K, PAPEIS, linkDe } from "./nucleo.js?v=37";
-import { ic, bt, toast, tentar, janela, fechar, perguntar, campo, cp, selo, menu, cart, lerFotoLeve, erroEm, parado } from "./ui.js?v=37";
-import { iniciais, enviarLink } from "./fichas.js?v=37";
-import { abrirSeguranca, erro2, codigo } from "./seguranca.js?v=37";
-import { escrever } from "./ajuda.js?v=37";
+import { pode, h, sess, cfg, db, hoje, conta as K, PAPEIS, linkDe } from "./nucleo.js?v=38";
+import { ic, bt, toast, tentar, janela, fechar, perguntar, campo, cp, selo, menu, cart, lerFotoLeve, erroEm, parado } from "./ui.js?v=38";
+import { iniciais, enviarLink } from "./fichas.js?v=38";
+import { abrirSeguranca, erro2, codigo } from "./seguranca.js?v=38";
+import { escrever } from "./ajuda.js?v=38";
 
 const eu = () => sess.membros.find((m) => m.id === sess.uid) || {};
 const FOTO = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
@@ -72,11 +72,11 @@ let usoCx = null, usoDe = "";
 export function painelUso() {
   const mes = hoje().slice(0, 7), n = [["clientes", "Pessoas na equipe", sess.membros.length], ["contratos", "Contratos feitos neste mês", db.contratos.filter((c) => (c.fechado || c.criado || "").startsWith(mes)).length], ["orcamentos", "Orçamentos neste mês", db.orcamentos.filter((c) => (c.criado || "").startsWith(mes)).length], ["pessoa", "Clientes cadastrados", db.clientes.length]];
   const quem = sess.uid + sess.empresa?.id; if (!usoCx || usoDe !== quem || !usoCx.isConnected) { usoDe = quem; usoCx = h("div", { class: "uso", "aria-busy": "true" }, [0, 1, 2].map(() => h("div", { class: "osso" }))); ler(); }
-  return [cart("raio", "Inteligência artificial hoje", "Os limites voltam ao zero todos os dias", usoCx, null, "sem-pe"),
+  return [(pode("ia") || pode("conexao")) && cart("raio", "Inteligência artificial hoje", "Os limites voltam ao zero todos os dias", usoCx, null, "sem-pe"),
     cart("camadas", "Cadastros", "Durante o período de teste, não há limite", h("div", { class: "kv" }, n.map(([i, t, v]) => h("div", {}, h("span", {}, ic(i), t), h("b", {}, v.toLocaleString("pt-BR"))))), null, "sem-pe")];
 }
 async function ler() {
   const c = usoCx; let u; try { u = await K.ia("uso"); } catch (x) { console.error("uso", x.message); c.removeAttribute("aria-busy"); return c.replaceChildren(h("p", { class: "fraco" }, "Não consegui ver o uso agora."), bt("Tentar de novo", () => { c.replaceChildren(...[0, 1, 2].map(() => h("div", { class: "osso" }))); ler(); })); }
-  const L = [["Pedidos no chat com a IA", "chat", cfg.iaChat ? "" : "A IA do chat está desligada. Sem ela, o chat funciona do mesmo jeito, com frases mais simples."], ["Registros consultados pelo Claude e pelo ChatGPT", "lidos", ""], ["Cadastros e alterações pelo Claude e pelo ChatGPT", "gravou", ""]];
+  const L = [["Pedidos no chat com a IA", "chat", cfg.iaChat ? "" : "A IA do chat está desligada. Sem ela, o chat funciona do mesmo jeito, com frases mais simples."], ["Registros consultados pelo Claude e pelo ChatGPT", "lidos", ""], ["Cadastros e alterações pelo Claude e pelo ChatGPT", "gravou", ""]].filter(([, k]) => pode(k === "chat" ? "ia" : "conexao"));
   c.removeAttribute("aria-busy"); c.replaceChildren(...L.map(([t, k, aviso]) => { const [v, max] = u[k], p = Math.min(100, v / max * 100); return h("div", { class: p >= 100 ? "cheio" : p >= 80 ? "quase" : "" }, h("p", {}, h("span", {}, t), h("b", {}, v.toLocaleString("pt-BR"), h("small", {}, ` de ${max.toLocaleString("pt-BR")}`))), h("div", { class: "bar1", role: "progressbar", "aria-valuenow": Math.round(p), "aria-valuemin": 0, "aria-valuemax": 100, "aria-label": t }, h("i", { style: `transform:scaleX(${p / 100})` })), aviso && h("small", { class: "fraco" }, aviso)); }));
 }

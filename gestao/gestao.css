@@ -1089,3 +1089,5 @@ main :is(.bloco,.vidro):not(.lista .vidro){border-radius:26px}
 @media(max-width:400px){.cx0 .bt{padding:0 10px}.cx0>div{gap:4px}}
 @media(max-width:400px){.cx0 .bt .ic{display:none}}
 .meu nav details[open]>.op{grid-template-columns:auto 1fr auto;align-items:center}.meu nav details[open]>.op>span{grid-column:2;grid-row:1}.meu nav details[open]>.op>.ic:last-child{grid-column:3}
+/* função que só a conta de teste vê */
+.tst{margin-left:auto;padding:1px 7px;border-radius:99px;font:500 11px/17px Geist,sans-serif;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--lin);white-space:nowrap}.curto .lado .tst{display:none}
