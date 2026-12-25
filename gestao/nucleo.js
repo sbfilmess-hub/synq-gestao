@@ -56,6 +56,8 @@ export const zap = (t) => { let d = String(t || "").replace(/\D/g, ""); if (d.le
 export const FORMAS = ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito", "Transferência", "Boleto"];
 export const GRUPOS = ["Não classificada", "Custo direto", "Despesa operacional"];
 export const CORES = ["#7c3aed", "#c77f0a", "#2b7bd6", "#12937f", "#c8463c", "#b04a78", "#2f8f94", "#8b929d"];
+// Data da versão dos Termos que a pessoa aceita ao criar o acesso. Mudou termos.html, mude aqui.
+const TERMOS = "2026-12-22";
 const PADRAO = { cobMeio: "conta", cobEnc: { multa: 0, juros: 0, carencia: 0, extra: 0, extraTipo: "R$", extraQuando: "sempre", extraNome: "" }, cobServ: "", cobDias: [-3, 0, 3, 7, 15],
   msgCobHoje: "Olá {cliente}! A {parcela}, de {valor}, vence hoje. Se já pagou, pode desconsiderar. {empresa}",
   msgCobAtraso: "Olá {cliente}! A {parcela}, de {valor}, venceu em {vencimento} e ainda aparece em aberto aqui. Se já pagou, me envie o comprovante, por favor. Se precisar conversar sobre o pagamento, é só me chamar. {empresa}",
@@ -378,6 +380,11 @@ export async function ligar({ login, recado, confirmar, pronto }) {
   let quer = !conv && new URLSearchParams(location.search).has("cadastro");
   const larga = () => { quer = false; if (new URLSearchParams(location.search).has("cadastro")) history.replaceState(null, "", location.pathname + location.hash); };
   const trocaConta = async () => { larga(); if (auth.currentUser && !auth.currentUser.isAnonymous) { esquecer(); await limparCopia(); } };   // nada da conta anterior (Drive, cópia dos dados) passa para a outra
+  // Aceite dos Termos: a versão, quando e quem. Fica marcado neste aparelho até a pessoa entrar e só então vai para a empresa.
+  const ACE = "gestao-aceite", marcaAceite = (u, nome) => { try { localStorage.setItem(ACE, JSON.stringify({ uid: u.uid, versao: TERMOS, quando: new Date().toISOString(), quem: nome })); } catch {} }, tiraAceite = () => { try { localStorage.removeItem(ACE); } catch {} };
+  const lerAceite = (u) => { try { const x = JSON.parse(localStorage.getItem(ACE)); return x?.uid === u.uid ? x : null; } catch { return null; } }, aceiteDe = (u, nome) => lerAceite(u) || { uid: u.uid, versao: TERMOS, quando: new Date(u.metadata?.creationTime || Date.now()).toISOString(), quem: nome };
+  // Quem entrou por convite: dono e gestor gravam ao abrir. A Produção não grava na configuração; o dia da entrada dela fica no cadastro da equipe.
+  const gravaAceite = async (u) => { const a = lerAceite(u); if (!a) return; if (!gere()) return tiraAceite(); if (vencida() || cfg.aceites?.some((x) => x.uid === a.uid && x.versao === a.versao)) return; await salvarCfg({ aceites: [...(cfg.aceites || []), a].slice(-50) }); tiraAceite(); };
   let criando = false, aberta = null;   // aberta: a conta que está entrando ou já entrou
   /* Cadastro pelo site: cria a conta, confirma o e-mail e só então abre a empresa. O endereço da empresa é o da própria conta, então cada conta abre uma só. */
   const PED = "gestao-cadastro", pedido = (u) => { try { const x = JSON.parse(localStorage.getItem(PED)); return x?.uid === u.uid ? x : {}; } catch { return {}; } };
@@ -385,7 +392,7 @@ export async function ligar({ login, recado, confirmar, pronto }) {
   const novaConta = async (x) => {
     criando = true;
     try {
-      const { user } = await U.createUserWithEmailAndPassword(auth, x.email, x.senha); try { localStorage.setItem(PED, JSON.stringify({ uid: user.uid, nome: x.nome, empresa: x.empresa, telefone: x.telefone, ramos: x.ramos, perfil: x.perfil, dados: x.dados })); } catch {}
+      const { user } = await U.createUserWithEmailAndPassword(auth, x.email, x.senha); marcaAceite(user, x.nome); try { localStorage.setItem(PED, JSON.stringify({ uid: user.uid, nome: x.nome, empresa: x.empresa, telefone: x.telefone, ramos: x.ramos, perfil: x.perfil, dados: x.dados })); } catch {}
       await U.updateProfile(user, { displayName: x.nome }).catch(() => {}); await mandarEmail(user).catch((y) => console.error("e-mail", y.code));
     } finally { criando = false; }
     await entrar(auth.currentUser);
@@ -395,7 +402,7 @@ export async function ligar({ login, recado, confirmar, pronto }) {
     b.set(D("empresas", e), { nome: x.empresa.trim().slice(0, 120), contato: nome, telefone: (x.telefone || "").trim().slice(0, 40), email: u.email, origem: "site", status: "ativa", validade: T(somaDias(hoje(), DIAS_TESTE)), criado: hoje() });
     b.set(D("empresas", e, "membros", u.uid), { nome, email: u.email, papel: "dono", entrou: hoje() }); b.set(D("usuarios", u.uid), { empresa: e }); await b.commit();
     // O ramo escolhido no cadastro já deixa o sistema do jeito da empresa. Se falhar, o guia do Início pergunta de novo.
-    const R = LISTA.filter((r) => x.ramos?.includes(r)), dd = Object.fromEntries(["documento", "cep", "rua", "numero", "bairro", "endereco", "cidade"].map((k) => [k, String(x.dados?.[k] || "").trim().slice(0, 300)]).filter((y) => y[1])); if (R.length) await F.setDoc(D("empresas", e, "config", "geral"), { id: "geral", empresa: x.empresa.trim().slice(0, 120), telefone: (x.telefone || "").trim().slice(0, 40), ...dd, ...partida(R, PERFIS[x.perfil] ? x.perfil : "ambos") }).catch((y) => console.error("ramo", y.code));
+    const R = LISTA.filter((r) => x.ramos?.includes(r)), dd = Object.fromEntries(["documento", "cep", "rua", "numero", "bairro", "endereco", "cidade"].map((k) => [k, String(x.dados?.[k] || "").trim().slice(0, 300)]).filter((y) => y[1])); if (R.length) await F.setDoc(D("empresas", e, "config", "geral"), { id: "geral", empresa: x.empresa.trim().slice(0, 120), telefone: (x.telefone || "").trim().slice(0, 40), aceites: [aceiteDe(u, nome)], ...dd, ...partida(R, PERFIS[x.perfil] ? x.perfil : "ambos") }).catch((y) => console.error("ramo", y.code));
     try { localStorage.removeItem(PED); } catch {} history.replaceState(null, "", location.pathname + "#/inicio"); await entrar(u);
   };
   const semEmpresa = async (u, sai) => {
@@ -410,7 +417,7 @@ export async function ligar({ login, recado, confirmar, pronto }) {
         const r = await U.signInWithEmailAndPassword(auth, m, s).catch((x) => doisPassos(x, pedir));
         // O Firebase não avisa quando a conta já era a conectada (cadastro interrompido, por exemplo). Sem isto, a tela ficaria parada.
         setTimeout(() => { if (aberta !== r.user.uid && auth.currentUser) entrar(auth.currentUser); }, 400); return r;
-      }, esqueci: (m) => U.sendPasswordResetEmail(auth, m), novaConta: async (x) => { await trocaConta(); return novaConta(x); }, cadastrar: async (nome, m, s) => { criando = true; try { const r = await U.createUserWithEmailAndPassword(auth, m, s); await U.updateProfile(r.user, { displayName: nome }); await aceitar(r.user, conv, nome); } finally { criando = false; } await entrar(auth.currentUser); } });
+      }, esqueci: (m) => U.sendPasswordResetEmail(auth, m), novaConta: async (x) => { await trocaConta(); return novaConta(x); }, cadastrar: async (nome, m, s) => { criando = true; try { const r = await U.createUserWithEmailAndPassword(auth, m, s); marcaAceite(r.user, nome); await U.updateProfile(r.user, { displayName: nome }); await aceitar(r.user, conv, nome); } finally { criando = false; } await entrar(auth.currentUser); } });
     if (!u || u.isAnonymous) {
       limparCopia();
       return pedeLogin(conv ? await F.getDoc(D("convites", conv)).then((x) => x.data(), () => null) : null);
@@ -484,7 +491,7 @@ export async function ligar({ login, recado, confirmar, pronto }) {
         const f = sinc ? sinc.ouvir(k, col(k), poe, erro) : new Promise((ok, no) => soltar.push(F.onSnapshot(col(k), (s) => { lista(poe)(s); ok(); }, (x) => { erro(x); no(x); }))); return quieta ? f.catch((x) => console.error(k, x?.code || x)) : f; };
       await Promise.all([config, ...vejo.map(seguir), ouvir(col("membros"), lista((L) => { sess.membros = L; avisar(); })), ...(contaGaleria() ? [ouvir(casa ? C("galleries") : col("galerias"), lista((L) => trocar("galerias", L)))] : [])]);
       if (contaGaleria() && !vencida()) cofre.fechar().catch((x) => console.error("links", x.code));
-      pronto(sai);
+      gravaAceite(u).catch((x) => console.error("aceite", x.code || x.message)); pronto(sai);
     } catch (x) { if (x?.code === "convite") return recado("Este convite já foi usado ou venceu. Peça um novo.", sai); falha(x); }
   };
   U.onAuthStateChanged(auth, (u) => criando || entrar(u));

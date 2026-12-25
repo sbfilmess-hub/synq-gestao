@@ -56,7 +56,12 @@ async function atualizar() {
 /* ---------- ficha do contrato ---------- */
 const enviar = (ct, l, msg, t, dica) => enviarLink(fonte(ct.cliente).telefone, l, trocarTexto(cfg[msg], { cliente: ct.cliente, link: l, empresa: cfg.empresa }), t, dica);
 const mandarArea = (ct) => enviar(ct, linkArea(ct), "msgPortal", "Área do cliente", "O cliente abre sem senha e vê tudo sempre atualizado. O link é só dele: quem tiver o endereço consegue abrir.");
-async function criarArea(ct) { const r = { ...ct, portal: codigo(), portalEm: hoje() }; if (await tentar(async () => { await portais.gravar(r.portal, montar(r)); await salvarReg("contratos", r, ct); })) mandarArea(r); }
+// Sem Pix o cliente vê as parcelas e não tem como pagar; sem WhatsApp ele não tem como chamar. A empresa decide antes de criar.
+async function faltaNaArea(ct) {
+  const f = [!cfg.pixChave && !cfg.cobServ && !ct.portalSemValores && "a chave Pix, para o cliente pagar", !cfg.telefone && "o WhatsApp da empresa, para ele falar com você"].filter(Boolean); if (!f.length) return true;
+  return new Promise((ok) => { let r = false; const d = janela("Falta um dado da empresa", h("p", { class: "txt" }, `A área do cliente vai ficar sem ${f.join(" e sem ")}.`), h("div", { class: "pe" }, bt("Criar assim mesmo", () => { r = true; fechar(d); }, "vai"), bt("Preencher agora", () => { fechar(d); document.querySelectorAll("dialog[open]").forEach(fechar); location.hash = "#/ajustes/g"; }, "p"))); d.addEventListener("close", () => ok(r)); });
+}
+async function criarArea(ct) { if (!await faltaNaArea(ct)) return; const r = { ...ct, portal: codigo(), portalEm: hoje() }; if (await tentar(async () => { await portais.gravar(r.portal, montar(r)); await salvarReg("contratos", r, ct); })) mandarArea(r); }
 const linkPedido = (ct) => linkG(galeriaDe(ct)) + "/" + ct.revisao.token;
 const mandarPedido = (ct) => enviar(ct, linkPedido(ct), ct.revisao.soAprovar ? "msgNova" : "msgAlteracao", ct.revisao.soAprovar ? "Nova versão para aprovar" : "Pedido de alterações", "Este link é diferente do link da galeria: só quem recebe este consegue pedir alterações ou aprovar. A família pode continuar usando o link normal.");
 // Nova versão pronta: as alterações pedidas já foram feitas, então a tarefa delas vai para a última etapa.

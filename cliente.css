@@ -164,3 +164,5 @@ html:not(.cliente) .cx-hero .cx-play{background:var(--pri);color:#fff;border-rad
 .cliente .cx-topo.sobre .lgv{filter:brightness(0) invert(1)}
 .cliente .cx-rodape :is(span,.cx-rodape-link){color:var(--mut)}.cliente .cx-rodape .cx-rodape-link{border-bottom-color:var(--lin)}
 .cliente .cx-card{border-color:transparent}
+/* a barra do pedido de alteração não cobre os botões da capa no celular */
+@media(max-width:640px){.com-rv .cx-hero .cx-txt{margin-bottom:150px}}

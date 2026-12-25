@@ -294,7 +294,7 @@ const EMPRESAS = [topo("Contrato de produção de imagens", ":data!: Data: {data
 [sofoto] :lista: #. Referências e informações: o contratante envia produtos, logotipos, cores e referências antes da sessão e aprova a lista de fotos por escrito. Mudanças pedidas depois da aprovação podem ter custo e prazo novos.
 :pessoa: #. Responsável pelas decisões: o contratante indica uma pessoa para aprovar cada etapa. Vale a resposta dela.
 :equipe: #. Equipe: a contratada escolhe os profissionais e pode trocar alguém da equipe, mantendo o mesmo nível de qualidade.
-:hora: #. Tempo extra: horas ou diárias além das contratadas são combinadas por escrito, com valor à parte, antes de começarem.
+:hora: #. Tempo extra: horas ou dias além das contratadas são combinadas por escrito, com valor à parte, antes de começarem.
 
 ### @autoriza Pessoas, marcas e lugares
 
@@ -448,7 +448,7 @@ Em caso de doença grave, acidente ou perda de equipamento, a contratada avisa e
 :equipe: Ou indica outro profissional, com a concordância do contratante;
 :dinheiro: Ou devolve o valor do que deixou de ser feito.`, fim()].join("\n\n");
 
-/* ---------- diária ---------- */
+/* ---------- freelance ---------- */
 const DIARIA = [topo("Contrato de freelance", ":data!: Data: {data}", ":hora!: Horário: {horario}", ":local!: Local: {local}", ":moeda!: Valor: {total}"), quem(`Neste contrato, "contratante" é a empresa ou o profissional que chama para o freelance, e "contratada" é quem faz o trabalho.`), `## O trabalho
 
 ### @servico Função, data e horário
@@ -465,20 +465,20 @@ const DIARIA = [topo("Contrato de freelance", ":data!: Data: {data}", ":hora!: H
 
 :hora: #. Hora extra: cada hora além do horário combinado custa 15% do valor do freelance e é avisada na hora ao contratante.
 :lista: #. Orientações: o contratante envia, até 2 dias antes, o roteiro, o contato de quem coordena, as configurações de câmera e o estilo esperado.
-:talher: #. Alimentação: o contratante oferece alimentação e água em diárias de mais de 5 horas.
+:talher: #. Alimentação: o contratante oferece alimentação e água em dias de trabalho de mais de 5 horas.
 
 ### @equipamento Equipamento
 
 > Cada um cuida do seu. Quem estraga o equipamento do outro, conserta.
 
-:camera: #. Equipamento da contratada: vai revisado, com bateria e cartões suficientes para a diária.
+:camera: #. Equipamento da contratada: vai revisado, com bateria e cartões suficientes para o dia de trabalho.
 :balanca: #. Dano: quem danificar o equipamento da outra parte responde pelo conserto ou pela reposição, salvo desgaste normal de uso.`, pagar(`:carro: #. Deslocamento: transporte, estacionamento, pedágio e hotel fora de {cidade}, cidade da contratada são pagos pelo contratante, com comprovante.
 :data: #. Prazo: sem data definida acima, o pagamento é feito em até 5 dias depois do trabalho, mesmo que o cliente final ainda não tenha pago o contratante.
-`, "O valor é pela diária, e não depende de o cliente final pagar o contratante. Se atrasar, há multa de 2% e juros.", ":data: #. Reserva da data: a data fica reservada com a assinatura deste contrato."), `## Material e sigilo
+`, "O valor é pelo dia de trabalho, e não depende de o cliente final pagar o contratante. Se atrasar, há multa de 2% e juros.", ":data: #. Reserva da data: a data fica reservada com a assinatura deste contrato."), `## Material e sigilo
 
 ### @entrega Entrega do material
 
-> O material bruto é entregue logo depois da diária. A edição não faz parte.
+> O material bruto é entregue logo depois do dia de trabalho. A edição não faz parte.
 
 ?:nuvem: Como é entregue: {entrega_material}
 :arquivo: #. Prazo: salvo outro combinado, o material bruto é entregue em até 2 dias, por cópia direta ou por link.
