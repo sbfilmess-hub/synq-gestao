@@ -1,6 +1,6 @@
 // Extrato do banco (OFX ou CSV): lido aqui no aparelho. A pessoa confere linha por linha e só então salva.
-import { h, brl, dia, norm, db, gravar, novo as op, lerCSV, lerData, somaDias } from "./nucleo.js?v=38";
-import { ic, bt, selo, janela, fechar, toast, tentar } from "./ui.js?v=38";
+import { h, brl, dia, norm, db, gravar, novo as op, lerCSV, lerData, somaDias } from "./nucleo.js?v=39";
+import { ic, bt, selo, janela, fechar, toast, tentar } from "./ui.js?v=39";
 const texto = async (f) => { const b = await f.arrayBuffer(); try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { return new TextDecoder("windows-1252").decode(b); } };
 // "1.234,56", "-55.90", "R$ 10,00" e "(12,00)" viram número.
 export const valorX = (v) => { let s = String(v ?? "").replace(/[^\d,.()+-]/g, ""); const neg = /^\(|-/.test(s); s = s.replace(/[()+-]/g, ""); if (s.includes(",") && s.lastIndexOf(",") > s.lastIndexOf(".")) s = s.replace(/\./g, "").replace(",", "."); else s = s.replace(/,/g, ""); const n = Number(s); return Number.isFinite(n) ? (neg ? -n : n) : NaN; };

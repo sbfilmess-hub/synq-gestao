@@ -1,8 +1,8 @@
 // Backup dos cartões: a tela. Quem copia e confere é o copiador.js.
-import { horizonte } from "./ferramentas.js?v=38";
-import { h, db, hoje, dia, dias, sess, ehFinal, mostra, salvarReg } from "./nucleo.js?v=38";
-import { ic, bt, bi, selo, campo, cp, toast, copiar as copiarTexto, perguntar, janela, secao } from "./ui.js?v=38";
-import { copiar, nomePasta, Parou } from "./copiador.js?v=38";
+import { horizonte } from "./ferramentas.js?v=39";
+import { h, db, hoje, dia, dias, sess, ehFinal, mostra, salvarReg } from "./nucleo.js?v=39";
+import { ic, bt, bi, selo, campo, cp, toast, copiar as copiarTexto, perguntar, janela, secao } from "./ui.js?v=39";
+import { copiar, nomePasta, Parou } from "./copiador.js?v=39";
 const pode = () => "showDirectoryPicker" in window && isSecureContext;
 const tam = (b) => { const U = ["B", "KB", "MB", "GB", "TB"]; let i = 0; while (b >= 1000 && i < 4) { b /= 1000; i++; } return `${b.toLocaleString("pt-BR", { maximumFractionDigits: b < 10 && i > 1 ? 1 : 0 })} ${U[i]}`; };
 const falta = (s) => (s < 60 ? "menos de 1 minuto" : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)}h${String(Math.round(s % 3600 / 60)).padStart(2, "0")}`);

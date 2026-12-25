@@ -1,4 +1,4 @@
-import { camera3d } from "./camera3d.js?v=38";
+import { camera3d } from "./camera3d.js?v=39";
 // Página de venda: tudo se move com a rolagem. Sem este arquivo, ou com movimento reduzido, a página vira um texto comum com as mesmas cenas paradas.
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const lim = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), suave = (t) => t * t * (3 - 2 * t);
@@ -99,7 +99,7 @@ const situar = () => { sala.classList.toggle("parado", !quer); pausa.setAttribut
 const passar = (b) => {
   if (b.hasAttribute("aria-current") && video.src) { quer = video.paused; return situar(); }
   caps.forEach((x) => { x.removeAttribute("aria-current"); x.style.removeProperty("--m"); }); b.setAttribute("aria-current", "true"); video.classList.add("troca");
-  setTimeout(() => { video.style.setProperty("--foco", b.dataset.foco); video.poster = `img/casal/${b.dataset.f}.jpg?v=38`; video.src = `img/casal/${b.dataset.f}.mp4?v=38`; video.classList.remove("troca"); situar(); }, querMenos.matches ? 0 : 280);
+  setTimeout(() => { video.style.setProperty("--foco", b.dataset.foco); video.poster = `img/casal/${b.dataset.f}.jpg?v=39`; video.src = `img/casal/${b.dataset.f}.mp4?v=39`; video.classList.remove("troca"); situar(); }, querMenos.matches ? 0 : 280);
 };
 caps.forEach((b) => b.addEventListener("click", () => { if (!b.hasAttribute("aria-current")) quer = true; passar(b); }));
 pausa.addEventListener("click", () => { quer = !quer; situar(); });

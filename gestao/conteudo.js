@@ -1,11 +1,11 @@
 // Calendário de conteúdo: o que sai em cada dia, para cada cliente. A peça mora em `producao`, no campo `conteudo`, e nunca leva valor.
 // Aqui não se publica em rede nenhuma: a pessoa baixa a peça, copia a legenda e publica.
-import { h, $, hoje, dia, iso, somaDias, somaMeses, MESL, norm, db, todos, cfg, sess, gere, colunas, ehFinal, contratosDe, figuras, figsDe, salvarReg, salvarCfg, gravar, pode, novo as op } from "./nucleo.js?v=38";
-import { ic, bt, bi, menu, toast, tentar, janela, fechar, perguntar, campo, cp, copiar, erroEm, secao } from "./ui.js?v=38";
-import { excluir } from "./fichas.js?v=38";
-import { passar } from "./cronometro.js?v=38";
-import { linkCerto } from "./espaco.js?v=38";
-import { enviarAprovar, situacaoEnvio } from "./enviopecas.js?v=38";
+import { h, $, hoje, dia, iso, somaDias, somaMeses, MESL, norm, db, todos, cfg, sess, gere, colunas, ehFinal, contratosDe, figuras, figsDe, salvarReg, salvarCfg, gravar, pode, novo as op } from "./nucleo.js?v=39";
+import { ic, bt, bi, menu, toast, tentar, janela, fechar, perguntar, campo, cp, copiar, erroEm, secao } from "./ui.js?v=39";
+import { excluir } from "./fichas.js?v=39";
+import { passar } from "./cronometro.js?v=39";
+import { linkCerto } from "./espaco.js?v=39";
+import { enviarAprovar, situacaoEnvio } from "./enviopecas.js?v=39";
 
 export const FORMATOS = { post: "Post", carrossel: "Carrossel", reels: "Reels", story: "Story", longo: "Vídeo longo", anuncio: "Anúncio", email: "E-mail", texto: "Texto" };
 export const nomeF = (k) => cfg.formatos?.[k] || FORMATOS[k] || "Post";

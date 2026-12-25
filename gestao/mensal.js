@@ -1,7 +1,7 @@
 // Contrato mensal: cria as parcelas dos próximos meses, avisa reajuste e renovação, pausa e encerra.
 // Cada parcela tem endereço fixo (m-contrato-AAAAMM). Por isso dois aparelhos nunca criam em dobro, e o que a pessoa apagou, pagou ou mudou não é refeito.
-import { h, brl, hoje, dia, MESL, somaDias, somaMeses, FORMAS, DEMO, db, todos, gere, vencida, sess, lixeira, novo as op, novoId, parcelasNovas, criarSeFaltar, salvarReg, anotar, desfazer } from "./nucleo.js?v=38";
-import { bt, campo, cp, secao, selo, janela, fechar, tentar, toast, erroEm } from "./ui.js?v=38";
+import { h, brl, hoje, dia, MESL, somaDias, somaMeses, FORMAS, DEMO, db, todos, gere, vencida, sess, lixeira, novo as op, novoId, parcelasNovas, criarSeFaltar, salvarReg, anotar, desfazer } from "./nucleo.js?v=39";
+import { bt, campo, cp, secao, selo, janela, fechar, tentar, toast, erroEm } from "./ui.js?v=39";
 
 const num = (mes) => +mes.slice(0, 4) * 12 + +mes.slice(5, 7) - 1, mesK = (n) => `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}`, deM = (d) => d.slice(0, 7);
 const doId = (p) => { const s = String(p.id).slice(-6); return `${s.slice(0, 4)}-${s.slice(4)}`; }, nomeM = (mes) => `${MESL[+mes.slice(5, 7) - 1].toLowerCase()} de ${mes.slice(0, 4)}`;

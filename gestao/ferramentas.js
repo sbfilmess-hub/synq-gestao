@@ -1,6 +1,6 @@
 // Ferramentas: o alto das telas de ferramenta (o horizonte) e a página que reúne todas, cada uma com uma cena que mostra o que ela faz.
-import { h } from "./nucleo.js?v=38";
-import { ic, parado } from "./ui.js?v=38";
+import { h } from "./nucleo.js?v=39";
+import { ic, parado } from "./ui.js?v=39";
 
 let ultima = "";   // o horizonte nasce ao entrar na tela, nunca quando ela só é redesenhada
 addEventListener("hashchange", () => { ultima = ""; });

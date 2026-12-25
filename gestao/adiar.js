@@ -1,9 +1,9 @@
 // Adiar uma parcela: nova data, com ou sem o que já somou de atraso, e o mesmo prazo a mais nas próximas do contrato, se a empresa quiser.
-import { h, brl, db, dia, hoje, dias, somaDias, somaMeses, zap, vencida, cfg, parcelasDe, adiarParcelas, linkDe } from "./nucleo.js?v=38";
-import { bt, campo, cp, janela, fechar, toast, tentar, ic } from "./ui.js?v=38";
-import { contas } from "./encargos.js?v=38";
-import { avisarCliente } from "./avisocliente.js?v=38";
-import { abreZap, fonte } from "./fichas.js?v=38";
+import { h, brl, db, dia, hoje, dias, somaDias, somaMeses, zap, vencida, cfg, parcelasDe, adiarParcelas, linkDe } from "./nucleo.js?v=39";
+import { bt, campo, cp, janela, fechar, toast, tentar, ic } from "./ui.js?v=39";
+import { contas } from "./encargos.js?v=39";
+import { avisarCliente } from "./avisocliente.js?v=39";
+import { abreZap, fonte } from "./fichas.js?v=39";
 export const ultimoAdiamento = (p) => (Array.isArray(p?.adiamentos) ? p.adiamentos.at(-1) : null);
 export const textoAdiada = (p) => `Olá ${p.cliente}! A ${String(p.descricao || "parcela").toLowerCase()}, de ${brl(contas(p).total)}, foi adiada. O novo vencimento é ${dia(p.vencimento)}. ${cfg.empresa}`;
 export function adiar(p0, pronto) {
