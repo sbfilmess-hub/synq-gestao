@@ -517,8 +517,85 @@ ${dados}
 
 :equipe+: Em caso de doença, acidente ou motivo grave, a contratada avisa o quanto antes e ajuda a encontrar um substituto do mesmo nível, aceito pelo contratante. Nesse caso, não há multa.`, fim()].join("\n\n");
 
-const NOVOS = { estudio: ["Contrato de ensaio e estúdio", ESTUDIO], imoveis: ["Contrato de imagens de imóveis", IMOVEIS], empresas: ["Contrato para empresas e publicidade", EMPRESAS], edicao: ["Contrato de edição", EDICAO], diaria: ["Contrato de freelance", DIARIA] };
-export const BASES = { evento: { nome: "Contrato de casamento, 15 anos e eventos", texto: CONTRATO }, ...Object.fromEntries(Object.entries(NOVOS).map(([k, [nome, t]]) => [k, { nome, texto: numerar(t) }])), imagem: { nome: "Termo de uso de imagem", texto: IMAGEM } };
+// Modelo inicial, sem revisão de advogado: "rascunho" faz o aviso aparecer acima do texto.
+/* ---------- serviço mensal: agência, social media, tráfego, conteúdo ---------- */
+const MENSAL = [topo("Contrato de serviço mensal", ":data!: Início: {data}", ":moeda!: Valor: {total}"), quem(NESTE), `## O que está contratado
+
+### @servico Serviço e quantidades do mês
+
+> A lista abaixo é o que está incluído em cada mês. O que passar disso é combinado e cobrado à parte.
+
+{inclui}
+
+?:lista: Marca ou campanha: {projeto}
+?:tela: Canais: {canais}
+?:tela: Perfis: {perfis}
+?:tela: Plataformas de anúncio: {plataformas}
+?:lista: Programa: {programa}
+?:calendario: Entregas por mês: {entregas_mes}
+?:calendario: Episódios: {episodios}
+?:play: Cortes: {cortes}
+?:hora: Tempo de gravação: {horas_estudio}
+?:pessoa: Quem confirma os convidados: {convidados}
+?:foto: Peças por mês: {pecas_mes}
+?:lista: Objetivo combinado, sem garantia de resultado: {objetivo}
+?:arquivo: Relatório e reunião: {relatorio}
+?:sim: Ajustes incluídos: {rodadas}
+?:nao: Não incluído: {fora}
+
+:lista: #. Quantidade do mês: vale para o mês do serviço. Sobra só passa para o mês seguinte se as partes combinarem por escrito.
+:moeda: #. Pedido extra: o que passar da quantidade ou dos ajustes incluídos só começa depois de o contratante aprovar o valor.
+:nao: #. Resultado: a contratada se compromete com o trabalho descrito, não com número de vendas, seguidores ou contatos.
+
+### @aprovar Aprovação das peças
+
+> Você recebe um link, aprova ou pede ajuste. Sem aprovação, a peça não é publicada.
+
+?:hora: Prazo do contratante para responder: {resposta}
+?:pessoa: Quem aprova: {aprovador}
+
+:sim: #. Registro: a aprovação pelo link vale por escrito e guarda a versão, o nome e a data.
+:alerta: #. Sem resposta: a peça não é publicada, e o calendário daquele item muda. O mês continua contando.
+:lista: #. Informações: textos, preços, promoções e dados técnicos informados pelo contratante são responsabilidade dele.
+
+### @acessos Acessos e contas
+
+> As contas são suas. A contratada trabalha com acesso de parceiro sempre que a plataforma permitir.
+
+:escudo+: #. Propriedade: perfis, páginas, contas de anúncio e resultados pertencem ao contratante.
+:nao: #. Senhas: o acesso é dado pela própria plataforma. Senhas não são enviadas por mensagem.
+:troca: #. Saída: no fim do contrato, os acessos da contratada são removidos em até 5 dias úteis.
+
+### @verba Verba de anúncio
+
+> O dinheiro do anúncio é separado do valor do serviço e vai direto para a plataforma.
+
+?:dinheiro: Verba combinada: {verba}
+:moeda+: #. Pagamento: a verba é paga pelo contratante direto às plataformas e não faz parte do valor deste contrato.
+:alerta: #. Se a contratada repassar a verba, o valor é registrado como repasse, com comprovante, e não como preço do serviço.`, pagar("", "O valor é mensal. Se uma parcela atrasar, há multa de 2% e juros, e o serviço fica em pausa até o pagamento.", ":data: #. Vencimento: cada mês vence na data da lista acima.\n:calendario: #. Reajuste: a cada 12 meses, o valor é corrigido pelo IPCA ou pelo índice que o substituir."), `## Direitos, sigilo e dados
+
+### @uso De quem é o resultado
+
+> Depois de pago, o que foi entregue é seu para usar.
+
+:sim: #. Uso: com o mês pago, o contratante pode usar as peças entregues sem limite de tempo.
+:arquivo: #. Arquivos abertos: os arquivos de criação só são entregues se estiverem na lista da Cláusula ⟦servico⟧.
+:musica: #. Fontes, fotos e músicas de terceiros seguem a licença de cada uma.
+
+${dados}
+
+## Duração e saída
+
+### @multa Duração, renovação e aviso
+
+> O contrato continua mês a mês. Quem quiser sair avisa 30 dias antes.
+
+:calendario: #. Renovação: o contrato se renova por meses iguais enquanto ninguém avisar que quer sair.
+:hora: #. Aviso: a saída é avisada por escrito com 30 dias de antecedência. O mês do aviso é trabalhado e pago.
+:porcento: #. Saída sem aviso: é devido o valor de um mês.
+:arquivo: #. Entrega final: a contratada entrega o que estiver pronto e pago.`, fim()].join("\n\n");
+const NOVOS = { mensal: ["Contrato de serviço mensal", MENSAL, true], estudio: ["Contrato de ensaio e estúdio", ESTUDIO], imoveis: ["Contrato de imagens de imóveis", IMOVEIS], empresas: ["Contrato para empresas e publicidade", EMPRESAS], edicao: ["Contrato de edição", EDICAO], diaria: ["Contrato de freelance", DIARIA] };
+export const BASES = { evento: { nome: "Contrato de casamento, 15 anos e eventos", texto: CONTRATO }, ...Object.fromEntries(Object.entries(NOVOS).map(([k, [nome, t, rascunho]]) => [k, { nome, texto: numerar(t), ...(rascunho ? { rascunho } : {}) }])), imagem: { nome: "Termo de uso de imagem", texto: IMAGEM } };
 
 /* ---------- cláusulas prontas para acrescentar ---------- */
 // [nome, resumo, itens]. O editor numera e encaixa onde a pessoa escolher.
