@@ -20,7 +20,10 @@ export function formContrato(item = {}, orc, abreEm = 0) {   // abreEm: já most
   C.obs.in.setAttribute("aria-label", "Observações");
 
   /* 1. cliente */
-  const de = fonte(item.cliente), fc = novo ? Object.fromEntries(CAD.map((k) => [k, campo(E.clientes.f.find((f) => f.k === k), de[k] || orc?.ficha?.[k] || (k !== "numero" && orc?.[k]) || "")])) : {};
+  const FD = orc?.ficha || {}, soDoc = (v) => String(v || "").toUpperCase().replace(/[^0-9A-Z]/g, ""), de = fonte(item.cliente);
+  // Mesmo nome e outro CPF: quem preencheu o formulário não é o cliente que já estava cadastrado.
+  const outraPessoa = (x) => !!(novo && x.id && x.documento && FD.documento && soDoc(x.documento) !== soDoc(FD.documento)), deFora = outraPessoa(de);
+  const fc = novo ? Object.fromEntries(CAD.map((k) => [k, campo(E.clientes.f.find((f) => f.k === k), FD[k] || (!deFora && de[k]) || (k !== "numero" && orc?.[k]) || "")])) : {};
   ligarCep(fc); let ligado = de.id || "", verDados = false;
   const cartao = h("div", { class: "cl1", role: "status" }), nomes = { telefone: "telefone", email: "e-mail", documento: "CPF/CNPJ" };
   const dados = novo && h("div", { class: "cl2" }, h("div", { class: "campos" }, cp("Telefone", fc.telefone), cp("E-mail", fc.email), cp("CPF/CNPJ", fc.documento), cp("Data de nascimento", fc.nascimento), cp("De onde veio", C.origem, 1)),
@@ -32,7 +35,7 @@ export function formContrato(item = {}, orc, abreEm = 0) {   // abreEm: já most
     cartao.hidden = !n;
   };
   // Trocou de cliente: os dados do anterior nunca vão parar no cadastro do outro.
-  C.cliente.in.addEventListener("change", () => { const x = fonte(C.cliente.ler()); if (novo && (x.id || "") !== ligado) { if (x.id) for (const k in fc) fc[k].por(x[k] || ""); else if (ligado) for (const k in fc) fc[k].por(""); ligado = x.id || ""; verDados = false; } pintaCl(); resumir(); });
+  C.cliente.in.addEventListener("change", () => { const x = fonte(C.cliente.ler()); if (novo && (x.id || "") !== ligado) { if (x.id) for (const k in fc) fc[k].por(x[k] || ""); else if (ligado) for (const k in fc) fc[k].por(FD[k] || ""); ligado = x.id || ""; verDados = false; } pintaCl(); resumir(); });
   C.cliente.in.addEventListener("input", () => { pintaCl(); resumir(); });
   const colar = novo && colarDados((x) => { if (x.nome && !C.cliente.ler()) { C.cliente.por(x.nome); C.cliente.in.dispatchEvent(new Event("change")); } for (const k in fc) if (x[k]) fc[k].por(x[k]); if (x.data && !C.data.ler()) { C.data.por(x.data); C.data.in.dispatchEvent(new Event("input", { bubbles: true })); } if (x.local && !C.local.ler()) C.local.por(x.local); verDados = true; pintaCl(); resumir(); });
   const s2 = marca(item.segundo?.nome), S = { nome: campo({}, item.segundo?.nome), documento: campo({ k: "documento" }, item.segundo?.documento), telefone: campo({ t: "tel", k: "telefone" }, item.segundo?.telefone) }, cxS = h("div", { class: "campos" }, cp("Nome", S.nome, 1), cp("CPF", S.documento), cp("Telefone", S.telefone));
@@ -144,6 +147,7 @@ export function formContrato(item = {}, orc, abreEm = 0) {   // abreEm: já most
   function certo(ate) {
     const no = (p, x, m) => { irCampo(p, x); erroEm(x, m); return false; }, mail = novo && fc.email.ler(), t = C.data.ler(), en = C.entrega.ler();
     if (ate >= 0) {
+      if (outraPessoa(fonte(C.cliente.ler()))) return no(0, C.cliente, "Já existe um cliente com este nome e outro CPF. Se for outra pessoa, acrescente algo ao nome, como a cidade. Se for a mesma, corrija o CPF na ficha dela.");
       if (novo && fc.documento.ler() && !docCerto(fc.documento.ler())) return no(0, fc.documento, "Este CPF ou CNPJ não é válido. Confira os números.");
       if (mail && !/^\S+@\S+\.\S+$/.test(mail)) return no(0, fc.email, "Este e-mail não parece completo.");
       if (s2.checked && !S.nome.ler()) return no(0, S.nome, "Escreva o nome ou desmarque a opção.");
