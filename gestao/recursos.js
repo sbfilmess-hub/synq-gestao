@@ -5,7 +5,7 @@
 export const RECURSOS = {
   // telas do menu
   inicio: ["Início", "liberada"], orcamentos: ["Orçamentos", "liberada"], contratos: ["Contratos fechados", "liberada"], agenda: ["Agenda", "liberada"], reunioes: ["Reuniões", "liberada"], clientes: ["Clientes", "liberada"], esteiras: ["Esteira de produtos", "liberada"], vendas: ["Análise de vendas", "liberada"],
-  financas: ["Minhas finanças", "liberada"], parcelas: ["Minhas parcelas", "liberada"], analise: ["Análise financeira", "liberada"], producao: ["Produção", "liberada"], prazos: ["Entregas", "liberada"], horas: ["Horas da equipe", "liberada"], avaliacoes: ["Avaliações", "liberada"],
+  financas: ["Minhas finanças", "liberada"], parcelas: ["Minhas parcelas", "liberada"], analise: ["Análise financeira", "liberada"], producao: ["Produção", "liberada"], conteudo: ["Calendário de conteúdo", "teste"], prazos: ["Entregas", "liberada"], horas: ["Horas da equipe", "liberada"], avaliacoes: ["Avaliações", "liberada"],
   ferramentas: ["Todas as ferramentas", "liberada"], transcricoes: ["Transcrição", "liberada"], quadros: ["Quadros visuais", "liberada"], galerias: ["Galerias", "liberada"], backup: ["Backup dos cartões", "liberada"],
   produtos: ["Produtos", "liberada"], equipamentos: ["Equipamentos", "liberada"], digitais: ["Contratos digitais", "liberada"], notas: ["Notas", "liberada"], lixeira: ["Lixeira", "liberada"], ajustes: ["Configurações", "liberada"], suporte: ["Suporte", "liberada"],
   // tipos de agência e o que eles usam

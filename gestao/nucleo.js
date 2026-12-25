@@ -78,14 +78,14 @@ export const faz = (k) => ["ambos", "outros"].includes(cfg.perfil || "ambos") ||
 export const coisas = (e = "e") => (!faz("filme") ? "as fotos" : !faz("foto") ? "os filmes" : `as fotos ${e} os filmes`);
 const COLUNAS = { ...COLUNAS_NOVAS, outros: COLUNAS_NOVAS.agencia, edicao: [{ nome: "Esperando material", cor: "#7c3aed" }, { nome: "Edição", cor: "#c77f0a" }, { nome: "Com o cliente", cor: "#12937f" }, { nome: "Entregue", cor: "#2b7bd6", final: true }], diaria: [{ nome: "Agendada", cor: "#7c3aed" }, { nome: "Entregar material", cor: "#c77f0a" }, { nome: "Entregue", cor: "#2b7bd6", final: true }], filme: PADRAO.colunas, foto: [{ nome: "Em espera", cor: "#7c3aed" }, { nome: "Seleção", cor: "#12937f" }, { nome: "Tratamento", cor: "#c77f0a" }, { nome: "Entregue", cor: "#2b7bd6", final: true }], ambos: [{ nome: "Em espera", cor: "#7c3aed" }, { nome: "Seleção", cor: "#12937f" }, { nome: "Edição", cor: "#c77f0a" }, { nome: "Entregue", cor: "#2b7bd6", final: true }] };
 // Só troca as etapas da Produção se ninguém mexeu nelas e se nenhuma tarefa ficaria sem coluna.
-export const trocarPerfil = (perfil) => { const nomes = (L) => L.map((x) => x.nome).join("|"), nova = COLUNAS[perfil], deFabrica = Object.values(COLUNAS).some((L) => nomes(L) === nomes(cfg.colunas)), cabe = db.producao.every((t) => nova.some((c) => c.nome === t.etapa)); return salvarCfg({ perfil, perfilOk: true, ...(deFabrica && cabe ? { colunas: nova } : {}) }); };
+export const trocarPerfil = (perfil) => { const nomes = (L) => L.map((x) => x.nome).join("|"), nova = COLUNAS[perfil], deFabrica = Object.values(COLUNAS).some((L) => nomes(L) === nomes(cfg.colunas)), cabe = [...db.producao, ...db.pecas].every((t) => nova.some((c) => c.nome === t.etapa)); return salvarCfg({ perfil, perfilOk: true, ...(deFabrica && cabe ? { colunas: nova } : {}) }); };
 
 /* ---------- ramo da empresa ---------- */
 // Sem ramo marcado (contas antigas), tudo continua aparecendo como sempre.
 const meus = () => (Array.isArray(cfg.ramos) ? cfg.ramos.filter((r) => RAMOS[r]) : []);
 // Função em teste só existe para a empresa marcada como conta de teste. Só o administrador da plataforma grava essa marca.
 export const pode = (k) => !emTeste(k) || sess.empresa?.teste === true;
-export const mostra = (k) => pode(k) && (typeof cfg.telas?.[k] === "boolean" ? cfg.telas[k] : !meus().length || !meus().every((r) => RAMOS[r].sem.includes(k)));
+export const mostra = (k) => pode(k) && (typeof cfg.telas?.[k] === "boolean" ? cfg.telas[k] : k === "conteudo" ? meus().some((r) => RAMOS[r].mensal) || db.pecas.length > 0 : !meus().length || !meus().every((r) => RAMOS[r].sem.includes(k)));
 export const ramoDe = (tipo) => (meus().length ? acharRamo(norm(tipo || ""), meus(), norm) : { casamento: "casamento", "15anos": "quinze" }[eventoDe(tipo)] || "eventos");
 // Quem só filma não vê o que é de foto, e quem só fotografa não vê o que é de vídeo.
 const DEFOTO = /foto/, DEVIDEO = /video|filma|cortes|cor e|reels/, cabeNo = (nome, perfil) => { const n = norm(nome), f = DEFOTO.test(n), v = DEVIDEO.test(n); return perfil === "foto" ? f || !v : perfil === "filme" ? v || !f : true; };
@@ -101,7 +101,7 @@ const FESTA = ["casamento", "quinze", "eventos"], NEUTRA = "Olá {cliente}! Foi 
 export function partida(ramos, perfil, c = PADRAO) {
   const R = LISTA.filter((r) => ramos.includes(r)), nomes = (L) => (L || []).map((x) => x.nome).join("|"), novos = [...new Set([...R.flatMap((r) => RAMOS[r].tipos), ...R.flatMap((r) => RAMOS[r].tb)])].filter((t) => cabeNo(t, perfil)), fabrica = new Set([...TIPOS_DE, ...PADRAO.tipos]);
   const usados = new Set(["contratos", "orcamentos", "produtos", "agenda", "producao"].flatMap((k) => db[k].map((x) => (k === "produtos" ? x.modalidade : x.tipo))).concat(db.esteiras.map((x) => x.tipo))), nova = COLUNAS[R.length === 1 && COLUNAS[R[0]] ? R[0] : perfil] || COLUNAS.ambos;
-  const cabe = Object.values(COLUNAS).some((L) => nomes(L) === nomes(c.colunas)) && db.producao.every((t) => nova.some((k) => k.nome === t.etapa)), prazos = [PADRAO.entrega, ...LISTA.map((r) => RAMOS[r].prazo).filter(Boolean)], semFesta = !R.some((r) => FESTA.includes(r));
+  const cabe = Object.values(COLUNAS).some((L) => nomes(L) === nomes(c.colunas)) && [...db.producao, ...db.pecas].every((t) => nova.some((k) => k.nome === t.etapa)), prazos = [PADRAO.entrega, ...LISTA.map((r) => RAMOS[r].prazo).filter(Boolean)], semFesta = !R.some((r) => FESTA.includes(r));
   return { ramos: R, perfil, perfilOk: true, tipos: [...novos, ...(c.tipos || []).filter((t) => !novos.includes(t) && (!fabrica.has(t) || usados.has(t)))], ...(prazos.includes(Number(c.entrega)) ? { entrega: RAMOS[R[0]].prazo || PADRAO.entrega } : {}), ...(cabe ? { colunas: nova } : {}),
     ...([PADRAO.msgAvaliacao, NEUTRA].includes(c.msgAvaliacao) ? { msgAvaliacao: semFesta ? NEUTRA : PADRAO.msgAvaliacao } : {}),
     ...(R.every((r) => !RAMOS[r].hora) ? { cadencias: c.cadencias.map((x) => (x.texto?.includes(PEDE_DATA) ? { ...x, texto: x.texto.replace(PEDE_DATA, R.every((r) => r === "edicao") ? "Pode me contar o prazo e mandar uma amostra do material?" : "Pode me contar o que você precisa e para quando?") } : x)) } : {}) };
@@ -155,14 +155,14 @@ export const codigo = () => Array.from(crypto.getRandomValues(new Uint8Array(24)
 export const linkDe = (x) => new URL(x, location.href.split(/[?#]/)[0]).href + (DEMO ? "&demo=1" : "");
 /* ---------- banco ---------- */
 const bruto = Object.fromEntries([...ENTS, "galerias"].map((k) => [k, []]));
-export const db = Object.fromEntries(Object.keys(bruto).map((k) => [k, []]));   // sem o que está na lixeira
+export const db = { ...Object.fromEntries(Object.keys(bruto).map((k) => [k, []])), pecas: [] };   // sem o que está na lixeira. As peças do calendário (producao com `conteudo`) ficam em db.pecas, fora das contas da Produção.
 export const lixeira = () => ENTS.flatMap((k) => bruto[k].filter((x) => x.excluido).map((r) => ({ ent: k, r }))).sort((a, b) => b.r.excluido.localeCompare(a.r.excluido));
 export const todos = (k) => bruto[k];
 let avisar = () => {}, espera = 0, salvando = 0;
 export const estado = () => (DEMO ? "demo" : !navigator.onLine ? "fora" : salvando ? "salvando" : "ok");
 if (!DEMO) for (const e of ["online", "offline"]) addEventListener(e, () => avisar());
 export const aoMudar = (f) => (avisar = f);
-function trocar(k, L) { bruto[k] = L; if (DEMO && k === "galerias") try { localStorage.setItem("gestao-demo-galerias", JSON.stringify(Object.fromEntries(L.map((g) => [g.shareToken, { ...publica(g.id, g), ...naGaleria() }])))); } catch {} db[k] = L.filter((x) => !x.excluido); if (k === "contratos" || k === "parcelas") somarMensais(); clearTimeout(espera); espera = setTimeout(avisar, 30); }
+function trocar(k, L) { bruto[k] = L; if (DEMO && k === "galerias") try { localStorage.setItem("gestao-demo-galerias", JSON.stringify(Object.fromEntries(L.map((g) => [g.shareToken, { ...publica(g.id, g), ...naGaleria() }])))); } catch {} db[k] = L.filter((x) => !x.excluido && !(k === "producao" && x.conteudo)); if (k === "producao") db.pecas = L.filter((x) => !x.excluido && x.conteudo); if (k === "contratos" || k === "parcelas") somarMensais(); clearTimeout(espera); espera = setTimeout(avisar, 30); }
 // O total do contrato mensal é sempre a soma das parcelas que existem hoje.
 function somarMensais() {
   if (!db.contratos.some((c) => c.mensal)) return; const S = {}; for (const p of db.parcelas) if (p.natureza !== "Despesa" && p.contrato) S[p.contrato] = (S[p.contrato] || 0) + Math.round(p.valor * 100);
@@ -195,7 +195,7 @@ export async function desfazer(L) { const visto = new Map(); for (const x of L) 
 // O banco devolve os campos em outra ordem: compara sem depender dela.
 const ordenado = (v) => (Array.isArray(v) ? v.map(ordenado) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordenado(v[k])])) : v), iguais = (a, b) => JSON.stringify(ordenado(a)) === JSON.stringify(ordenado(b));
 // O que a equipe de produção precisa ver. O resto das configurações (Pix, assinatura, metas, mensagens) fica só com dono e gestor.
-const paraProducao = (g) => ({ id: "producao", ...JSON.parse(JSON.stringify(Object.fromEntries(["empresa", "logo", "perfil", "ramos", "colunas", "tags", "tipos", "equipe"].map((k) => [k, g[k] ?? PADRAO[k] ?? ""])))) });
+const paraProducao = (g) => ({ id: "producao", ...JSON.parse(JSON.stringify(Object.fromEntries(["empresa", "logo", "perfil", "ramos", "colunas", "tags", "tipos", "equipe", "formatos"].map((k) => [k, g[k] ?? PADRAO[k] ?? ""])))) });
 export const salvarCfg = (x) => gravar([{ ent: "config", reg: { ...cfg, ...x, id: "geral" } }]);
 
 // Links que o cliente abre sem senha (assinatura e formulário). Na demonstração ficam só neste navegador.
@@ -213,7 +213,7 @@ export let figuras = { guardar: async (d) => { const id = novoId(); figsD.set(id
 // O texto de cada transcrição fica à parte da lista e só é lido quando a pessoa abre.
 const falasD = new Map(); export let falas = { ler: async (id) => falasD.get(id) || "", repor: async (id, d) => { falasD.set(id, d); }, apagar: async (id) => { falasD.delete(id); } };
 // As imagens que um quadro usa.
-export const figsDe = (q) => [...new Set((q?.itens || []).flatMap((i) => [i.fig, ...(i.figs || []).map((f) => f.fig)]).filter((f) => f && !/^img\//.test(f)))];
+export const figsDe = (q) => [...new Set([...(q?.itens || []).flatMap((i) => [i.fig, ...(i.figs || []).map((f) => f.fig)]), ...(q?.conteudo?.figs || [])].filter((f) => f && !/^img\//.test(f)))];
 export const quadroPublico = (t, d) => publicos.criar(t, { ...marcaPub(), tipo: "quadro", ...d, expira: emDias(720) });
 // Área do cliente: uma cópia só com o que ele pode ver, atualizada pela empresa. Ver portal.js.
 export let portais = { gravar: async (t, d) => { const p = lerP(); p["area-" + t] = { ...d, atualizado: new Date().toISOString() }; localStorage.setItem(CH, JSON.stringify(p)); }, ler: async (t) => lerP()["area-" + t] || null, apagar: async (t) => publicos.apagar("area-" + t) };
@@ -402,7 +402,7 @@ export async function ligar({ login, recado, confirmar, pronto }) {
   };
   const entrar = async (u) => {
     aberta = u && !u.isAnonymous ? u.uid : null;
-    soltar.forEach((f) => f()); soltar = []; for (const k in bruto) { bruto[k] = []; db[k] = []; } for (const k in cfg) delete cfg[k]; Object.assign(cfg, structuredClone(PADRAO), { id: "geral" });
+    soltar.forEach((f) => f()); soltar = []; for (const k in bruto) { bruto[k] = []; db[k] = []; } db.pecas = []; for (const k in cfg) delete cfg[k]; Object.assign(cfg, structuredClone(PADRAO), { id: "geral" });
     const pedeLogin = (c, logada) => login({ convite: conv && (c || "invalido"), logada, entrar: async (m, s, pedir) => {
         await trocaConta();
         const r = await U.signInWithEmailAndPassword(auth, m, s).catch((x) => doisPassos(x, pedir));
@@ -638,7 +638,7 @@ export function salvarReg(ent, r, antes, junto = []) {
   return gravar([...L, ...junto]);
 }
 export const novo = op;
-const arrastar = (r, m) => LIGADOS.flatMap((k) => db[k].filter((p) => r.numero && p.contrato === r.numero && !(k === "parcelas" && p.pago)).map((p) => op(k, { ...p, ...m })));
+const arrastar = (r, m) => LIGADOS.flatMap((k) => (k === "producao" ? [...db.producao, ...db.pecas] : db[k]).filter((p) => r.numero && p.contrato === r.numero && !(k === "parcelas" && p.pago)).map((p) => op(k, { ...p, ...m })));
 // Documento que sai de circulação fecha o link do cliente na hora e volta a rascunho, para ninguém assinar um papel que não vale mais.
 const recolher = (L) => { const T = []; for (const x of L) if (x.ent === "documentos" && x.reg.token && x.reg.status === "Enviado") { T.push(x.reg.token); x.reg = { ...x.reg, token: "", status: "Rascunho", enviado: "" }; } return gravar(L).then((r) => { T.forEach((k) => publicos.apagar(k).catch(() => {})); return r; }); };
 export function paraLixeira(ent, r) { const m = { excluido: new Date().toISOString(), lote: novoId() }; return recolher([op(ent, { ...r, ...m }), ...(ent === "contratos" ? arrastar(r, m) : [])]); }
@@ -649,8 +649,8 @@ export const restaurar = (r) => gravar(voltar(r.lote));
 export const apagarDeVez = async (ent, r) => {
   // Mensalidade apagada de vez: o contrato lembra o mês, para ela não ser criada de novo.
   const mens = ent === "parcelas" && String(r.id).match(/^m-(.+)-(\d{4})(\d\d)$/), dono = mens && bruto.contratos.find((x) => x.id === mens[1]);
-  await gravar([{ ent, reg: r, apagar: 1 }, ...(dono?.mensal ? [op("contratos", { ...dono, mensal: { ...dono.mensal, sem: [...(dono.mensal.sem || []), `${mens[2]}-${mens[3]}`] } })] : [])]); if (ent === "transcricoes") return r.corpo && falas.apagar(r.corpo).catch((x) => console.error("fala", x.code)); if (ent !== "quadros") return;
-  const usa = new Set(todos("quadros").filter((q) => q.id !== r.id).flatMap(figsDe)); for (const f of figsDe(r)) if (!usa.has(f)) await figuras.apagar(f).catch((x) => console.error("figura", x.code));   // imagem que nenhum outro quadro usa
+  await gravar([{ ent, reg: r, apagar: 1 }, ...(dono?.mensal ? [op("contratos", { ...dono, mensal: { ...dono.mensal, sem: [...(dono.mensal.sem || []), `${mens[2]}-${mens[3]}`] } })] : [])]); if (ent === "transcricoes") return r.corpo && falas.apagar(r.corpo).catch((x) => console.error("fala", x.code)); if (ent !== "quadros" && !r.conteudo) return;
+  const usa = new Set([...todos("quadros"), ...todos("producao")].filter((q) => q.id !== r.id).flatMap(figsDe)); for (const f of figsDe(r)) if (!usa.has(f)) await figuras.apagar(f).catch((x) => console.error("figura", x.code));   // imagem que nenhum outro quadro nem peça usa
 };
 export const varios = (ent, L) => { const m = new Date().toISOString(); return recolher(L.flatMap((r) => { const x = { excluido: m, lote: novoId() }; return [op(ent, { ...r, ...x }), ...(ent === "contratos" ? arrastar(r, x) : [])]; })); };
 // Pagamento menor que a parcela: o restante vira outra parcela com o mesmo vencimento.
@@ -681,7 +681,7 @@ export function renovarFixa(u) {
   return gravar(Array.from({ length: 12 }, (_, i) => { const vencimento = somaMeses(base, i + 1); return op("parcelas", { id: serie + vencimento.slice(0, 7).replace("-", ""), natureza, descricao, cliente, contrato, categoria, grupo, conta, valor, forma, obs, serie, fixa: true, vencimento, pago: "" }); }));
 }
 export const daSerie = (p) => (p.serie ? db.parcelas.filter((x) => x.serie === p.serie && !x.pago && x.vencimento >= p.vencimento) : []);
-export const semTarefa = () => vendidos().filter((c) => c.numero && c.status !== "Finalizado" && !bruto.producao.some((t) => t.contrato === c.numero));
+export const semTarefa = () => vendidos().filter((c) => c.numero && c.status !== "Finalizado" && !bruto.producao.some((t) => !t.conteudo && t.contrato === c.numero));
 export const sincronizar = () => gravar(semTarefa().map((c) => tarefa(c)));
 // O próximo contato de um orçamento: o retorno que a pessoa marcou ou, sem ele, a sequência da etapa.
 // A sequência de fábrica só vale para pedidos dos últimos 30 dias, para não cobrar retorno de coisa antiga.
