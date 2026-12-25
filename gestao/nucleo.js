@@ -571,7 +571,7 @@ let libQR; export async function qr(texto) { await (libQR ??= new Promise((ok, n
 
 /* ---------- agenda para fora ---------- */
 const semSinal = (d, x) => d.replace(/-/g, "") + (x ? "T" + x.replace(":", "") + "00" : ""), fimDe = (e) => { if (!e.h) return semSinal(somaDias(e.d, 1)); const f = e.f && e.f > e.h ? [e.d, e.f] : (() => { const [a, b] = e.h.split(":").map(Number), m = a * 60 + b + 60; return [m >= 1440 ? somaDias(e.d, 1) : e.d, `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`]; })(); return semSinal(f[0], f[1]); };
-export const googleAgenda = (e) => "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: e.t, dates: `${semSinal(e.d, e.h)}/${fimDe(e)}`, location: e.l || "", ctz: "America/Sao_Paulo" });
+export const googleAgenda = (e) => "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: e.t, dates: `${semSinal(e.d, e.h)}/${fimDe(e)}`, location: e.l || "", ctz: Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo" });
 export const arquivoAgenda = (L) => { const q = (s) => String(s || "").replace(/([\\;,])/g, "\\$1").replace(/\n/g, "\\n"), agora = new Date().toISOString().replace(/[-:]|\.\d+/g, ""); return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Gestao//PT", ...L.flatMap((e) => ["BEGIN:VEVENT", `UID:${e.id}-${e.d}@gestao`, `DTSTAMP:${agora}`, e.h ? `DTSTART:${semSinal(e.d, e.h)}` : `DTSTART;VALUE=DATE:${semSinal(e.d)}`, e.h ? `DTEND:${fimDe(e)}` : `DTEND;VALUE=DATE:${fimDe(e)}`, `SUMMARY:${q(e.t)}`, e.l && `LOCATION:${q(e.l)}`, "END:VEVENT"].filter(Boolean)), "END:VCALENDAR"].join("\r\n"); };
 
 /* ---------- contas e automações ---------- */
@@ -651,6 +651,18 @@ export function adiarParcelas(p, { data, acresc = 0, motivo = "", junto = [] }) 
 }
 // Lançamentos repetidos: parcelados (n vezes) ou fixos (12 meses), ligados por "serie".
 export function lancar(r, vezes, fixa) { const n = fixa ? 12 : Math.max(1, Math.min(120, vezes || 1)), serie = n > 1 ? novoId() : ""; return gravar(Array.from({ length: n }, (_, i) => op("parcelas", { ...r, vencimento: somaMeses(r.vencimento, i), pago: i ? "" : r.pago, descricao: n > 1 && !fixa ? `${r.descricao} (${i + 1}/${n})` : r.descricao, serie, fixa: !!fixa }))); }
+// O lançamento fixo é criado de 12 em 12 meses. Perto do último, o sistema avisa. Quem apagou os próximos já encerrou, e não recebe aviso.
+const mesN = (s) => +s.slice(0, 4) * 12 + +s.slice(5, 7);
+export function fixasNoFim(P = db.parcelas, h0 = hoje()) {
+  const G = {}; for (const p of P) if (p.serie && p.fixa && p.vencimento) (G[p.serie] ||= []).push(p);
+  return Object.values(G).map((L) => L.sort((a, b) => a.vencimento.localeCompare(b.vencimento))).filter((L) => { const u = L.at(-1).vencimento; return !L.at(-1).fim && (mesN(u) - mesN(L[0].vencimento) + 1) % 12 === 0 && u >= somaDias(h0, -30) && u <= somaDias(h0, 30); }).map((L) => L.at(-1));
+}
+// Endereço igual em qualquer aparelho: renovar duas vezes ao mesmo tempo não cria em dobro.
+export function renovarFixa(u) {
+  const L = db.parcelas.filter((p) => p.serie === u.serie), fimMes = somaDias(u.vencimento, 1).slice(8) === "01", d = fimMes ? L.map((p) => p.vencimento.slice(8)).sort().at(-1) : u.vencimento.slice(8), base = u.vencimento.slice(0, 8) + d;
+  const { natureza, descricao, cliente = "", contrato = "", categoria = "", grupo = "", conta = "Empresa", valor, forma = "", obs = "", serie } = u;
+  return gravar(Array.from({ length: 12 }, (_, i) => { const vencimento = somaMeses(base, i + 1); return op("parcelas", { id: serie + vencimento.slice(0, 7).replace("-", ""), natureza, descricao, cliente, contrato, categoria, grupo, conta, valor, forma, obs, serie, fixa: true, vencimento, pago: "" }); }));
+}
 export const daSerie = (p) => (p.serie ? db.parcelas.filter((x) => x.serie === p.serie && !x.pago && x.vencimento >= p.vencimento) : []);
 export const semTarefa = () => vendidos().filter((c) => c.numero && c.status !== "Finalizado" && !bruto.producao.some((t) => t.contrato === c.numero));
 export const sincronizar = () => gravar(semTarefa().map((c) => tarefa(c)));
