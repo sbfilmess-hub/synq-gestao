@@ -67,6 +67,7 @@ const mandarPedido = (ct) => enviar(ct, linkPedido(ct), ct.revisao.soAprovar ? "
 // Nova versão pronta: as alterações pedidas já foram feitas, então a tarefa delas vai para a última etapa.
 const fechaAlt = (ct) => { const a = ct.revisao && tarefasDe(ct).find((t) => t.id === "alt" + ct.revisao.token), fim = cfg.colunas.find((x) => x.final)?.nome; return a && fim && !ehFinal(a.etapa) ? salvarReg("producao", { ...a, etapa: fim, entregue: hoje(), subtarefas: (a.subtarefas || []).map((s) => ({ ...s, feito: "Sim" })) }, a) : null; };
 const liberar = async (ct, so) => { let t; if (await tentar(async () => { t = await pedirRevisao(ct, so); if (so) await fechaAlt(ct); })) mandarPedido(db.contratos.find((x) => x.id === ct.id) || ct); };
+export const pedirAjuste = (ct) => liberar(ct, false);
 export const pedirNota = async (ct) => { let t = !ct.avaliacao && ct.avalia?.token; if (!t && !await tentar(async () => { t = await pedirAvaliacao(ct); })) return; enviar(ct, linkDe("publico.html?t=" + t), "msgAvaliacao", "Pedir avaliação", "O cliente dá a nota, escreve como foi e pode indicar amigos. As indicações entram sozinhas em Orçamentos."); };
 export const estrelas = (n) => h("span", { class: "nota", role: "img", "aria-label": `${n} de 5` }, "★".repeat(n), h("i", {}, "★".repeat(5 - n)));
 const linha = (t, sub, ...b) => h("div", { class: "linha" }, h("span", {}, t, sub && h("small", {}, sub)), h("span", { class: "dir" }, b));

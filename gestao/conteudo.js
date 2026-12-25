@@ -36,11 +36,14 @@ export function abrirPeca(item = {}) {
   // figuras: só entram no banco quando a peça é salva
   let figs = c0.figs.map((id) => ({ id })), mexeuF = false; const ls = h("div", { class: "ct-fs" }), arq = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true });
   const pintaF = () => ls.replaceChildren(...figs.map((f, i) => { const im = h("img", { alt: `Figura ${i + 1}` }); if (f.dados) im.src = f.dados; else figuras.ler(f.id).then((x) => { if (x) im.src = f.dados = x; }, () => {}); return h("figure", {}, im, h("figcaption", {}, h("b", {}, i + 1), i > 0 && bi("esq", `Passar a figura ${i + 1} para antes`, () => { [figs[i - 1], figs[i]] = [figs[i], figs[i - 1]]; mudaF(); }), bi("x", `Tirar a figura ${i + 1}`, () => { figs.splice(i, 1); mudaF(); }))); }), figs.length < MAX_FIGS ? h("button", { type: "button", class: "ct-mais", onclick: () => arq.click() }, ic("mais"), figs.length ? "Mais" : "Adicionar figura") : ""), mudaF = () => { mexeuF = true; leg.dispatchEvent(new Event("input", { bubbles: true })); pintaF(); };
-  arq.onchange = async () => { for (const f of [...arq.files].slice(0, MAX_FIGS - figs.length)) try { figs.push({ dados: await deArquivo(f) }); } catch { toast(`Não consegui abrir ${f.name}. Use uma imagem JPG ou PNG.`, "erro"); } if (arq.files.length && figs.length >= MAX_FIGS) toast("Cada peça leva até 10 figuras."); arq.value = ""; mudaF(); };
+  // Quem toca em Salvar logo depois de anexar espera as imagens ficarem prontas: nenhuma se perde.
+  let prontas = Promise.resolve(), faltaF = 0; const prepF = h("p", { class: "fraco", role: "status", hidden: true }), contaF = (n) => { faltaF += n; prepF.hidden = !faltaF; prepF.textContent = faltaF === 1 ? "Preparando 1 figura…" : `Preparando ${faltaF} figuras…`; };
+  const junta = async (L) => { for (const f of L) { try { if (figs.length < MAX_FIGS) { const dados = await deArquivo(f); figs.push({ dados }); mudaF(); } } catch { toast(`Não consegui abrir ${f.name}. Use uma imagem JPG ou PNG.`, "erro"); } contaF(-1); } if (figs.length >= MAX_FIGS) toast("Cada peça leva até 10 figuras."); };
+  arq.onchange = () => { const L = [...arq.files]; arq.value = ""; if (!L.length) return; contaF(L.length); prontas = prontas.then(() => junta(L)); };
   if (G) pintaF();
   const ap = !novo && item.conteudo ? aprovacao(item) : "";
   const salvar = async () => {
-    const antes = c0.figs; for (const f of figs) if (!f.id) f.id = await figuras.guardar(f.dados);
+    await prontas; const antes = c0.figs; for (const f of figs) if (!f.id) f.id = await figuras.guardar(f.dados);
     const ids = G ? figs.map((f) => f.id) : c0.figs, l1 = leg.value.replace(/\s+$/, ""), a1 = C.arquivo.ler(), pub = C.publicado.ler(); let mini = item.mini || "";
     if (G && mexeuF) { const p = figs[0]; mini = p ? await reduzir(p.dados || await figuras.ler(p.id), 320, 12000).catch(() => "") : ""; }
     const mudou = l1 !== c0.legenda || a1 !== c0.arquivo || ids.join() !== c0.figs.join(); let et = C.etapa.ler();
@@ -55,7 +58,7 @@ export function abrirPeca(item = {}) {
     ap && situacaoEnvio(item, () => fechar(d)),
     secao(null, h("div", { class: "campos" }, cp("Título *", C.titulo, 1), cp("Cliente", C.cliente), G && h("label", { class: "cp" }, h("span", {}, "Contrato"), ct), h("label", { class: "cp" }, h("span", {}, "Formato"), C.formato), cp("Responsável", C.resp), cp("Dia (vazio fica em Ideias)", C.dia), cp("Hora", C.hora), cp("Etapa", C.etapa, 1), h("div", { class: "cp tudo" }, h("span", {}, "Onde sai"), onde))),
     secao("Legenda", h("div", { class: "cp tudo" }, leg, h("p", { class: "ct-lg" }, cont, bt("Copiar legenda", () => (leg.value.trim() ? copiar(leg.value, "Legenda copiada.") : toast("A legenda está vazia.")), "", "copiar")))),
-    secao("Peça", G ? h("div", {}, ls, arq) : item.mini ? h("div", { class: "ct-mi" }, h("img", { src: item.mini, alt: "Miniatura da peça" }), h("p", { class: "fraco" }, "Miniatura. O arquivo inteiro fica no link abaixo ou com quem administra a empresa.")) : h("p", { class: "fraco" }, "Para anexar, cole o link do arquivo."), h("div", { class: "campos" }, cp("Link do arquivo ou do vídeo no Drive", C.arquivo, 1), cp("Observação para a equipe", C.obs, 1))),
+    secao("Peça", G ? h("div", {}, ls, prepF, arq) : item.mini ? h("div", { class: "ct-mi" }, h("img", { src: item.mini, alt: "Miniatura da peça" }), h("p", { class: "fraco" }, "Miniatura. O arquivo inteiro fica no link abaixo ou com quem administra a empresa.")) : h("p", { class: "fraco" }, "Para anexar, cole o link do arquivo."), h("div", { class: "campos" }, cp("Link do arquivo ou do vídeo no Drive", C.arquivo, 1), cp("Observação para a equipe", C.obs, 1))),
     secao("Depois de publicar", h("div", { class: "campos" }, cp("Publicado em", C.publicado), cp("Link da publicação", C.linkPost))),
     h("div", { class: "pe fixo" }, !novo && bt("Excluir", () => excluir("producao", item, () => fechar(d)), "x"), !novo && bt("Repetir", () => { fechar(d); repetir(item); }, "", "girar"), bt("Cancelar", () => d.sair(), "vai"), h("button", { class: "bt p", "data-ok": true }, novo ? "Criar peça" : "Salvar"))));
   return d;

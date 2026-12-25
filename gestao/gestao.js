@@ -26,6 +26,7 @@ import { telaEquipamentos, avisosE } from "./equipamentos.js?v=39";
 import { botao as cron, passar, verTempos } from "./cronometro.js?v=39";
 import { telaBackup, avisosB } from "./backup.js?v=39";
 import { conferirMensais, avisosM } from "./mensal.js?v=39";
+import { ehComeco, caminhos, pedidosPlano } from "./comeco.js?v=39";
 import { avisosP } from "./enviopecas.js?v=39";
 import { painelIA, autorizar } from "./conexao.js?v=39";
 import { avatar, comOlho, cartForm, painelPerfil, abrirPerfil, painelEquipe, convidar, painelUso } from "./perfil.js?v=39";
@@ -177,7 +178,7 @@ function inicio() {
     h("section", { class: "bloco" }, h("div", { class: "bt0" }, h("h2", {}, "Precisa de você"), pend.length > 0 && qtd(pend.length), pend.length > 5 && h("button", { class: "limpar", onclick: verAvisos }, "Ver tudo")), pend.length ? pend.slice(0, 5).map(([i, t, s, f, a]) => h("button", { class: "linha", onclick: f }, h("span", { class: "pes" }, h("i", { class: "ic0 " + ({ alerta: "r", relogio: "a", zap: "v" }[i] || "") }, ic(i)), h("span", {}, h("b", {}, t), h("small", {}, s))), a ? h("em", { class: "faz0" }, a) : ic("dir"))) : h("p", { class: "calmo0" }, ic("certo"), "Tudo em dia. Nada vencido, atrasado ou esperando resposta.")),
     h("section", { class: "bloco" }, h("div", { class: "bt0" }, h("h2", {}, "Próximos compromissos"), h("a", { class: "limpar", href: "#/agenda" }, "Abrir agenda")), prox.length ? prox.slice(0, 4).map((x) => h("button", { class: "linha", onclick: x.a }, h("span", { class: "pes" }, h("i", { class: "dt0" + (x.d === hoje() ? " hj" : "") }, h("b", {}, x.d.slice(8)), h("small", {}, MESES[+x.d.slice(5, 7) - 1])), h("span", {}, h("b", {}, x.t), h("small", {}, [quando(x.d), x.h, x.s].filter(Boolean).join(" · ")))), ic("dir"))) : h("div", { class: "calmo0" }, ic("agenda"), h("span", {}, "Nada marcado nos próximos 30 dias."), bt("Agendar", () => abrir("agenda"), "", "mais"))));
   return [h("section", { class: "hz ini" + nasce("inicio") }, ceu(), h("div", { class: "topo ini0" }, h("div", { class: "tt" }, h("h1", {}, `${h0 < 12 ? "Bom dia" : h0 < 18 ? "Boa tarde" : "Boa noite"}, ${nm}`), h("p", {}, new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }))), h("button", { type: "button", class: "sit0" + (pend.length ? " tem" : ""), onclick: verAvisos }, h("i"), pend.length ? `${pend.length} ${pend.length === 1 ? "ponto pede" : "pontos pedem"} atenção` : "Tudo em dia"), selPer()), perguntas()),
-    passos(), atalhos0(),
+    ehComeco() ? caminhos() : passos(), atalhos0(),
     painel0({ ct, oc, fe, v, va, vm, pm, fr, fd, ed, pagos }),
     agora,
     h("section", { class: "bloco ano0" }, h("div", { class: "bt0" }, h("h2", {}, "O ano em dinheiro"), h("p", { class: "fraco" }, "Tudo que vence em cada mês, pago ou não")), linhas(MESES, [{ n: "Faturamento previsto", v: fr, c: VERDE }, { n: "Despesas previstas", v: fd, c: FERRO }], brl, 300)),
@@ -484,7 +485,7 @@ function ajustes() {
     v === "q" && cart("agenda", "Google Agenda", "Trabalhos e compromissos nos dois lugares", painelG(), null, "sem-pe"),
     v === "c" && painelIA(),
     v === "t" && painelCob(),
-    v === "p" && E && cart("coroa", "Seu plano", "Quando vence, seus dados continuam disponíveis para consultar e baixar", kv(["Empresa", E.nome], ["Situação", vencida() ? selo(E.status !== "ativa" ? "Bloqueado: só consulta" : "Vencido: só consulta", "r") : selo("Ativo", "v")], ["Válido até", dia(E.validade)], ["Pessoas com acesso", String(sess.membros.length)]), [h("a", { class: "bt x", href: escrever("Cancelar plano") }, "Cancelar plano"), h("a", { class: "bt p vai", href: escrever("Renovar plano") }, "Renovar ou mudar")]),
+    v === "p" && E && cart("coroa", "Seu plano", "Quando vence, seus dados continuam disponíveis para consultar e baixar", kv(["Empresa", E.nome], ["Situação", vencida() ? selo(E.status !== "ativa" ? "Bloqueado: só consulta" : "Vencido: só consulta", "r") : selo("Ativo", "v")], ["Válido até", dia(E.validade)], ["Pessoas com acesso", String(sess.membros.length)]), [...pedidosPlano(), h("a", { class: "bt p vai", href: escrever("Renovar plano") }, "Renovar ou mudar")]),
     v === "s" && painelUso(),
     v === "d" && [cart("exportar", "Cópia de segurança", "Uma reserva dos seus dados, guardada por você", painelCopia(), null, "sem-pe"), cart("baixar", "Levar meus dados", "Tudo em um arquivo só", h("p", { class: "txt" }, "O arquivo tem dados pessoais dos seus clientes. Guarde em lugar seguro."), bt("Baixar cópia completa", baixarCopia, "vai", "baixar"))]))];
 }
