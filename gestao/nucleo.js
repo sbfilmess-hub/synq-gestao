@@ -100,7 +100,7 @@ export const prazoDe = (tipo) => (meus().length > 1 && jeitoDe(tipo).prazo) || N
 export const usaHora = () => !meus().length || meus().some((r) => RAMOS[r].hora);
 export const modelosDe = () => (meus().length ? [...new Set(meus().map((r) => RAMOS[r].modelo)), ...(meus().every((r) => ["edicao", "diaria"].includes(r)) ? [] : ["imagem"])] : ["evento", "imagem"]);
 export const titulosFilme = (tipo) => (meus().length ? [...new Set([...(tipo ? jeitoDe(tipo).filmes : []), ...meus().flatMap((r) => RAMOS[r].filmes)])] : RAMOS.casamento.filmes);
-const FESTA = ["casamento", "quinze", "eventos"], NEUTRA = "Olá {cliente}! Foi um prazer trabalhar com você. Pode contar como foi a sua experiência? Leva 1 minuto: {link}\n\n{empresa}", PEDE_DATA = "Pode me confirmar a data e o local?";
+const FESTA = ["casamento", "quinze", "eventos", "stories"], NEUTRA = "Olá {cliente}! Foi um prazer trabalhar com você. Pode contar como foi a sua experiência? Leva 1 minuto: {link}\n\n{empresa}", PEDE_DATA = "Pode me confirmar a data e o local?";
 // O ponto de partida de cada ramo: tipos de trabalho, prazo, etapas e mensagens. Só troca o que ninguém mexeu.
 export function partida(ramos, perfil, c = PADRAO) {
   const R = LISTA.filter((r) => ramos.includes(r)), nomes = (L) => (L || []).map((x) => x.nome).join("|"), novos = [...new Set([...R.flatMap((r) => RAMOS[r].tipos), ...R.flatMap((r) => RAMOS[r].tb)])].filter((t) => cabeNo(t, perfil)), fabrica = new Set([...TIPOS_DE, ...PADRAO.tipos]);

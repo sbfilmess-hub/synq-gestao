@@ -99,7 +99,7 @@ function passos() {
 const tipoPix = (v) => { const c = chavePix(v); return !v.trim() ? "" : /@/.test(c) ? "Será usada como e-mail." : /^\+/.test(c) ? `Será usada como celular: ${c}.` : /^\d{11}$/.test(c) ? /^[1-9]\d9/.test(c) ? "Será usada como CPF. Se for celular, escreva o DDD entre parênteses." : "Será usada como CPF." : /^\d{14}$/.test(c) || (c.length === 14 && docCerto(c)) ? "Será usada como CNPJ." : /^[0-9a-f-]{36}$/i.test(c) ? "Será usada como chave aleatória." : "Chave ainda incompleta."; };
 /* ---------- ramo: o que a empresa faz e o que aparece para ela ---------- */
 // Primeiro o que ela faz, uma escolha só: filma, fotografa, os dois ou só edita. Depois, em quais trabalhos.
-const FAZ = { filme: ["Filmagem", "Você grava vídeo"], foto: ["Fotografia", "Você tira fotos"], ambos: ["Foto e filmagem", "Você faz os dois"], edicao: ["Edição", "Você edita o que outros gravam"], outros: ["Outros serviços", "Agência, redes sociais, anúncios e podcast"] };
+const FAZ = { filme: ["Filmagem", "Você grava vídeo, reels ou stories"], foto: ["Fotografia", "Você tira fotos"], ambos: ["Foto e filmagem", "Você faz os dois"], edicao: ["Edição", "Você edita o que outros gravam"], outros: ["Outros serviços", "Agência, redes sociais, anúncios e podcast"] };
 function escolheRamos(ini = [], perfil = "", mudou = () => {}) {
   const S = new Set(ini), nome = "pf" + Math.random().toString(36).slice(2, 7); let so = String(ini) === "edicao", p = perfil, ed = so ? perfil || "filme" : "filme";
   const carta = (tipo, x, on, [a, b], f) => h("label", { class: "ramo1" }, h("input", { type: tipo, name: tipo === "radio" ? nome : null, value: x, checked: on, onchange: f }), h("span", {}, h("b", {}, a), h("small", {}, b))), dois = h("div", { class: "ramos0" });
