@@ -159,5 +159,10 @@ const dorme = new IntersectionObserver((L) => L.forEach((e) => e.target.classLis
   const solta = () => { v *= .93; if (Math.abs(v) < .05) v = 0; for (const e of faixas) for (const a of e.getAnimations()) a.playbackRate = sentido * (1 + Math.min(9, Math.abs(v))); if (v) requestAnimationFrame(solta); else gira = false; };
   if (!querMenos.matches) faixas.forEach((e) => e.getAnimations().forEach((a) => { a.currentTime = a.effect.getComputedTiming().duration * 200; }));
   addEventListener("scroll", () => { const d = scrollY - y0; y0 = scrollY; if (querMenos.matches || !d) return; sentido = d > 0 ? 1 : -1; v = Math.max(-9, Math.min(9, v + d * .045)); if (!gira) { gira = true; requestAnimationFrame(solta); } }, { passive: true }); }
-// O preço vem do servidor, e só com a venda aberta. Sem resposta, fica o texto que já está na página.
-fetch("/avisos/precos").then((r) => r.ok ? r.json() : {}).then(({ planos }) => { if (planos?.length) for (const e of $$(".valores")) e.textContent = planos.map((p) => `${p.nome}: ${(p.valor / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} por mês, para ${p.pessoas === 1 ? "1 pessoa" : `até ${p.pessoas} pessoas`}.`).join(" "); }).catch(() => {});
+// O preço vem do servidor. Sem resposta, fica o texto que já está na página.
+fetch("/avisos/precos").then((r) => r.ok ? r.json() : {}).then(({ planos }) => {
+  if (!planos?.length) return; const reais = (p) => (p.valor / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), gente = (p) => p.pessoas === 1 ? "1 pessoa" : `até ${p.pessoas} pessoas`, el = (t, c, ...x) => { const e = document.createElement(t); e.className = c; e.append(...x); return e; };
+  for (const e of $$(".valores")) e.textContent = planos.map((p) => `${p.nome}, ${reais(p)} por mês para ${gente(p)}.`).join(" ");
+  $(".pacotes").replaceChildren(...planos.map((p) => { const a = el("a", "bt", "Começar grátis"); a.href = "./?cadastro=1"; a.setAttribute("aria-label", `Começar grátis, plano ${p.nome}`);
+    return el("article", "", el("h3", "", p.nome), el("p", "gratis", "14 dias grátis"), el("p", "valor", el("small", "", "Depois do teste"), el("strong", "", reais(p)), " por mês"), el("p", "", `Para ${gente(p)}, com tudo o que está nesta página.`), a); }));
+}).catch(() => {});
