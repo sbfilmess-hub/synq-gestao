@@ -1,9 +1,9 @@
 // Lista de quadros visuais, modelos prontos, imagens e link para o cliente.
-import { horizonte } from "./ferramentas.js?v=42";
-import { h, hoje, dia, db, cfg, gere, salvarReg, novoId, codigo, publicos, figuras, quadroPublico } from "./nucleo.js?v=42";
-import { ic, bt, bi, menu, tentar, toast, janela, fechar, campo, cp, copiar, lerFotoLeve } from "./ui.js?v=42";
-import { excluir } from "./fichas.js?v=42";
-import { abrirQuadro, itemNovo as I, ligaNova as L, mini } from "./quadro.js?v=42";
+import { horizonte } from "./ferramentas.js?v=43";
+import { h, hoje, dia, db, cfg, gere, salvarReg, novoId, codigo, publicos, figuras, quadroPublico } from "./nucleo.js?v=43";
+import { ic, bt, bi, menu, tentar, toast, janela, fechar, campo, cp, copiar, lerFotoLeve } from "./ui.js?v=43";
+import { excluir } from "./fichas.js?v=43";
+import { abrirQuadro, itemNovo as I, ligaNova as L, mini } from "./quadro.js?v=43";
 
 /* ---------- modelos ---------- */
 const mapa = () => {

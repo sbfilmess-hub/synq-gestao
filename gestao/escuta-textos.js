@@ -1,6 +1,6 @@
 // Tudo o que sai da transcrição: textos, legendas, linhas do tempo para os programas de edição, áudio e pacotes.
-import { h } from "./nucleo.js?v=42";
-import { ini, fim, txtS, nomeV, entre, mmss, lib, abrirMidia } from "./escuta.js?v=42";
+import { h } from "./nucleo.js?v=43";
+import { ini, fim, txtS, nomeV, entre, mmss, lib, abrirMidia } from "./escuta.js?v=43";
 const esc = (t) => String(t).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]);
 export const nomeLimpo = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "transcricao";
 export const baixar = (nome, dado, tipo = "text/plain;charset=utf-8") => { const u = URL.createObjectURL(dado instanceof Blob ? dado : new Blob([dado], { type: tipo })), a = h("a", { href: u, download: nome, hidden: true }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); };

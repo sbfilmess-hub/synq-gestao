@@ -1,10 +1,10 @@
 // O negócio de quem administra a plataforma: assinaturas, cobranças, interessados e dinheiro.
 // Tudo o que é seu fica em "negocio", que nenhuma empresa lê. O cadastro da empresa guarda só nome, situação e validade.
-import { DEMO, h, iso, brl, hoje, dia, MESES, norm, soma, somaDias, somaMeses, dias, sess, cfg, conta as K, linkDe, novoId, pixCodigo, qr, trocarTexto, zap, FORMAS } from "./nucleo.js?v=42";
-import { telaConversas, conversarCom, novas, sup, irPara, semResposta, enviarPara, PRONTAS } from "./suporte.js?v=42";
-import { iniciais } from "./fichas.js?v=42";
-import { AZUL, FERRO, barrasV, barrasH, linhas } from "./graficos.js?v=42";
-import { ic, toast, tentar, bt, bi, bz, selo, fechar, janela, perguntar, campo, cp, secao, lista, copiar } from "./ui.js?v=42";
+import { DEMO, h, iso, brl, hoje, dia, MESES, norm, soma, somaDias, somaMeses, dias, sess, cfg, conta as K, linkDe, novoId, pixCodigo, qr, trocarTexto, zap, FORMAS } from "./nucleo.js?v=43";
+import { telaConversas, conversarCom, novas, sup, irPara, semResposta, enviarPara, PRONTAS } from "./suporte.js?v=43";
+import { iniciais } from "./fichas.js?v=43";
+import { AZUL, FERRO, barrasV, barrasH, linhas } from "./graficos.js?v=43";
+import { ic, toast, tentar, bt, bi, bz, selo, fechar, janela, perguntar, campo, cp, secao, lista, copiar } from "./ui.js?v=43";
 
 let ir = () => {}, S = null, P = null, falta = false, V = { aba: "v", sit: "", etapa: "", ano: hoje().slice(0, 4), nat: "" };
 export const esquecerNegocio = () => { S = P = null; falta = false; };
@@ -113,8 +113,13 @@ async function contaAsaas() {
   let v; if (!await tentar(async () => { v = await K.cobranca("planoConta", {}); })) return;
   const n = campo({ ob: 1 }, v.nome), dc = campo({ ob: 1, k: "documento" }, v.documento), k = campo({ t: "password" }), li = h("input", { type: "checkbox", role: "switch", checked: v.ligado }); k.in.autocomplete = "off";
   formulario("Receber assinaturas pelo Asaas", [h("p", { class: "txt" }, v.conta ? `Conta ligada: ${v.conta}. Deixe a chave em branco para manter.` : "No Asaas, crie uma chave de API na área de integrações e cole aqui. Ela fica cifrada e não aparece de novo."), h("p", { class: "alerta" + (v.sozinho === "erro" ? "" : " calmo") }, { ok: "Liberação automática funcionando: quem paga recebe o acesso sozinho.", erro: "A liberação automática não está funcionando. O acesso de quem paga é liberado quando você abre o SYNQ." }[v.sozinho] || "O acesso de quem paga é liberado quando você abre o SYNQ."), h("div", { class: "campos" }, cp("Nome de quem vende *", n), cp("CPF ou CNPJ de quem vende *", dc), cp("Chave do Asaas", k, 1)),
-    h("label", { class: "sim" }, li, h("span", {}, "Contratação aberta", h("small", {}, "As empresas passam a ver os planos e a pagar, e o preço aparece na página de apresentação.")))], "Salvar", async () => {
+    h("label", { class: "sim" }, li, h("span", {}, "Contratação aberta", h("small", {}, "As empresas passam a assinar e pagar pelo sistema. O preço aparece sempre na página de apresentação.")))], "Salvar", async () => {
     try { await K.cobranca("planoLigar", { nome: n.ler(), documento: dc.ler(), chave: k.ler(), ligado: li.checked }); toast(li.checked ? "Contratação aberta." : "Salvo. A contratação está fechada."); } catch (x) { toast(/\s/.test(x.message) ? x.message : "Não consegui salvar. Tente de novo.", "erro"); return false; } });
+}
+async function exemploTeste(ev) {
+  const b = ev.currentTarget; b.disabled = true;
+  try { const r = await K.cobranca("planoEmail", {}); toast(r.sozinho === "ok" ? `Funcionando. O exemplo foi para ${r.para}.` : `O exemplo foi para ${r.para}, mas falta a chave do banco para os avisos saírem sozinhos.`, r.sozinho === "ok" ? "ok" : "erro"); } catch (x) { toast(/\s/.test(x.message) ? x.message : "Não consegui enviar. Tente de novo.", "erro"); }
+  b.disabled = false;
 }
 function receber(e) {
   const p = camposPlano(plano(e)), d = campo({ t: "date", ob: 1 }, hoje()), fo = campo({ t: "sel", op: FORMAS }, "Pix"), ob = campo({}), id = novoId(), base = e.validade > hoje() ? e.validade : hoje(), ate = h("p", { class: "alerta calmo" }), conta = () => { ate.textContent = `O acesso vai de ${dia(e.validade)} para ${dia(somaMeses(base, p.ler().meses))}.`; };
@@ -223,6 +228,7 @@ function ajustes({ bloco }) {
     bloco("Cadastro pelo site", "", h("label", { class: "sim" }, ab, h("span", {}, "Aceitar cadastros novos", h("small", {}, "Quem confirma o e-mail começa a usar na hora, com 14 dias grátis. Você muda a validade de cada empresa quando quiser.")))),
     bloco("Planos", "Mudar aqui não altera o valor de quem já assina.", pl.el, h("div", { class: "campos" }, cp("Dias de teste por convite", t), cp("Meta de receita por mês", m))),
     K.cobranca && bloco("Pagamento automático", "As empresas assinam pelo sistema, no Pix ou no cartão, e a cobrança se repete todo mês.", h("div", { class: "faixa" }, bt("Configurar o Asaas", contaAsaas, "", "recibo"))),
+    K.cobranca && bloco("Avisos de fim do teste", "Três e-mails automáticos para quem ainda não assinou: até 3 dias antes, no último dia e 3 dias depois.", h("div", { class: "faixa" }, bt("Receber um exemplo", exemploTeste, "", "sino"))),
     bloco("Pix para receber as assinaturas", "", h("p", { class: "fraco" }, `Em branco, usa o Pix de ${cfg.empresa}.`), h("div", { class: "campos" }, cp("Chave Pix", k, 1), cp("Nome de quem recebe", n), cp("Cidade", ci))),
     bloco("Mensagens", "", h("p", { class: "fraco" }, "O sistema troca {empresa}, {responsavel}, {validade}, {plano}, {valor} e {link}."), h("div", { class: "campos" }, Object.keys(T).map((x) => cp(T[x], X[x])))), bloco("Respostas prontas da conversa", "", h("div", { class: "pr0" }, cp("Uma por linha. Elas aparecem no botão do raio, ao lado de onde você escreve.", pr, 1))), h("div", { class: "pe" }, h("button", { class: "bt p" }, "Salvar ajustes")));
 }

@@ -1,6 +1,6 @@
 // A empresa assina o SYNQ: escolhe o plano e a forma, aceita os termos e paga: o Pix aqui mesmo, o cartão na página do Asaas. Nenhum dado de cartão passa por aqui.
-import { h, brl, cfg, conta, qr, sess, semPlano } from "./nucleo.js?v=42";
-import { bt, campo, copiar, cp, fechar, janela, perguntar, toast } from "./ui.js?v=42";
+import { h, brl, cfg, conta, qr, sess, semPlano } from "./nucleo.js?v=43";
+import { bt, campo, copiar, cp, fechar, janela, perguntar, toast } from "./ui.js?v=43";
 
 const FORMAS = [["pix", "Pix", "O QR Code aparece aqui mesmo. Você paga uma vez por mês, por esta tela."], ["credito", "Cartão de crédito", "Você digita o cartão uma vez, na página segura do Asaas. Depois, o valor é cobrado todo mês sozinho."]];
 const pede = async (rota, x = {}) => { try { return await conta.cobranca(rota, x); } catch (e) { console.error(rota, e.message); toast(/\s/.test(e.message) && !/fetch|network/i.test(e.message) ? e.message : navigator.onLine ? "Não consegui agora. Tente de novo em alguns minutos." : "Sem internet.", "erro"); } };

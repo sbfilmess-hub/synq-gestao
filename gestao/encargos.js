@@ -1,7 +1,7 @@
 // Multa, juros e adicional das cobranças, e por onde o cliente paga. A empresa define a regra geral e pode mudar em cada parcela.
 // O valor da parcela nunca muda: os acréscimos são calculados na hora de cobrar e entram no financeiro como uma receita à parte.
-import { h, brl, cfg, pode, dias, dia, hoje, db, salvarReg, salvarCfg } from "./nucleo.js?v=42";
-import { bt, campo, cp, tentar, toast, cart, ic } from "./ui.js?v=42";
+import { h, brl, cfg, pode, dias, dia, hoje, db, salvarReg, salvarCfg } from "./nucleo.js?v=43";
+import { bt, campo, cp, tentar, toast, cart, ic } from "./ui.js?v=43";
 const SV = ["infinitepay", "mercadopago", "asaas"];
 export const temCob = () => SV.some(pode);   // há algum serviço que esta empresa pode ligar
 export const nomeCob = () => (temCob() ? "Recebimento automático" : "Regras de cobrança");

@@ -1,14 +1,14 @@
 // Aba Transcrição: lista, importação e a área de trabalho com player e texto.
-import { horizonte } from "./ferramentas.js?v=42";
-import { h, db, novoId, hoje, dia, salvarReg } from "./nucleo.js?v=42";
-import { ic, bt, bi, menu, toast, tentar, janela, fechar, cp } from "./ui.js?v=42";
-import { excluir } from "./fichas.js?v=42";
-import * as E from "./escuta.js?v=42";
-import { lerSozinho } from "./escuta-ia.js?v=42";
-import { semFigs } from "./cortes.js?v=42";
-import { PARTES, parte, zerar } from "./escutapartes.js?v=42";
-import { painelTexto, baixarT, apagaRealces } from "./escutatexto.js?v=42";
-import { origemDoDrive } from "./drive.js?v=42";
+import { horizonte } from "./ferramentas.js?v=43";
+import { h, db, novoId, hoje, dia, salvarReg } from "./nucleo.js?v=43";
+import { ic, bt, bi, menu, toast, tentar, janela, fechar, cp } from "./ui.js?v=43";
+import { excluir } from "./fichas.js?v=43";
+import * as E from "./escuta.js?v=43";
+import { lerSozinho } from "./escuta-ia.js?v=43";
+import { semFigs } from "./cortes.js?v=43";
+import { PARTES, parte, zerar } from "./escutapartes.js?v=43";
+import { painelTexto, baixarT, apagaRealces } from "./escutatexto.js?v=43";
+import { origemDoDrive } from "./drive.js?v=43";
 
 const IDIOMAS = { pt: "Português", en: "Inglês", es: "Espanhol", fr: "Francês", it: "Italiano", de: "Alemão", nl: "Holandês", pl: "Polonês", ja: "Japonês", ko: "Coreano", zh: "Chinês", ar: "Árabe", ru: "Russo", hi: "Hindi", auto: "Descobrir sozinho" };
 const QUALIDADE = { melhor: ["Melhor", "Acerta mesmo com música e conversa ao fundo. Na primeira vez baixa 1,6 GB, que ficam guardados neste navegador."], boa: ["Equilibrada", "Mais rápida e boa em áudio limpo. Na primeira vez baixa cerca de 375 MB."], leve: ["Leve", "Para computador antigo. Erra mais. Na primeira vez baixa cerca de 210 MB."] };

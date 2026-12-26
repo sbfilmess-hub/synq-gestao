@@ -1,4 +1,4 @@
-import { camera3d } from "./camera3d.js?v=42";
+import { camera3d } from "./camera3d.js?v=43";
 // Página de venda: tudo se move com a rolagem. Sem este arquivo, ou com movimento reduzido, a página vira um texto comum com as mesmas cenas paradas.
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const lim = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), suave = (t) => t * t * (3 - 2 * t);
@@ -99,7 +99,7 @@ const situar = () => { sala.classList.toggle("parado", !quer); pausa.setAttribut
 const passar = (b) => {
   if (b.hasAttribute("aria-current") && video.src) { quer = video.paused; return situar(); }
   caps.forEach((x) => { x.removeAttribute("aria-current"); x.style.removeProperty("--m"); }); b.setAttribute("aria-current", "true"); video.classList.add("troca");
-  setTimeout(() => { video.style.setProperty("--foco", b.dataset.foco); video.poster = `img/casal/${b.dataset.f}.jpg?v=42`; video.src = `img/casal/${b.dataset.f}.mp4?v=42`; video.classList.remove("troca"); situar(); }, querMenos.matches ? 0 : 280);
+  setTimeout(() => { video.style.setProperty("--foco", b.dataset.foco); video.poster = `img/casal/${b.dataset.f}.jpg?v=43`; video.src = `img/casal/${b.dataset.f}.mp4?v=43`; video.classList.remove("troca"); situar(); }, querMenos.matches ? 0 : 280);
 };
 caps.forEach((b) => b.addEventListener("click", () => { if (!b.hasAttribute("aria-current")) quer = true; passar(b); }));
 pausa.addEventListener("click", () => { quer = !quer; situar(); });
@@ -133,6 +133,11 @@ ideias.forEach((b, i) => b.addEventListener("click", () => { comecou = true; ped
 $(".conf").addEventListener("click", () => { ele.classList.add("ok"); $(".desf").focus({ preventScroll: true }); }); $(".desf").addEventListener("click", () => { ele.classList.remove("ok"); $(".conf").focus({ preventScroll: true }); });
 pedir(0, false); new IntersectionObserver(([e], o) => { if (!e.isIntersecting) return; o.disconnect(); if (!comecou) pedir(0); }, { threshold: .45 }).observe(papo);
 
+/* ---------- o que você faz ---------- */
+const oficios = $$(".oficios button"); oficios.forEach((b) => b.addEventListener("click", () => oficios.forEach((x) => { const sim = x === b; x.setAttribute("aria-pressed", String(sim)); document.getElementById(x.getAttribute("aria-controls")).hidden = !sim; })));
+// Link direto para uma profissão, para usar em anúncio e na bio: sobre#of-agencia.
+oficios.find((b) => "#" + b.getAttribute("aria-controls") === location.hash)?.click();
+
 /* ---------- comparar arrastando ---------- */
 const cmp = $(".cmp"), rg = cmp.querySelector("input"), plan = $(".plan"); rg.addEventListener("input", () => cmp.style.setProperty("--p", rg.value + "%"));
 plan.replaceChildren(...["nome", "valor", "pago?", "data", "obs", "Gabi e Hugo", "1610", "??", "15/12", "ligar", "Ana e Bruno", "2070,00", "sim", "03/12", "", "Elisa Fábio", "R$ 980", "não sei", "", "contrato?", "Paula", "#VALOR!", "metade", "20/12", "", "gasolina", "300", "", "", "cartão", "uber", "50", "sim", "", "", "TOTAL", "#REF!", "", "", "refazer"].map((t) => { const s = document.createElement("span"); s.textContent = t; if (t.startsWith("#") || t.includes("?")) s.className = "mal"; return s; }));
@@ -164,5 +169,5 @@ fetch("/avisos/precos").then((r) => r.ok ? r.json() : {}).then(({ planos }) => {
   if (!planos?.length) return; const reais = (p) => (p.valor / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), gente = (p) => p.pessoas === 1 ? "1 pessoa" : `até ${p.pessoas} pessoas`, el = (t, c, ...x) => { const e = document.createElement(t); e.className = c; e.append(...x); return e; };
   for (const e of $$(".valores")) e.textContent = planos.map((p) => `${p.nome}, ${reais(p)} por mês para ${gente(p)}.`).join(" ");
   $(".pacotes").replaceChildren(...planos.map((p) => { const a = el("a", "bt", "Começar grátis"); a.href = "./?cadastro=1"; a.setAttribute("aria-label", `Começar grátis, plano ${p.nome}`);
-    return el("article", "", el("h3", "", p.nome), el("p", "gratis", "14 dias grátis"), el("p", "valor", el("small", "", "Depois do teste"), el("strong", "", reais(p)), " por mês"), el("p", "", `Para ${gente(p)}, com tudo o que está nesta página.`), a); }));
+    return el("article", "", el("h3", "", p.nome), el("p", "", p.pessoas === 1 ? "Para quem trabalha sozinho." : "Para quem divide o trabalho com uma equipe."), el("p", "gratis", "14 dias grátis"), el("p", "valor", el("small", "", "Depois do teste"), el("strong", "", reais(p)), " por mês"), el("p", "", `${gente(p)[0].toUpperCase() + gente(p).slice(1)}, com tudo o que está nesta página.`), a); }));
 }).catch(() => {});
