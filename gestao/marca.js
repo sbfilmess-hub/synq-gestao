@@ -1,11 +1,11 @@
 // "Sua marca": logotipo, cor, letra, fundo e frases, com a prévia das páginas verdadeiras do cliente ao lado.
-import { h, cfg, db, hoje, somaDias, salvarCfg, resumoDe, daCasa, temGaleria, exemploG, galeria, perfilDe } from "./nucleo.js?v=40";
+import { h, cfg, db, hoje, somaDias, salvarCfg, resumoDe, daCasa, temGaleria, exemploG, galeria, perfilDe } from "./nucleo.js?v=41";
 import { LETRAS, CAPAS, PADRAO_V, lerVisual, siteLimpo, instaLimpo, carregaLetra, corDoLogo, contraste } from "../visual.js?v=69";
-import { ic, toast, tentar, bt, campo, cp, lerImagem, lerFotoLeve, perguntar, erroEm } from "./ui.js?v=40";
-import { exemploDoc, exemploPdf } from "./fichas.js?v=40";
-import { ESTILOS_PDF, TAMANHOS, PADRAO_P, lerPdf, lerFolha, guiaA4, moldura } from "./capas.js?v=40";
-import { baixarPdf } from "./pdf.js?v=40";
-import { pronta } from "./galeria.js?v=40";
+import { ic, toast, tentar, bt, campo, cp, lerImagem, lerFotoLeve, perguntar, erroEm } from "./ui.js?v=41";
+import { exemploDoc, exemploPdf } from "./fichas.js?v=41";
+import { ESTILOS_PDF, TAMANHOS, PADRAO_P, lerPdf, lerFolha, guiaA4, moldura } from "./capas.js?v=41";
+import { baixarPdf } from "./pdf.js?v=41";
+import { pronta } from "./galeria.js?v=41";
 
 const CORES = [["Roxo", "#6d28d9"], ["Azul", "#1f4fd8"], ["Verde", "#1f6b4f"], ["Vinho", "#7a1f3d"], ["Terracota", "#b4532a"], ["Dourado", "#a67c2d"], ["Rosa", "#c2477f"], ["Preto", "#1c1a20"]];
 const escolheImg = (f) => { const a = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp" }); a.onchange = () => a.files[0] && f(a.files[0]); a.click(); };

@@ -1,10 +1,10 @@
 // O negócio de quem administra a plataforma: assinaturas, cobranças, interessados e dinheiro.
 // Tudo o que é seu fica em "negocio", que nenhuma empresa lê. O cadastro da empresa guarda só nome, situação e validade.
-import { DEMO, h, brl, hoje, dia, MESES, norm, soma, somaDias, somaMeses, dias, sess, cfg, conta as K, linkDe, novoId, pixCodigo, qr, trocarTexto, zap, FORMAS } from "./nucleo.js?v=40";
-import { telaConversas, conversarCom, novas, sup, irPara, semResposta, enviarPara, PRONTAS } from "./suporte.js?v=40";
-import { iniciais } from "./fichas.js?v=40";
-import { AZUL, FERRO, barrasV, barrasH, linhas } from "./graficos.js?v=40";
-import { ic, toast, tentar, bt, bi, bz, selo, fechar, janela, perguntar, campo, cp, secao, lista, copiar } from "./ui.js?v=40";
+import { DEMO, h, iso, brl, hoje, dia, MESES, norm, soma, somaDias, somaMeses, dias, sess, cfg, conta as K, linkDe, novoId, pixCodigo, qr, trocarTexto, zap, FORMAS } from "./nucleo.js?v=41";
+import { telaConversas, conversarCom, novas, sup, irPara, semResposta, enviarPara, PRONTAS } from "./suporte.js?v=41";
+import { iniciais } from "./fichas.js?v=41";
+import { AZUL, FERRO, barrasV, barrasH, linhas } from "./graficos.js?v=41";
+import { ic, toast, tentar, bt, bi, bz, selo, fechar, janela, perguntar, campo, cp, secao, lista, copiar } from "./ui.js?v=41";
 
 let ir = () => {}, S = null, P = null, falta = false, V = { aba: "v", sit: "", etapa: "", ano: hoje().slice(0, 4), nat: "" };
 export const esquecerNegocio = () => { S = P = null; falta = false; };
@@ -91,12 +91,36 @@ function editar(e) {
   const f = ficha(e), n = campo({ ob: 1 }, e.nome), C = contatoDe({ ...f, responsavel: f.responsavel || e.contato }), p = camposPlano(plano(e)), v = campo({ t: "date", ob: 1 }, e.validade), c = h("input", { type: "checkbox", checked: !!f.cortesia }), o = campo({ t: "area" }, f.notas);
   formulario(`Editar ${e.nome}`, [secao("", h("div", { class: "campos" }, cp("Nome da empresa *", n), cp("Acesso até *", v))), secao("Contato", mostraContato(C)), secao("Plano", h("div", { class: "campos" }, cp("Plano", p.n), cp("Valor", p.v), cp("Dura quantos meses", p.m)), h("label", { class: "marca1" }, c, " Cortesia: usa sem pagar e não entra na receita")), secao("Anotações só suas", cp("A empresa não vê", o, 1))], "Salvar", () => tentar(() => salvar([reg(e, { ...lerC(C), ...p.ler(), cortesia: c.checked, notas: o.ler() })], { id: e.id, nome: n.ler(), ...(v.ler() !== e.validade ? { validade: v.ler() } : {}) }, P), "Cadastro salvo."));
 }
+// O único lugar que grava pagamento de assinatura e renova o acesso, para o registro à mão e para o automático.
+const lancaPago = async (e, id, x, l, situacao = {}) => { const antes = e.validade, depois = somaMeses(antes > hoje() ? antes : hoje(), x.meses); await salvar([{ id, reg: { tipo: "lanc", natureza: "Receita", categoria: "Assinatura", empresa: e.id, nome: e.nome, ...x, ...l, antes, depois, criado: new Date().toISOString() } }, reg(e, { ...x, cancelada: "", motivo: "", cortesia: false })], { id: e.id, ...situacao, validade: depois, pago: true }, P); };
+let liberando = false;
+// Assinaturas pagas pelo Asaas: libera o acesso e avisa o servidor. O lançamento tem número fixo, então repetir não renova duas vezes.
+// shortcut: só libera com o sistema aberto por quem administra, dar ao servidor uma chave do Firebase quando houver muitos assinantes.
+export async function liberarPagos() {
+  if (liberando) return; liberando = true;
+  try {
+    const { pagos: L } = await K.cobranca("planoPagos", {}); if (!L.length) return; await ler(); let n = 0;
+    for (const p of L) { const id = "asaas-" + p.id, e = S.E.find((y) => y.id === p.empresa); if (!e || falta) { console.error("pagamento sem liberar", p.id); continue; }
+      if (!S.L.some((y) => y.id === id)) { await lancaPago(e, id, { plano: p.plano, valor: p.valor / 100, meses: 1 }, { descricao: `Plano ${p.plano}, pago pelo Asaas`, data: iso(new Date(p.pago)), forma: p.forma }); n++; }
+      await K.cobranca("planoBaixa", { ids: [p.id] }); }
+    if (n) toast(n === 1 ? "Uma assinatura foi paga e liberada." : `${n} assinaturas foram pagas e liberadas.`);
+  } finally { liberando = false; }
+}
+// Cancelada ou bloqueada não pode continuar sendo cobrada. Se falhar aqui, a mudança não acontece.
+const pararCobranca = async (e) => { if (K.cobranca) await K.cobranca("planoEncerra", { empresa: e.id }); };
+async function contaAsaas() {
+  let v; if (!await tentar(async () => { v = await K.cobranca("planoConta", {}); })) return;
+  const n = campo({ ob: 1 }, v.nome), dc = campo({ ob: 1, k: "documento" }, v.documento), k = campo({ t: "password" }), li = h("input", { type: "checkbox", role: "switch", checked: v.ligado }); k.in.autocomplete = "off";
+  formulario("Receber assinaturas pelo Asaas", [h("p", { class: "txt" }, v.conta ? `Conta ligada: ${v.conta}. Deixe a chave em branco para manter.` : "No Asaas, crie uma chave de API na área de integrações e cole aqui. Ela fica cifrada e não aparece de novo."), h("div", { class: "campos" }, cp("Nome de quem vende *", n), cp("CPF ou CNPJ de quem vende *", dc), cp("Chave do Asaas", k, 1)),
+    h("label", { class: "sim" }, li, h("span", {}, "Contratação aberta", h("small", {}, "As empresas passam a ver os planos e a pagar. Antes de abrir, atualize os Termos de Uso.")))], "Salvar", async () => {
+    try { await K.cobranca("planoLigar", { nome: n.ler(), documento: dc.ler(), chave: k.ler(), ligado: li.checked }); toast(li.checked ? "Contratação aberta." : "Salvo. A contratação está fechada."); } catch (x) { toast(/\s/.test(x.message) ? x.message : "Não consegui salvar. Tente de novo.", "erro"); return false; } });
+}
 function receber(e) {
   const p = camposPlano(plano(e)), d = campo({ t: "date", ob: 1 }, hoje()), fo = campo({ t: "sel", op: FORMAS }, "Pix"), ob = campo({}), id = novoId(), base = e.validade > hoje() ? e.validade : hoje(), ate = h("p", { class: "alerta calmo" }), conta = () => { ate.textContent = `O acesso vai de ${dia(e.validade)} para ${dia(somaMeses(base, p.ler().meses))}.`; };
   p.n.in.addEventListener("change", conta); p.m.in.addEventListener("input", conta); conta();
   formulario("Registrar pagamento", [h("p", { class: "rotulo" }, e.nome), h("div", { class: "campos" }, cp("Plano", p.n), cp("Valor recebido *", p.v), cp("Libera quantos meses *", p.m), cp("Recebido em *", d), cp("Forma", fo), cp("Observação", ob)), ate], "Confirmar pagamento", () => {
     const x = p.ler(); if (!(x.valor > 0)) { toast("Informe o valor recebido.", "erro"); return false; } const depois = somaMeses(base, x.meses);
-    return tentar(() => salvar([{ id, reg: { tipo: "lanc", natureza: "Receita", categoria: "Assinatura", empresa: e.id, nome: e.nome, descricao: ob.ler() || `Plano ${x.plano || "avulso"}`, ...x, data: d.ler(), forma: fo.ler(), antes: e.validade, depois, criado: new Date().toISOString() } }, reg(e, { ...x, cancelada: "", motivo: "", cortesia: false })], { id: e.id, status: "ativa", validade: depois, pago: true }, P), `Pagamento registrado. Acesso até ${dia(depois)}.`);
+    return tentar(() => lancaPago(e, id, x, { descricao: ob.ler() || `Plano ${x.plano || "avulso"}`, data: d.ler(), forma: fo.ler() }, { status: "ativa" }), `Pagamento registrado. Acesso até ${dia(depois)}.`);
   });
 }
 async function apagarLanc(x) {
@@ -115,14 +139,14 @@ function interessado(l = {}) {
 }
 async function bloquear(e) {
   const b = e.status === "ativa"; if (b && !await perguntar(`Bloquear ${e.nome}?`, "Ela continua podendo consultar e exportar, mas não grava nada novo.", "Bloquear", "x")) return;
-  await tentar(async () => { await K.mudarEmpresa(e.id, { status: b ? "bloqueada" : "ativa" }); await ler(); P(); }, b ? "Empresa bloqueada." : "Empresa liberada.");
+  await tentar(async () => { if (b) await pararCobranca(e); await K.mudarEmpresa(e.id, { status: b ? "bloqueada" : "ativa" }); await ler(); P(); }, b ? "Empresa bloqueada." : "Empresa liberada.");
 }
 // A conta de teste vê também o que ainda não foi liberado para as outras empresas (recursos.js). A marca é gravada só pelo administrador.
 async function contaTeste(e) {
   if (!e.teste && !await perguntar(`Liberar funções em teste para ${e.nome}?`, "Ela passa a ver e usar funções que as outras empresas ainda não veem, como IA e recebimento automático. Elas podem falhar: escolha uma empresa sua.", "Liberar")) return;
   await tentar(async () => { await K.mudarEmpresa(e.id, { teste: !e.teste }); await ler(); P(); }, e.teste ? "As funções em teste foram escondidas nesta empresa." : "Funções em teste liberadas para esta empresa.");
 }
-function cancelar(e) { const m = campo({ t: "sel", op: MOTIVOS }), o = campo({ t: "area" }); formulario(`Cancelar ${e.nome}`, [h("p", { class: "txt" }, `O acesso continua até ${dia(e.validade)}. Depois, a empresa só consulta e exporta. Nenhum dado dela é apagado.`), h("div", { class: "campos" }, cp("Motivo", m, 1), cp("O que ela contou", o, 1))], "Marcar como cancelada", () => tentar(() => salvar([reg(e, { cancelada: hoje(), motivo: m.ler(), saida: o.ler() })], null, P), "Assinatura cancelada.")); }
+function cancelar(e) { const m = campo({ t: "sel", op: MOTIVOS }), o = campo({ t: "area" }); formulario(`Cancelar ${e.nome}`, [h("p", { class: "txt" }, `O acesso continua até ${dia(e.validade)}. Depois, a empresa só consulta e exporta. Nenhum dado dela é apagado.`), h("div", { class: "campos" }, cp("Motivo", m, 1), cp("O que ela contou", o, 1))], "Marcar como cancelada", () => tentar(async () => { await pararCobranca(e); await salvar([reg(e, { cancelada: hoje(), motivo: m.ler(), saida: o.ler() })], null, P); }, "Assinatura cancelada.")); }
 const reativar = (e) => tentar(() => salvar([reg(e, { cancelada: "", motivo: "" })], null, P), "Assinatura reativada.");
 function darDias(e) { const n = campo({ t: "number", ob: 1 }, 7), b = e.validade > hoje() ? e.validade : hoje(); n.in.min = 1; n.in.max = 365; formulario("Dar mais dias", [h("p", { class: "txt" }, `${e.nome} tem acesso até ${dia(e.validade)}. Os dias somam sem registrar pagamento.`), cp("Quantos dias", n)], "Liberar", () => tentar(async () => { await K.mudarEmpresa(e.id, { validade: somaDias(b, Math.min(365, Math.max(1, Math.round(+n.ler()) || 1))) }); await ler(); P(); }, "Dias liberados.")); }
 async function reconvidar(e) { let c; if (await tentar(async () => { c = await K.reconvidar(e); await ler(); P(); })) convite(S.E.find((x) => x.id === e.id) || e, c); }
@@ -197,6 +221,7 @@ function ajustes({ bloco }) {
   return h("form", { class: "neg0", onsubmit: (e) => { e.preventDefault(); const { id, ...resto } = c; tentar(() => salvar([{ id: "config", reg: { ...resto, tipo: "config", planos: pl.ler().filter((x) => x.nome).map((x) => ({ nome: x.nome, valor: +x.valor || 0, meses: Math.min(60, Math.max(1, Math.round(+x.meses) || 1)) })), diasTeste: Math.min(365, Math.max(1, Math.round(+t.ler()) || 14)), meta: m.ler(), pixChave: k.ler(), pixNome: n.ler(), pixCidade: ci.ler(), prontas: pr.ler().split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 20), ...Object.fromEntries(Object.entries(X).map(([a, b]) => [a, b.ler() || PADRAO[a]])) } }], null, P), "Ajustes salvos."); } },
     bloco("Cadastro pelo site", "", h("label", { class: "sim" }, ab, h("span", {}, "Aceitar cadastros novos", h("small", {}, "Quem confirma o e-mail começa a usar na hora, com 14 dias grátis. Você muda a validade de cada empresa quando quiser.")))),
     bloco("Planos", "Mudar aqui não altera o valor de quem já assina.", pl.el, h("div", { class: "campos" }, cp("Dias de teste por convite", t), cp("Meta de receita por mês", m))),
+    K.cobranca && bloco("Pagamento automático", "As empresas assinam pelo sistema, no Pix ou no cartão, e a cobrança se repete todo mês.", h("div", { class: "faixa" }, bt("Configurar o Asaas", contaAsaas, "", "recibo"))),
     bloco("Pix para receber as assinaturas", "", h("p", { class: "fraco" }, `Em branco, usa o Pix de ${cfg.empresa}.`), h("div", { class: "campos" }, cp("Chave Pix", k, 1), cp("Nome de quem recebe", n), cp("Cidade", ci))),
     bloco("Mensagens", "", h("p", { class: "fraco" }, "O sistema troca {empresa}, {responsavel}, {validade}, {plano}, {valor} e {link}."), h("div", { class: "campos" }, Object.keys(T).map((x) => cp(T[x], X[x])))), bloco("Respostas prontas da conversa", "", h("div", { class: "pr0" }, cp("Uma por linha. Elas aparecem no botão do raio, ao lado de onde você escreve.", pr, 1))), h("div", { class: "pe" }, h("button", { class: "bt p" }, "Salvar ajustes")));
 }

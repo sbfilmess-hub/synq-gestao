@@ -1,12 +1,12 @@
 // A transcrição na tela: buscar, corrigir, dividir, trocar quem fala, marcar, traduzir e baixar.
-import { h, novoId } from "./nucleo.js?v=40";
-import { ic, bt, bi, menu, toast, janela, fechar, cp, copiar } from "./ui.js?v=40";
-import { baixarPdf } from "./pdf.js?v=40";
-import * as E from "./escuta.js?v=40";
-import { LINGUAS, corE, traduzirAqui, usarTraducao } from "./escuta-ia.js?v=40";
-import { comIA } from "./escutapartes.js?v=40";
-import { criarCorte } from "./cortes.js?v=40";
-import * as T from "./escuta-textos.js?v=40";
+import { h, novoId } from "./nucleo.js?v=41";
+import { ic, bt, bi, menu, toast, janela, fechar, cp, copiar } from "./ui.js?v=41";
+import { baixarPdf } from "./pdf.js?v=41";
+import * as E from "./escuta.js?v=41";
+import { LINGUAS, corE, traduzirAqui, usarTraducao } from "./escuta-ia.js?v=41";
+import { comIA } from "./escutapartes.js?v=41";
+import { criarCorte } from "./cortes.js?v=41";
+import * as T from "./escuta-textos.js?v=41";
 
 const lista = (L, v) => { const s = h("select", {}, L.map(([k, n]) => h("option", { value: k }, n))); s.value = v; return s; }, plano = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), realce = typeof Highlight === "function" && CSS.highlights;
 const realca = (nome, R) => { if (realce) R.length ? CSS.highlights.set(nome, new Highlight(...R)) : CSS.highlights.delete(nome); };

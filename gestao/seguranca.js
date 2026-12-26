@@ -1,7 +1,7 @@
 // Verificação em duas etapas: senha e um código de 6 números que muda a cada 30 segundos, em um aplicativo autenticador.
 // Quem confere o código é o Firebase, no servidor. O segredo aparece uma vez, só nesta tela, e o QR code é desenhado aqui mesmo.
-import { h, conta as K, sess, qr, dia } from "./nucleo.js?v=40";
-import { bt, toast, fechar, janela, perguntar, selo, copiar } from "./ui.js?v=40";
+import { h, conta as K, sess, qr, dia } from "./nucleo.js?v=41";
+import { bt, toast, fechar, janela, perguntar, selo, copiar } from "./ui.js?v=41";
 
 const ERROS = { "auth/invalid-verification-code": "Código incorreto. Confira o aplicativo e use o código que está na tela agora.", "auth/code-expired": "O código venceu. Use o próximo.", "auth/totp-challenge-timeout": "Demorou demais. Comece de novo.", "auth/invalid-credential": "A senha não confere.", "auth/wrong-password": "A senha não confere.", "auth/too-many-requests": "Muitas tentativas. Aguarde alguns minutos.", "auth/network-request-failed": "Sem conexão. Confira a internet.", "auth/operation-not-allowed": "A verificação em duas etapas ainda não foi liberada no servidor. Avise o suporte.", "auth/maximum-second-factor-count-exceeded": "Você já tem o máximo de aparelhos.", "auth/weak-password": "Essa senha é fraca. Use 8 caracteres ou mais, com letras e números.", "auth/requires-recent-login": "Saia, entre de novo e troque a senha em seguida.", "auth/unverified-email": "Confirme seu e-mail primeiro.", cancelou: "Nada foi alterado." };
 export const erro2 = (x) => ERROS[x?.code] || "Não consegui concluir. Tente de novo.";

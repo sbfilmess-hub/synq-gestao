@@ -1,9 +1,9 @@
 // A empresa avisa o cliente por notificação e por e-mail. O texto vem pronto, e a pessoa confere antes de enviar.
-import { DEMO, h, brl, cfg, conta, db, dia, diaDe, norm, vencida, fimPlano, linkDe, temGaleria, galeriaDe } from "./nucleo.js?v=40";
-import { bt, campo, cp, janela, fechar, toast, ic, copiar } from "./ui.js?v=40";
-import { mensagemCob, marcarCob, comoPagar } from "./regua.js?v=40";
-import { ultimoAdiamento, textoAdiada } from "./adiar.js?v=40";
-import { linkServe } from "./encargos.js?v=40";
+import { DEMO, h, brl, cfg, conta, db, dia, diaDe, norm, vencida, fimPlano, linkDe, temGaleria, galeriaDe } from "./nucleo.js?v=41";
+import { bt, campo, cp, janela, fechar, toast, ic, copiar } from "./ui.js?v=41";
+import { mensagemCob, marcarCob, comoPagar } from "./regua.js?v=41";
+import { ultimoAdiamento, textoAdiada } from "./adiar.js?v=41";
+import { linkServe } from "./encargos.js?v=41";
 const pede = async (r, x) => (DEMO ? (r === "cliEstado" ? { aparelhos: x.area ? 1 : 0, semEmail: false, email: true, ultimo: 0 } : { app: x.app ? 1 : 0, email: !!x.email }) : conta.cobranca(r, x));
 export async function avisarCliente({ ct, p, tipo: quer, pronto }) {
   if (vencida()) return toast(fimPlano(), "erro"); ct ??= p?.contrato && db.contratos.find((c) => c.numero === p.contrato); const nome = p?.cliente || ct?.cliente || "", cl = db.clientes.find((x) => norm(x.nome) === norm(nome)) || {}, area = ct?.portal || "";

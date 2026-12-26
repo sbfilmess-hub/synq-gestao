@@ -1,10 +1,10 @@
 // Notas, reuniões, entregas e horas da equipe.
-import { h, hoje, dia, norm, somaDias, somaMeses, dias, db, sess, gere, equipe, ehFinal, salvarReg, MESES, zap, brl, cfg } from "./nucleo.js?v=40";
-import { ic, bt, bi, selo, tentar, menu, copiar, toast } from "./ui.js?v=40";
-import { abrir, ver, excluir } from "./fichas.js?v=40";
-import { horas, passar } from "./cronometro.js?v=40";
-import { podeG, minhaG, ligadoG } from "./gcal.js?v=40";
-import { botaoVoz } from "./voz.js?v=40";
+import { h, hoje, dia, norm, somaDias, somaMeses, dias, db, sess, gere, equipe, ehFinal, salvarReg, MESES, zap, brl, cfg } from "./nucleo.js?v=41";
+import { ic, bt, bi, selo, tentar, menu, copiar, toast } from "./ui.js?v=41";
+import { abrir, ver, excluir } from "./fichas.js?v=41";
+import { horas, passar } from "./cronometro.js?v=41";
+import { podeG, minhaG, ligadoG } from "./gcal.js?v=41";
+import { botaoVoz } from "./voz.js?v=41";
 
 /* ---------- notas ---------- */
 const CORES_N = ["", "roxo", "azul", "verde", "ambar"], NOMES_N = { "": "Sem cor", roxo: "Roxo", azul: "Azul", verde: "Verde", ambar: "Âmbar" };

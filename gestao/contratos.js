@@ -1,7 +1,7 @@
 // Contratos dos outros ramos: estúdio, imóveis, empresas, edição e freelance. O de casamento, 15 anos e eventos está em papel.js.
 // As cláusulas iguais ficam escritas uma vez só. "@apelido" vira o número certo, e "⟦apelido⟧" cita a cláusula.
-import { CONTRATO, IMAGEM } from "./papel.js?v=40";
-import { numerar } from "./clausulas.js?v=40";
+import { CONTRATO, IMAGEM } from "./papel.js?v=41";
+import { numerar } from "./clausulas.js?v=41";
 
 const quem = (neste) => `## Quem assina
 

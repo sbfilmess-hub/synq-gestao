@@ -1,12 +1,12 @@
 // Página que o cliente abre pelo link: assinar um documento ou preencher os dados. Não pede senha.
-import { $, h, brl, dia, resumoDe, abrirPublico, publicos, linkDe, avisarEvento } from "./nucleo.js?v=40";
-import { ic, docFmt, toast, campo, cp, secao, ligarCep, quadroAssinatura, docCerto, erroEm, vigiar } from "./ui.js?v=40";
+import { $, h, brl, dia, resumoDe, abrirPublico, publicos, linkDe, avisarEvento } from "./nucleo.js?v=41";
+import { ic, docFmt, toast, campo, cp, secao, ligarCep, quadroAssinatura, docCerto, erroEm, vigiar } from "./ui.js?v=41";
 import { vestir, logotipo } from "../visual.js?v=69";
-import { areaDoCliente, desenhaArea, avaliacao } from "./area.js?v=40";
-import { papel, assinado } from "./papel.js?v=40";
-import { vesteA4, aparelhoDe } from "./capas.js?v=40";
-import { baixarPdf, imprimirDoc } from "./pdf.js?v=40";
-import { aprovar, jaPassou } from "./aprovar.js?v=40";
+import { areaDoCliente, desenhaArea, avaliacao } from "./area.js?v=41";
+import { papel, assinado } from "./papel.js?v=41";
+import { vesteA4, aparelhoDe } from "./capas.js?v=41";
+import { baixarPdf, imprimirDoc } from "./pdf.js?v=41";
+import { aprovar, jaPassou } from "./aprovar.js?v=41";
 const Q = new URLSearchParams(location.search), token = Q.get("t") || "", area = Q.get("c") || "", de = /^[A-Za-z0-9]{24,}$/.test(Q.get("de") || "") && Q.get("de"), app = $("#app"), img = (s, c, alt) => /^data:image\/(png|jpeg|webp);base64,/.test(s || "") && h("img", { src: s, class: c, alt });
 const pagina = (p, ...k) => { vestir(p?.visual); $("#toast")?.classList.remove("on"); app.replaceChildren(h("div", { class: "pub" }, h("i", { class: "hz-ceu", "aria-hidden": "true" }), h("header", {}, logotipo(p?.logo, p?.nomeEmpresa) || h("b", {}, p?.nomeEmpresa || "")), h("main", {}, de && h("a", { class: "volta", href: linkDe("publico.html?c=" + de) }, "‹ Área do cliente"), k))); };
 const aviso = (p, t, d, ...k) => pagina(p, h("section", { class: "bloco fimp" }, h("h1", {}, t), h("p", {}, d), k));
@@ -35,7 +35,7 @@ function formulario(p) {
     PC.length > 0 && h("section", {}, h("h2", { id: "h-pac" }, "Escolha o seu pacote *"), h("div", { class: "pac1", role: "radiogroup", "aria-labelledby": "h-pac" }, PC.map((x) => h("label", {}, h("input", { type: "radio", name: "pacote", value: x.id, required: true, checked: antes.pacote === x.id }), h("span", {}, h("b", {}, x.nome), !x.semValor && x.valor > 0 && h("strong", {}, brl(x.valor)), x.horas && h("small", {}, `${x.horas}${/\D/.test(x.horas) ? "" : " horas de cobertura"}`), x.inclui && h("small", { class: "pre" }, x.inclui)))))), F.map(([t, L]) => secao(t, h("div", { class: "campos" }, L.map(([k, n, f]) => { C[k] = campo({ ...f, k }, antes[k] ?? p.inicial?.[k] ?? ""); if (AC[k]) C[k].in.autocomplete = AC[k]; if (C[k].in.maxLength !== undefined) C[k].in.maxLength = k === "telefone" ? 60 : 500; return cp(n + (f.ob ? " *" : ""), C[k], f.t === "area"); })))), h("p", { class: "fraco" }, `Seus dados serão usados por ${p.nomeEmpresa} só para o atendimento e o contrato.`), b)); ligarCep(C);
 }
 async function quadro(p) {
-  document.title = p.titulo || "Quadro"; document.documentElement.classList.remove("escuro"); const { abrirQuadro } = await import("./quadro.js?v=40"), F = p.figs || {}; document.getElementById("app").replaceChildren();
+  document.title = p.titulo || "Quadro"; document.documentElement.classList.remove("escuro"); const { abrirQuadro } = await import("./quadro.js?v=41"), F = p.figs || {}; document.getElementById("app").replaceChildren();
   abrirQuadro({ dados: p, nome: p.titulo || "Quadro", modelo: p.nomeEmpresa || "", edita: false, figura: async (id) => (/^img\//.test(id) ? id : F[id] ? (await publicos.ler(F[id]))?.dados || "" : "") });
 }
 function questionario(p) {

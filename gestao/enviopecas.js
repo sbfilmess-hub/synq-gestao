@@ -1,9 +1,9 @@
 // O lado da empresa na aprovação por link: escolher as peças, mandar, lembrar e fechar o link. O cliente responde em aprovar.js.
-import { h, hoje, dia, iso, norm, db, cfg, gere, codigo, colunas, gravar, novo as op, figuras, publicos, pecasPublico, contratosDe, linkDe, zap } from "./nucleo.js?v=40";
-import { ic, bt, toast, tentar, janela, fechar, perguntar } from "./ui.js?v=40";
-import { enviarLink, fonte } from "./fichas.js?v=40";
-import { nomeF, aprovacao } from "./conteudo.js?v=40";
-import { linkCerto } from "./espaco.js?v=40";
+import { h, hoje, dia, iso, norm, db, cfg, gere, codigo, colunas, gravar, novo as op, figuras, publicos, pecasPublico, contratosDe, linkDe, zap } from "./nucleo.js?v=41";
+import { ic, bt, toast, tentar, janela, fechar, perguntar } from "./ui.js?v=41";
+import { enviarLink, fonte } from "./fichas.js?v=41";
+import { nomeF, aprovacao } from "./conteudo.js?v=41";
+import { linkCerto } from "./espaco.js?v=41";
 
 const MAX = 30, MAX_FIG = 60, nP = (n) => `${n} ${n === 1 ? "peça" : "peças"}`, linkA = (t) => linkDe("publico.html?t=" + t);
 export const uteis = (d0, n) => { const [a, m, d] = d0.split("-").map(Number), x = new Date(a, m - 1, d); while (n > 0) { x.setDate(x.getDate() + 1); if (x.getDay() % 6) n--; } return iso(x); };

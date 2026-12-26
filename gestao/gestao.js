@@ -1,45 +1,46 @@
-import { ligarGestos } from "./gestos.js?v=40";
-import { adiar } from "./adiar.js?v=40";
-import { temCob, nomeCob } from "./encargos.js?v=40";
-import { SERVS, cobAtiva, painelCob, vigiarPagos, linksDeVarias } from "./cobranca.js?v=40";
-import { paraCobrar, centralCob, botaoCob } from "./regua.js?v=40";
-import { ligarAvisos, painelAvisos, abrirAvisosApp, convite } from "./avisos.js?v=40";
-import { RAMOS, LISTA, TELAS } from "./ramos.js?v=40";
-import { emTeste } from "./recursos.js?v=40";
-import { BASES } from "./contratos.js?v=40";
-import { baixarPdf, imprimirDoc } from "./pdf.js?v=40";
-import { DEMO, pode, fixasNoFim, renovarFixa, $, h, iso, brl, curto, hoje, dia, MESES, MESL, norm, soma, somaDias, somaMeses, dias, E, ENTS, cfg, colunas, ehFinal, funil, db, lixeira, aoMudar, gravar, salvarCfg, ligar, receitas, despesas, vendidos, despesasDe, itensDe, deve, contratosDe, situacao, salvarReg, restaurar, apagarDeVez, varios, semTarefa, sincronizar, proximoContato, novo as op, lerCSV, novosDe, colunasDe, sess, PAPEIS, gere, vencida, equipe, estado, conta as K, linkDe, acompanhar, aoChegar, googleAgenda, arquivoAgenda, chavePix, linkGoogle, temGaleria, contratoDaGaleria, semGaleria, galeriaParecida, ligarGaleria, tarefasDe, galeria, faz, coisas, PERFIS, aoSair, trocarRamos, mostra, fimPlano, vaiAte, semPlano } from "./nucleo.js?v=40";
-import { VERDE, AZUL, FERRO, medidor, barrasH, barrasV, rosca, faisca, linhas, tabelaDe, esconde } from "./graficos.js?v=40";
+import { ligarGestos } from "./gestos.js?v=41";
+import { adiar } from "./adiar.js?v=41";
+import { temCob, nomeCob } from "./encargos.js?v=41";
+import { SERVS, cobAtiva, painelCob, vigiarPagos, linksDeVarias } from "./cobranca.js?v=41";
+import { paraCobrar, centralCob, botaoCob } from "./regua.js?v=41";
+import { ligarAvisos, painelAvisos, abrirAvisosApp, convite } from "./avisos.js?v=41";
+import { RAMOS, LISTA, TELAS } from "./ramos.js?v=41";
+import { emTeste } from "./recursos.js?v=41";
+import { BASES } from "./contratos.js?v=41";
+import { baixarPdf, imprimirDoc } from "./pdf.js?v=41";
+import { DEMO, pode, fixasNoFim, renovarFixa, $, h, iso, brl, curto, hoje, dia, MESES, MESL, norm, soma, somaDias, somaMeses, dias, E, ENTS, cfg, colunas, ehFinal, funil, db, lixeira, aoMudar, gravar, salvarCfg, ligar, receitas, despesas, vendidos, despesasDe, itensDe, deve, contratosDe, situacao, salvarReg, restaurar, apagarDeVez, varios, semTarefa, sincronizar, proximoContato, novo as op, lerCSV, novosDe, colunasDe, sess, PAPEIS, gere, vencida, equipe, estado, conta as K, linkDe, acompanhar, aoChegar, googleAgenda, arquivoAgenda, chavePix, linkGoogle, temGaleria, contratoDaGaleria, semGaleria, galeriaParecida, ligarGaleria, tarefasDe, galeria, faz, coisas, PERFIS, aoSair, trocarRamos, mostra, fimPlano, vaiAte, semPlano } from "./nucleo.js?v=41";
+import { VERDE, AZUL, FERRO, medidor, barrasH, barrasV, rosca, faisca, linhas, tabelaDe, esconde } from "./graficos.js?v=41";
 import { mudouVisual } from "../visual.js?v=69";
-import { camposLocal, docCerto, erroEm, menu, parado, ic, toast, tentar, bt, bi, bz, linkSite, selo, fechar, janela, perguntar, num2, campo, cp, copiar, lerImagem, lerFotoLeve, cart } from "./ui.js?v=40";
-import { linkCadastro, editarModelo, atualizarFichas, abrir, ver, verContrato, verDoc, pagar, cobrar, seloP, excluir, virar, perder, moverOrc, iniciais, gerarDoc, modelos, criarBase, criarIlustrado, faltamIlustrados, modelosAntigos, renovarModelos, verModelo, seloDoc, lembrar, gerirColunas, gerirEtapas, gerirTags, gerirCadencias, formularioDe, linkDoc, enviarLink, minhaAssinatura, formContrato, marcaPdf } from "./fichas.js?v=40";
-import { abertura } from "./abertura.js?v=40";
-import { telaNotas, telaReunioes, telaPrazos, telaHoras, ehReuniao, linkCerto } from "./espaco.js?v=40";
-import { telaConteudo } from "./conteudo.js?v=40";
-import { telaQuadros } from "./quadros.js?v=40";
-import { telaFerramentas, horizonte, ceu, nasce } from "./ferramentas.js?v=40";
-import { telaTranscricoes } from "./escutatela.js?v=40";
-import { importarExtrato } from "./extrato.js?v=40";
-import { botaoVoz } from "./voz.js?v=40";
-import { verificacao } from "./humano.js?v=40";
-import { telaEquipamentos, avisosE } from "./equipamentos.js?v=40";
-import { botao as cron, passar, verTempos } from "./cronometro.js?v=40";
-import { telaBackup, avisosB } from "./backup.js?v=40";
-import { conferirMensais, avisosM } from "./mensal.js?v=40";
-import { ehComeco, caminhos, pedidosPlano } from "./comeco.js?v=40";
-import { avisosP } from "./enviopecas.js?v=40";
-import { painelIA, autorizar } from "./conexao.js?v=40";
-import { avatar, comOlho, cartForm, painelPerfil, abrirPerfil, painelEquipe, convidar, painelUso } from "./perfil.js?v=40";
-import { abrirAssistente, ligarAssistente } from "./assistente.js?v=40";
-import { pedidoDe } from "./entregas.js?v=40";
-import { ligarSuporte, telaSuporte, atualizarSuporte, novas, sup, irPara } from "./suporte.js?v=40";
-import { verPedido } from "./pedido.js?v=40";
-import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=40";
-import { agendarPortais, avisosCliente, telaAvaliacoes } from "./portal.js?v=40";
-import { abrirAjuda, escrever } from "./ajuda.js?v=40";
-import { abrirSeguranca, campoCodigo, limpo, erro2 } from "./seguranca.js?v=40";
-import { painelCopia, copiaSozinha, copiarAgora, copiaAtrasada, baixarCopia, aoCopiar } from "./copia.js?v=40";
-import { podeG, minhaG, ligadoG, estadoG, conectarG, desligarG, sincronizarG, agendarG, aoSincronizar, confirmarG } from "./gcal.js?v=40";
+import { camposLocal, docCerto, erroEm, menu, parado, ic, toast, tentar, bt, bi, bz, linkSite, selo, fechar, janela, perguntar, num2, campo, cp, copiar, lerImagem, lerFotoLeve, cart } from "./ui.js?v=41";
+import { linkCadastro, editarModelo, atualizarFichas, abrir, ver, verContrato, verDoc, pagar, cobrar, seloP, excluir, virar, perder, moverOrc, iniciais, gerarDoc, modelos, criarBase, criarIlustrado, faltamIlustrados, modelosAntigos, renovarModelos, verModelo, seloDoc, lembrar, gerirColunas, gerirEtapas, gerirTags, gerirCadencias, formularioDe, linkDoc, enviarLink, minhaAssinatura, formContrato, marcaPdf } from "./fichas.js?v=41";
+import { abertura } from "./abertura.js?v=41";
+import { telaNotas, telaReunioes, telaPrazos, telaHoras, ehReuniao, linkCerto } from "./espaco.js?v=41";
+import { telaConteudo } from "./conteudo.js?v=41";
+import { telaQuadros } from "./quadros.js?v=41";
+import { telaFerramentas, horizonte, ceu, nasce } from "./ferramentas.js?v=41";
+import { telaTranscricoes } from "./escutatela.js?v=41";
+import { importarExtrato } from "./extrato.js?v=41";
+import { botaoVoz } from "./voz.js?v=41";
+import { verificacao } from "./humano.js?v=41";
+import { telaEquipamentos, avisosE } from "./equipamentos.js?v=41";
+import { botao as cron, passar, verTempos } from "./cronometro.js?v=41";
+import { telaBackup, avisosB } from "./backup.js?v=41";
+import { conferirMensais, avisosM } from "./mensal.js?v=41";
+import { ehComeco, caminhos, pedidosPlano } from "./comeco.js?v=41";
+import { assinar } from "./assinar.js?v=41";
+import { avisosP } from "./enviopecas.js?v=41";
+import { painelIA, autorizar } from "./conexao.js?v=41";
+import { avatar, comOlho, cartForm, painelPerfil, abrirPerfil, painelEquipe, convidar, painelUso } from "./perfil.js?v=41";
+import { abrirAssistente, ligarAssistente } from "./assistente.js?v=41";
+import { pedidoDe } from "./entregas.js?v=41";
+import { ligarSuporte, telaSuporte, atualizarSuporte, novas, sup, irPara } from "./suporte.js?v=41";
+import { verPedido } from "./pedido.js?v=41";
+import { verGaleria, formGaleria, enviarGaleria, situacaoG, seloG, capaG, filmesDe, pronta, resumoG, linkG, painelDrive, pedirDrive, semDrive, aoLigarDrive } from "./galeria.js?v=41";
+import { agendarPortais, avisosCliente, telaAvaliacoes } from "./portal.js?v=41";
+import { abrirAjuda, escrever } from "./ajuda.js?v=41";
+import { abrirSeguranca, campoCodigo, limpo, erro2 } from "./seguranca.js?v=41";
+import { painelCopia, copiaSozinha, copiarAgora, copiaAtrasada, baixarCopia, aoCopiar } from "./copia.js?v=41";
+import { podeG, minhaG, ligadoG, estadoG, conectarG, desligarG, sincronizarG, agendarG, aoSincronizar, confirmarG } from "./gcal.js?v=41";
 
 /* ---------- período ---------- */
 let per = "mes", busca = "", tela = "", vista = {}, filtros = {}, ordem = {}, mesAg = hoje().slice(0, 7), diaAg = hoje(), anoFunil = +hoje().slice(0, 4), previsto = false, abaP = "Todas", marcados = new Set();
@@ -483,7 +484,7 @@ function ajustes() {
     v === "q" && cart("agenda", "Google Agenda", "Trabalhos e compromissos nos dois lugares", painelG(), null, "sem-pe"),
     v === "c" && painelIA(),
     v === "t" && painelCob(),
-    v === "p" && E && cart("coroa", "Seu plano", semPlano() ? "A contratação ainda não está aberta. Quando o teste acaba, seus dados continuam disponíveis para consultar e baixar" : "Quando vence, seus dados continuam disponíveis para consultar e baixar", kv(["Empresa", E.nome], ["Situação", vencida() ? selo(E.status !== "ativa" ? "Bloqueado: só consulta" : semPlano() ? "Teste acabou: só consulta" : "Vencido: só consulta", "r") : selo(semPlano() ? "Teste grátis" : "Ativo", "v")], [semPlano() ? "Teste até" : "Válido até", dia(E.validade)], ["Pessoas com acesso", String(sess.membros.length)]), [...pedidosPlano(), h("a", { class: "bt p vai", href: escrever(semPlano() ? "Quero continuar depois do teste" : "Renovar plano") }, semPlano() ? "Quero continuar" : "Renovar ou mudar")]),
+    v === "p" && E && cart("coroa", "Seu plano", semPlano() ? "Quando o teste acaba, seus dados continuam disponíveis para consultar e baixar" : "Quando vence, seus dados continuam disponíveis para consultar e baixar", kv(["Empresa", E.nome], ["Situação", vencida() ? selo(E.status !== "ativa" ? "Bloqueado: só consulta" : semPlano() ? "Teste acabou: só consulta" : "Vencido: só consulta", "r") : selo(semPlano() ? "Teste grátis" : "Ativo", "v")], [semPlano() ? "Teste até" : "Válido até", dia(E.validade)], ["Pessoas com acesso", String(sess.membros.length)]), [...pedidosPlano(), sess.papel === "dono" ? bt(semPlano() ? "Quero continuar" : "Renovar ou mudar", (ev) => assinar(escrever(semPlano() ? "Quero continuar depois do teste" : "Renovar plano"), ev.currentTarget), "p vai") : h("a", { class: "bt p vai", href: escrever("Renovar plano") }, "Falar com o suporte")]),
     v === "s" && painelUso(),
     v === "d" && [cart("exportar", "Cópia de segurança", "Uma reserva dos seus dados, guardada por você", painelCopia(), null, "sem-pe"), cart("baixar", "Levar meus dados", "Tudo em um arquivo só", h("p", { class: "txt" }, "O arquivo tem dados pessoais dos seus clientes. Guarde em lugar seguro."), bt("Baixar cópia completa", baixarCopia, "vai", "baixar"))]))];
 }
@@ -491,13 +492,13 @@ function ajustes() {
 let MARCA = null, marcaCx = null;
 function telaMarca() {
   // A tela se refaz sozinha quando chega um dado novo. O que a pessoa está escolhendo não pode sumir por isso.
-  if (marcaCx?.isConnected && marcaCx.querySelector(".mc1")) return marcaCx; const cx = marcaCx = h("div", { class: "mc0" }, h("p", { class: "carrega" }, h("i"), "Abrindo…")); (MARCA ||= import("./marca.js?v=40")).then((m) => cx.isConnected !== undefined && cx.replaceChildren(m.painelMarca(fotosCtr)), (x) => { console.error(x); MARCA = null; cx.replaceChildren(h("p", { class: "fraco" }, "Não consegui abrir. Confira a internet e tente de novo.")); }); return cx; }
+  if (marcaCx?.isConnected && marcaCx.querySelector(".mc1")) return marcaCx; const cx = marcaCx = h("div", { class: "mc0" }, h("p", { class: "carrega" }, h("i"), "Abrindo…")); (MARCA ||= import("./marca.js?v=41")).then((m) => cx.isConnected !== undefined && cx.replaceChildren(m.painelMarca(fotosCtr)), (x) => { console.error(x); MARCA = null; cx.replaceChildren(h("p", { class: "fraco" }, "Não consegui abrir. Confira a internet e tente de novo.")); }); return cx; }
 /* ---------- assinantes: só para quem administra a plataforma ---------- */
 // O painel só é baixado por quem administra.
 let NEG = null, negIndo = false;
 const csv = (nome, L) => { const q = (v) => { v = String(v ?? ""); if (/^[=+\-@\t]/.test(v) && !/^[+-]?[\d\s().,-]+$/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }; baixar(`${nome}-${hoje()}.csv`, "\ufeff" + L.map((l) => l.map(q).join(";")).join("\r\n"), "text/csv"); };
 function assinantes() {
-  if (!NEG) { if (!negIndo) { negIndo = true; import("./assinantes.js?v=40").then((m) => { NEG = m; aoSair(m.esquecerNegocio); }, (x) => { console.error(x); toast("Não consegui abrir o painel. Confira a internet.", "erro"); }).finally(() => { negIndo = false; if (NEG) desenhar(); }); } return [topo("coroa", "Assinantes", "Carregando…")]; }
+  if (!NEG) { if (!negIndo) { negIndo = true; import("./assinantes.js?v=41").then((m) => { NEG = m; aoSair(m.esquecerNegocio); }, (x) => { console.error(x); toast("Não consegui abrir o painel. Confira a internet.", "erro"); }).finally(() => { negIndo = false; if (NEG) desenhar(); }); } return [topo("coroa", "Assinantes", "Carregando…")]; }
   return NEG.telaAssinantes({ desenhar, topo, qtd, kpis, bloco, vazio, abas, sel, vBusca, acha, pct, csv, aba: () => vista.neg, ir: (v) => { vista.neg = v; desenhar(); } });
 }
 /* ---------- busca geral ---------- */
@@ -514,7 +515,7 @@ function exportar(ent, L = db[ent]) { const q = (v) => { v = String(v ?? ""); if
 // Planilha do Excel (.xlsx), CSV salvo pelo Excel do Brasil (com acentos no formato antigo) ou JSON do próprio sistema.
 async function linhasDe(f, ent) {
   if (/\.json$/i.test(f.name)) { const b = JSON.parse(await f.text()); return Array.isArray(b) ? b : b[ent] || []; }
-  const T = (await (await import("./arquivos.js?v=40")).lerArquivo(f)).tabelas.sort((a, b) => b.length - a.length)[0] || [], cheias = (r) => r.filter(Boolean).length, topo10 = T.slice(0, 10), K0 = colunasDe(ent), nota = (r) => new Set(r.map(norm).filter((x) => K0.has(x))).size * 1000 + cheias(r), c = topo10.findIndex((r) => nota(r) === Math.max(...topo10.map(nota)));   // o cabeçalho é a linha com mais nomes conhecidos; sem nenhum, a mais cheia
+  const T = (await (await import("./arquivos.js?v=41")).lerArquivo(f)).tabelas.sort((a, b) => b.length - a.length)[0] || [], cheias = (r) => r.filter(Boolean).length, topo10 = T.slice(0, 10), K0 = colunasDe(ent), nota = (r) => new Set(r.map(norm).filter((x) => K0.has(x))).size * 1000 + cheias(r), c = topo10.findIndex((r) => nota(r) === Math.max(...topo10.map(nota)));   // o cabeçalho é a linha com mais nomes conhecidos; sem nenhum, a mais cheia
   return Object.assign(T.slice(c + 1).map((r) => Object.fromEntries((T[c] || []).map((k, x) => [k || "coluna " + x, r[x] ?? ""]))), { cortou: T.cortou });
 }
 function importar(ent) {
@@ -633,8 +634,8 @@ function desenhar() {
   $("#cabd").replaceChildren(h("button", { class: "bb", onclick: buscaGeral, title: "Buscar em tudo (Ctrl+K)" }, ic("busca"), h("span", {}, "Buscar"), h("kbd", {}, /Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K")), gere() ? h("button", { class: "bt as-a", onclick: () => abrirAssistente(), title: "Cadastrar e alterar pelo chat" }, ic("conversa"), h("span", {}, "Pedir")) : "", h("span", { class: "sinc " + ec, title: et, role: "img", "aria-label": et }), ...[gere() && mostra("vendas") && h("a", { href: "#/vendas", class: "nivel", title: `${brl(va)} vendidos no ano. Meta de ${brl(cfg.metaAno)}` }, h("span", {}, h("small", {}, "No ano "), h("b", {}, "R$ " + curto(va))), h("i", {}, h("i", { style: `width:${Math.min(100, meta * 100)}%` })))].filter(Boolean), bi(window.temaEscuro() ? "sol" : "lua", window.temaEscuro() ? "Usar modo claro" : "Usar modo escuro", mudaTema, "tema0"), h("span", { class: "sino" }, bi("sino", `Avisos: ${n}`, verAvisos), n > 0 && h("em", {}, n > 9 ? "9+" : n)), h("details", { class: "menu eu" }, h("summary", { "aria-label": "Minha conta" }, avatar(sess.membros.find((x) => x.id === sess.uid) || { nome: sess.nome || cfg.empresa })), h("div", {}, h("p", {}, h("b", {}, sess.nome || cfg.empresa), h("small", {}, `${sess.email} · ${PAPEIS[sess.papel]}`)), h("button", { onclick: () => (gere() ? irAj("u") : abrirPerfil()) }, ic("pessoa"), "Meu perfil"), gere() && h("button", { onclick: () => irAj("g") }, ic("ajustes"), "Configurações"), sess.papel === "dono" && h("button", { onclick: () => irAj("p") }, ic("coroa"), "Meu plano"), h("button", { class: "so-cel", onclick: mudaTema }, ic(window.temaEscuro() ? "sol" : "lua"), window.temaEscuro() ? "Modo claro" : "Modo escuro"), h("button", { onclick: abrirAvisosApp }, ic("sino"), "App e notificações"), h("button", { onclick: abrirSeguranca }, ic("digitais"), "Segurança da conta"), h("button", { onclick: abrirAjuda }, ic("ajuda"), "Ajuda"), sair && h("button", { onclick: sair }, ic("sair"), "Sair"))));
   // Com a conversa aberta, a tela não é refeita: quem está escrevendo não perde o texto nem o lugar.
   if (!mudou && $("#tela .cv0")?.dataset.v === p + (p === "assinantes" ? vista.neg : "") && !sup.falta) return;
-  const m = $("#tela"), antes = mudou ? null : lugares(m), foco = mudou ? null : m.contains(document.activeElement) ? document.activeElement : null, onde = foco?.selectionStart; m.classList.toggle("anima", mudou); const ab = [...m.querySelectorAll("details[data-id][open]")].map((x) => x.dataset.id); m.replaceChildren(...[DEMO && h("p", { class: "demo" }, "Demonstração com dados fictícios. Nada é salvo."), !DEMO && vencida() && h("p", { class: "demo" }, fimPlano() + " ", h("a", { href: "#/suporte" }, "Falar com o suporte")), !DEMO && sess.papel === "dono" && !vencida() && sess.empresa?.validade && sess.empresa.validade <= somaDias(hoje(), 7) && h("p", { class: "demo" }, vaiAte() + " ", h("a", { href: "#/suporte" }, semPlano() ? "Quero continuar" : "Renovar agora")), !DEMO && est === "fora" && h("p", { class: "demo" }, "Sem internet. Você pode consultar, mas nada será salvo até a conexão voltar."), (p === "inicio" || !gere()) && convite(), ...montaTela(p), db[p] && barraSel(p)].flat(9).filter(Boolean)); if (!mudou) for (const k of ab) { const x = m.querySelector(`[data-id="${k}"]`); if (x) x.open = true; }
-  $(".topo .tt, .hz0", m)?.append(h("button", { type: "button", class: "como0", onclick: () => import("./tutorial.js?v=40").then((x) => x.tutorial(p, nomeT(p)), () => toast("Não consegui abrir. Confira a internet e tente de novo.", "erro")) }, ic("tocar"), "Como funciona"));
+  const m = $("#tela"), antes = mudou ? null : lugares(m), foco = mudou ? null : m.contains(document.activeElement) ? document.activeElement : null, onde = foco?.selectionStart; m.classList.toggle("anima", mudou); const ab = [...m.querySelectorAll("details[data-id][open]")].map((x) => x.dataset.id); m.replaceChildren(...[DEMO && h("p", { class: "demo" }, "Demonstração com dados fictícios. Nada é salvo."), !DEMO && vencida() && h("p", { class: "demo" }, fimPlano() + " ", h("a", { href: sess.papel === "dono" ? "#/ajustes/p" : "#/suporte" }, sess.papel === "dono" ? "Ver o plano" : "Falar com o suporte")), !DEMO && sess.papel === "dono" && !vencida() && sess.empresa?.validade && sess.empresa.validade <= somaDias(hoje(), 7) && h("p", { class: "demo" }, vaiAte() + " ", h("a", { href: "#/ajustes/p" }, semPlano() ? "Quero continuar" : "Renovar agora")), !DEMO && est === "fora" && h("p", { class: "demo" }, "Sem internet. Você pode consultar, mas nada será salvo até a conexão voltar."), (p === "inicio" || !gere()) && convite(), ...montaTela(p), db[p] && barraSel(p)].flat(9).filter(Boolean)); if (!mudou) for (const k of ab) { const x = m.querySelector(`[data-id="${k}"]`); if (x) x.open = true; }
+  $(".topo .tt, .hz0", m)?.append(h("button", { type: "button", class: "como0", onclick: () => import("./tutorial.js?v=41").then((x) => x.tutorial(p, nomeT(p)), () => toast("Não consegui abrir. Confira a internet e tente de novo.", "erro")) }, ic("tocar"), "Como funciona"));
   if (foco && m.contains(foco) && document.activeElement !== foco) { foco.focus({ preventScroll: true }); if (onde != null) try { foco.setSelectionRange(onde, onde); } catch {} }
   if (antes) deslizar(m, antes); if (n > avisosN && avisosN >= 0 && !parado()) $(".sino .bi")?.animate([0, 14, -12, 8, -5, 0].map((x) => ({ transform: `rotate(${x}deg)` })), { duration: 600, easing: "ease-out" }); avisosN = n;
   document.title = `${nomeT(p)} · SYNQ Gestão`;
@@ -718,7 +719,7 @@ ligar({
     porta(h("h1", {}, "Qual é o nome da sua empresa?"), h("p", { class: "fraco" }, "Pode ser o seu nome profissional. Dá para mudar depois. Se você faz parte de uma equipe, peça um convite ao dono."), h("form", { onsubmit: async (ev) => { ev.preventDefault(); e.textContent = ""; if (!emp.value.trim() || !n.value.trim()) return (e.textContent = "Preencha seu nome e o nome da empresa."); if (q?.falta()) return (e.textContent = q.falta()); b.disabled = true; try { await criar({ ...inicial, ...(q ? q.ler() : {}), empresa: emp.value, nome: n.value }); } catch (x) { console.error(x.code); motivo(x); b.disabled = false; } } }, h("label", { class: "cp" }, h("span", {}, "Nome da empresa"), emp), !temNome && h("label", { class: "cp" }, h("span", {}, "Seu nome"), n), q && h("div", { class: "cp" }, h("span", {}, "O que você faz?"), q.el), e, b), sairB); if (q) document.querySelector(".cartao").classList.add("cart1");
   },
   recado: (t, f, abrir) => porta(h("p", {}, t), abrir && bt("Continuar onde estou", abrir, "p"), f && bt("Sair", f)),
-  pronto: (f) => { sair = f; vivo = true; desenhar(); abertura(synq); if (!DEMO) try { localStorage.setItem(JAE, "1"); } catch {} setTimeout(autorizar, 0); ligarSuporte(chegouSuporte); ligarAvisos(irAviso, () => vivo && desenhar()); acompanhar(); agendarG(); agendarPortais(); setTimeout(vigiarPagos, 2500); const mensais = () => vivo && !document.hidden && conferirMensais().catch((x) => console.error("mensal", x.code || x.message)); setTimeout(mensais, 3000); document.addEventListener("visibilitychange", mensais); if (!DEMO) setTimeout(copiaSozinha, 8000);
+  pronto: (f) => { sair = f; vivo = true; desenhar(); abertura(synq); if (!DEMO) try { localStorage.setItem(JAE, "1"); } catch {} setTimeout(autorizar, 0); ligarSuporte(chegouSuporte); ligarAvisos(irAviso, () => vivo && desenhar()); acompanhar(); agendarG(); agendarPortais(); setTimeout(vigiarPagos, 2500); const mensais = () => vivo && !document.hidden && conferirMensais().catch((x) => console.error("mensal", x.code || x.message)); setTimeout(mensais, 3000); document.addEventListener("visibilitychange", mensais); if (!DEMO && sess.admin) { const libera = () => vivo && !document.hidden && import("./assinantes.js?v=41").then((m) => m.liberarPagos()).catch((x) => console.error("planos", x.code || x.message)); setTimeout(libera, 2000); document.addEventListener("visibilitychange", libera); } if (!DEMO) setTimeout(copiaSozinha, 8000);
     // Dono que entrou por convite não passou pelo cadastro do site: a pergunta do ramo é feita aqui, uma vez.
     if (!DEMO && sess.papel === "dono" && !vencida() && !cfg.ramos?.length && !cfg.perfilOk && !db.contratos.length && !db.clientes.length && !document.querySelector("dialog")) abrirRamos(); },
 }).catch((x) => { console.error(x); porta(h("p", {}, "Não foi possível carregar. Confira a internet e tente de novo."), h("div", { class: "pe" }, bt("Tentar de novo", () => location.reload(), "p", "girar"))); });

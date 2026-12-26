@@ -1,6 +1,6 @@
 // Cronômetro: quanto tempo cada etapa de cada trabalho levou. Fica na própria tarefa: tempos = { etapa: segundos }, relogio = { desde, etapa, quem }.
-import { h, hoje, db, sess, ehFinal, colunas, salvarReg } from "./nucleo.js?v=40";
-import { ic, bt, tentar, janela, fechar, campo, cp, secao } from "./ui.js?v=40";
+import { h, hoje, db, sess, ehFinal, colunas, salvarReg } from "./nucleo.js?v=41";
+import { ic, bt, tentar, janela, fechar, campo, cp, secao } from "./ui.js?v=41";
 export const horas = (s) => { const m = Math.floor(s / 60); return m < 1 ? "menos de 1 min" : m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`; };
 const corre = (t) => (t.relogio?.desde ? Math.max(0, (Date.now() - Date.parse(t.relogio.desde)) / 1000) : 0), LONGO = 10 * 3600;
 const soma1 = (t, seg) => ({ ...(t.tempos || {}), [t.relogio.etapa]: Math.round((t.tempos?.[t.relogio.etapa] || 0) + seg) });

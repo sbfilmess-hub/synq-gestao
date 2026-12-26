@@ -1,6 +1,6 @@
 // Ditado: usa o reconhecimento de voz do próprio navegador. O botão só aparece onde ele existe e só escuta depois do toque.
-import { h } from "./nucleo.js?v=40";
-import { ic, toast } from "./ui.js?v=40";
+import { h } from "./nucleo.js?v=41";
+import { ic, toast } from "./ui.js?v=41";
 const R = window.SpeechRecognition || window.webkitSpeechRecognition; let vivo = null;
 export function botaoVoz(alvo) {
   if (!R) return null;

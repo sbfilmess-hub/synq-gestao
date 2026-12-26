@@ -1,12 +1,12 @@
 // Primeiro uso: "O que você quer resolver hoje?". Cada caminho pede o mínimo e termina em um link pronto ou em uma tela preenchida.
 // Também guarda os pedidos de cancelar e de sair com os dados: baixa a cópia e avisa o suporte. Nada é apagado aqui.
-import { h, hoje, dia, iso, cfg, sess, db, faz, temGaleria, servicoDe, numeroNovo, contratoNovo, fatiar, gravar, salvarCfg, galeria, ligarGaleria, galeriaDe, conversas, vencida, fimPlano, semPlano } from "./nucleo.js?v=40";
-import { ic, bt, campo, cp, janela, fechar, tentar, toast, erroEm } from "./ui.js?v=40";
-import { gerarDoc } from "./fichas.js?v=40";
-import { lerVideo } from "./galeria.js?v=40";
-import { pedirAjuste } from "./portal.js?v=40";
-import { baixarCopia } from "./copia.js?v=40";
-import { sup } from "./suporte.js?v=40";
+import { h, hoje, dia, iso, cfg, sess, db, faz, temGaleria, servicoDe, numeroNovo, contratoNovo, fatiar, gravar, salvarCfg, galeria, ligarGaleria, galeriaDe, conversas, vencida, fimPlano, semPlano, conta } from "./nucleo.js?v=41";
+import { ic, bt, campo, cp, janela, fechar, tentar, toast, erroEm } from "./ui.js?v=41";
+import { gerarDoc } from "./fichas.js?v=41";
+import { lerVideo } from "./galeria.js?v=41";
+import { pedirAjuste } from "./portal.js?v=41";
+import { baixarCopia } from "./copia.js?v=41";
+import { sup } from "./suporte.js?v=41";
 
 // Só para o dono, e só enquanto a empresa não tem nenhum contrato nem parcela.
 export const ehComeco = () => sess.papel === "dono" && cfg.comeco !== false && !db.contratos.length && !db.parcelas.length;
@@ -51,8 +51,8 @@ const PEDIDOS = { cancelar: ["Cancelar assinatura", "Pedido para cancelar a assi
 const aberto = () => sup.minha?.de === "empresa" && sup.minha.situacao !== "resolvida" && Object.values(PEDIDOS).find((p) => sup.minha.texto?.startsWith(p[1]));
 function pedir(k) {
   const [titulo, frase] = PEDIDOS[k], motivo = campo({ t: "area", dica: "Opcional" }); motivo.in.maxLength = 1000; let baixou = false;
-  curto(titulo, "Primeiro, a cópia completa dos seus dados é baixada neste aparelho. Depois, o pedido chega ao suporte, que responde na tela Suporte. Nada é apagado agora, e os links dos seus clientes continuam abrindo.", [cp("Quer contar o motivo?", motivo)], "Baixar cópia e enviar pedido", async (sai) => {
-    if (!baixou && !await tentar(async () => { await baixarCopia(); })) return; baixou = true; const m = motivo.ler().trim();
+  curto(titulo, `Primeiro, a cópia completa dos seus dados é baixada neste aparelho. Depois, o pedido chega ao suporte, que responde na tela Suporte. ${!semPlano() ? "A cobrança automática para na hora. " : ""}Nada é apagado agora, e os links dos seus clientes continuam abrindo.`, [cp("Quer contar o motivo?", motivo)], "Baixar cópia e enviar pedido", async (sai) => {
+    if (!baixou && !await tentar(async () => { await baixarCopia(); })) return; baixou = true; const m = motivo.ler().trim(); if (conta.cobranca && !await tentar(() => conta.cobranca("planoParar", {}))) return;
     if (await tentar(() => conversas.enviar(sess.empresa.id, { texto: frase + (m ? " Motivo: " + m : ""), tipo: "outro", imagem: "", onde: "Configurações, Seu plano" }, "empresa", !!sup.minha), "Cópia baixada e pedido enviado.")) sai();
   });
 }

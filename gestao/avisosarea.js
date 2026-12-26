@@ -1,6 +1,6 @@
 // Avisos na área do cliente: ele liga as notificações neste aparelho e escolhe se quer receber e-mails da empresa.
-import { h, DEMO } from "./nucleo.js?v=40";
-import { ic, bt, toast } from "./ui.js?v=40";
+import { h, DEMO } from "./nucleo.js?v=41";
+import { ic, bt, toast } from "./ui.js?v=41";
 const U = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(U) || (/Mac/.test(U) && navigator.maxTouchPoints > 1), DENTRO = /Instagram|FBAN|FBAV|WhatsApp|Line\//.test(U);
 const app = () => navigator.standalone === true || matchMedia("(display-mode:standalone)").matches, pode = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const K = (t) => "area-avisos-" + t.slice(0, 10), ler = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, por = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };

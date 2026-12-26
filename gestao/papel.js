@@ -1,6 +1,6 @@
 // O papel do contrato: transforma o texto do documento numa folha limpa, com capa, resumo e cláusulas numeradas. O texto continua simples, e é ele que o cliente assina.
 // Só entra texto na página (nunca HTML), então o que vier de um formulário não vira código.
-import { h } from "./nucleo.js?v=40";
+import { h } from "./nucleo.js?v=41";
 import { vesteFolha, contatos, logotipo } from "../visual.js?v=69";
 // Os nomes continuam valendo para os modelos que as empresas já escreveram. O papel hoje não desenha ícones: a leitura é por número e título.
 export const ICONES = ["pessoa", "empresa", "camera", "data", "hora", "local", "festa", "play", "drone", "flor", "tela", "moeda", "dinheiro", "calendario", "alerta", "nuvem", "filme", "arquivo", "globo", "escudo", "carta", "balanca", "assinatura", "talher", "equipe", "microfone", "musica", "laser", "celular", "nao", "sim", "foto", "carro", "troca", "porcento", "lista"];
