@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <title>SYNQ Gestão: o sistema de gestão de quem filma</title>
   <link rel="canonical" href="https://synqgestao.com.br/gestao/sobre">
   <link rel="icon" href="img/marca/simbolo.svg" type="image/svg+xml">
@@ -33,7 +33,7 @@
 <canvas class="cam3d" aria-hidden="true"></canvas>
 <div class="visor" aria-hidden="true"><i></i><i></i><i></i><i></i><p class="rec">REC</p><p class="tc">00:00:00:00</p></div>
 <div class="capa-x larg"><h1><span><i>O sistema de gestão</i></span> <span><i>de quem filma</i></span></h1>
-<div class="capa-r"><div><p>O cliente pausa o filme e escreve o que mudar. Você recebe o quadro exato. Contrato, parcelas, prazo e entrega no mesmo lugar.</p></div><div><div class="botoes"><a class="bt" href="./?cadastro=1">Criar conta grátis</a><a class="bt v" href="./?demo=1">Ver a demonstração</a></div><p class="aviso"><strong>Em período de teste.</strong> 14 dias grátis, sem cartão. A contratação ainda não está aberta.</p></div></div></div>
+<div class="capa-r"><div><p>O cliente pausa o filme e escreve o que mudar. Você recebe o quadro exato. Contrato, parcelas, prazo e entrega no mesmo lugar.</p></div><div><div class="botoes"><a class="bt" href="./?cadastro=1">Criar conta grátis</a><a class="bt v" href="./?demo=1">Ver a demonstração</a></div><p class="aviso"><strong>14 dias grátis, sem cartão.</strong> Depois, plano mensal, se você quiser continuar.</p></div></div></div>
 <div class="dentro"><div class="moldura"><i class="feixe" aria-hidden="true"></i><div class="janela"><img src="img/inicio-2560.webp?v=41" srcset="img/inicio-1280.webp?v=41 1280w, img/inicio-2560.webp?v=41 2560w, img/inicio-3840.webp?v=41 3840w" sizes="(max-width:800px) 540px, 1600px" width="1280" height="800" fetchpriority="high" alt="Tela inicial do sistema: vendas do mês, o que precisa de você hoje e os próximos compromissos"></div>
 <div class="avisos" aria-hidden="true"><p class="av a1"><i></i><b>Contrato assinado</b><small>Elisa e Fábio, pelo celular</small></p><p class="av a2"><i></i><b>Parcela paga</b><small>R$ 2.070, Ana e Bruno</small></p><p class="av a3"><i></i><b>Pedido de alteração</b><small>Quadro exato, em 00:42:10</small></p></div></div></div>
 </div></section>
@@ -124,12 +124,12 @@
 
 <section class="teste" id="teste"><div class="larg">
 <p class="preco"><span>R$</span><svg viewBox="0 0 200 240" aria-hidden="true"><ellipse pathLength="1" cx="100" cy="120" rx="78" ry="98"/></svg><span class="oculto">0</span></p>
-<div class="acordo"><h2>Ainda não está à venda</h2>
-<p>O SYNQ Gestão está em período de teste. Você usa de graça por 14 dias e ajuda a deixar o sistema melhor.</p>
+<div class="acordo"><h2>Comece de graça</h2>
+<p>Você usa por 14 dias com o seu trabalho de verdade e depois decide se quer continuar.</p>
 <ul><li><b>14 dias grátis.</b> Tudo o que está nesta página, sem cartão.</li>
-<li><b>Depois será pago.</b> A contratação ainda não está aberta, e avisamos antes de o seu teste acabar.</li>
+<li><b>Depois, um plano mensal.</b> <span class="valores">O preço aparece antes de você pagar.</span> Pague no Pix ou no cartão de crédito.</li>
 <li><b>Nada vira cobrança sozinho.</b> Quando o teste acaba, a conta passa a só consultar e baixar.</li>
-<li><b>É um teste de verdade.</b> Podem acontecer falhas e mudanças. Mantenha a cópia de segurança em dia.</li></ul><a class="bt" href="./?cadastro=1">Criar conta grátis</a></div>
+<li><b>Sem fidelidade.</b> Você para a renovação quando quiser, dentro do sistema.</li></ul><a class="bt" href="./?cadastro=1">Criar conta grátis</a></div>
 </div></section>
 
 <section class="elo larg"><h2>Conversa com o que você já usa</h2><div class="liga"><svg class="fios" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><path d="M330 95C430 95 420 200 500 200"/><path class="luz" pathLength="1" d="M330 95C430 95 420 200 500 200"/><path d="M330 305C430 305 420 200 500 200"/><path class="luz" pathLength="1" d="M330 305C430 305 420 200 500 200"/><path d="M670 95C570 95 580 200 500 200"/><path class="luz" pathLength="1" d="M670 95C570 95 580 200 500 200"/><path d="M670 305C570 305 580 200 500 200"/><path class="luz" pathLength="1" d="M670 305C570 305 580 200 500 200"/></svg><span class="nucleo" aria-hidden="true"><img src="img/marca/simbolo.svg" width="64" height="64" alt=""></span>
@@ -141,7 +141,7 @@
 
 <section class="duo larg" id="perguntas"><h2>Perguntas comuns</h2>
 <div class="perg">
-<details><summary>Quanto custa?</summary><p>O teste de 14 dias é grátis e não pede cartão. Depois o sistema será pago, mas a contratação ainda não está aberta. Avisamos antes de o seu teste acabar, e você decide se quer continuar.</p></details>
+<details><summary>Quanto custa?</summary><p>O teste de 14 dias é grátis e não pede cartão. Depois, o plano é mensal. <span class="valores">O preço aparece antes de você pagar.</span> Avisamos antes de o seu teste acabar, e nada é cobrado sem você assinar.</p></details>
 <details><summary>Como faço para entrar?</summary><p>Toque em “Criar conta grátis”, preencha seus dados e confirme o e-mail. Depois disso, você já entra no sistema e segue a lista de primeiros passos.</p></details>
 <details><summary>O que acontece com meus dados quando o teste acabar?</summary><p>Eles continuam seus. Dá para consultar e baixar uma cópia completa, mesmo que você não contrate. O que está no seu Google Drive continua na sua conta.</p></details>
 <details><summary>É difícil passar o que eu já tenho para cá?</summary><p>Não precisa passar tudo de uma vez. Comece pelo próximo cliente, ou importe uma planilha com os clientes e contratos atuais.</p></details>
