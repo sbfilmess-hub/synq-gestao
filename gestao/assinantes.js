@@ -92,8 +92,9 @@ function editar(e) {
   formulario(`Editar ${e.nome}`, [secao("", h("div", { class: "campos" }, cp("Nome da empresa *", n), cp("Acesso até *", v))), secao("Contato", mostraContato(C)), secao("Plano", h("div", { class: "campos" }, cp("Plano", p.n), cp("Valor", p.v), cp("Dura quantos meses", p.m)), h("label", { class: "marca1" }, c, " Cortesia: usa sem pagar e não entra na receita")), secao("Anotações só suas", cp("A empresa não vê", o, 1))], "Salvar", () => tentar(() => salvar([reg(e, { ...lerC(C), ...p.ler(), cortesia: c.checked, notas: o.ler() })], { id: e.id, nome: n.ler(), ...(v.ler() !== e.validade ? { validade: v.ler() } : {}) }, P), "Cadastro salvo."));
 }
 // O único lugar que grava pagamento de assinatura e renova o acesso, para o registro à mão e para o automático.
-const lancaPago = async (e, id, x, l, situacao = {}) => { const antes = e.validade, depois = somaMeses(antes > hoje() ? antes : hoje(), x.meses); await salvar([{ id, reg: { tipo: "lanc", natureza: "Receita", categoria: "Assinatura", empresa: e.id, nome: e.nome, ...x, ...l, antes, depois, criado: new Date().toISOString() } }, reg(e, { ...x, cancelada: "", motivo: "", cortesia: false })], { id: e.id, ...situacao, validade: depois, pago: true }, P); };
-let liberando = false;
+const lancaPago = async (e, id, x, l, situacao = {}, minimo = "") => { const antes = e.validade, mes = somaMeses(antes > hoje() ? antes : hoje(), x.meses), depois = mes > minimo ? mes : minimo; await salvar([{ id, reg: { tipo: "lanc", natureza: "Receita", categoria: "Assinatura", empresa: e.id, nome: e.nome, ...x, ...l, antes, depois, criado: new Date().toISOString() } }, reg(e, { ...x, cancelada: "", motivo: "", cortesia: false })], { id: e.id, ...situacao, validade: depois, pago: true }, P); };
+// Dias de acesso depois da próxima cobrança: quem paga em dia não trava enquanto o painel não é aberto. Não acumula de um mês para o outro.
+const FOLGA = 5; let liberando = false;
 // Assinaturas pagas pelo Asaas: libera o acesso e avisa o servidor. O lançamento tem número fixo, então repetir não renova duas vezes.
 // shortcut: só libera com o sistema aberto por quem administra, dar ao servidor uma chave do Firebase quando houver muitos assinantes.
 export async function liberarPagos() {
@@ -101,7 +102,7 @@ export async function liberarPagos() {
   try {
     const { pagos: L } = await K.cobranca("planoPagos", {}); if (!L.length) return; await ler(); let n = 0;
     for (const p of L) { const id = "asaas-" + p.id, e = S.E.find((y) => y.id === p.empresa); if (!e || falta) { console.error("pagamento sem liberar", p.id); continue; }
-      if (!S.L.some((y) => y.id === id)) { await lancaPago(e, id, { plano: p.plano, valor: p.valor / 100, meses: 1 }, { descricao: `Plano ${p.plano}, pago pelo Asaas`, data: iso(new Date(p.pago)), forma: p.forma }); n++; }
+      if (!S.L.some((y) => y.id === id)) { await lancaPago(e, id, { plano: p.plano, valor: p.valor / 100, meses: 1 }, { descricao: `Plano ${p.plano}, pago pelo Asaas`, data: iso(new Date(p.pago)), forma: p.forma }, {}, somaDias(somaMeses(iso(new Date(p.pago)), 1), FOLGA)); n++; }
       await K.cobranca("planoBaixa", { ids: [p.id] }); }
     if (n) toast(n === 1 ? "Uma assinatura foi paga e liberada." : `${n} assinaturas foram pagas e liberadas.`);
   } finally { liberando = false; }
