@@ -3,7 +3,7 @@ import { RAMOS, LISTA, TIPOS_DE, acharRamo } from "./ramos.js?v=40";
 import { COLUNAS_NOVAS } from "./ramos-novos.js?v=40";
 import { emTeste } from "./recursos.js?v=40";
 import { fecharLink } from "../fechadura.js?v=68";
-import { lerVisual, mudouVisual } from "../visual.js?v=68";
+import { lerVisual, mudouVisual } from "../visual.js?v=69";
 // Dentro da moldura de outro site, o sistema não abre: evita que alguém esconda botões por cima da tela.
 // Única exceção: a prévia de "Sua marca", na página pública com dados de exemplo, quando a moldura é a do próprio sistema.
 const nossa = () => { try { return parent === top && parent.location.origin === location.origin && /\/publico(\.html)?$/.test(location.pathname) && /[?&]demo=1&previa=(contrato|area)$/.test(location.search); } catch { return false; } };
@@ -518,9 +518,10 @@ export async function pedirAssinatura(x) {
   if (x.token) publicos.apagar(x.token).catch(() => {});
   await salvarReg("documentos", { ...x, status: "Enviado", enviado: hoje(), token, resumo, assinadoCliente: null }, x); return token;
 }
-export async function pedirDados(o) {
+// Com pacotes, o cliente também escolhe um deles e entra em Clientes sozinho. A escolha volta no começo de "obs", porque a regra do banco só aceita os campos do formulário.
+export async function pedirDados(o, pacotes) {
   if (o.token) return o.token; const token = codigo();
-  await publicos.criar(token, { ...marcaPub(), tipo: "formulario", titulo: "Dados para o contrato", cliente: o.cliente, inicial: { nome: o.cliente, telefone: o.telefone || "", email: o.email || "", data: o.data || "", local: o.local || "" }, expira: em30() });
+  await publicos.criar(token, { ...marcaPub(), tipo: "formulario", titulo: pacotes ? "Seu cadastro" : "Dados para o contrato", ...(pacotes ? { pacotes } : {}), cliente: o.cliente, inicial: { nome: o.cliente, telefone: o.telefone || "", email: o.email || "", data: o.data || "", local: o.local || "" }, expira: em30() });
   await salvarReg("orcamentos", { ...o, token, pediuDados: hoje() }, o); return token;
 }
 // Pedido de alteração: a empresa libera, o cliente comenta na galeria e envia uma vez. Um pedido novo guarda o anterior no histórico.
@@ -600,7 +601,10 @@ export function acompanhar() {
       if (doCt) { await ({ revisao: chegouRevisao, avalia: chegouAvaliacao, roteiro: chegouRoteiro })[ent](r, t, p); return chegou(ent, db.contratos.find((x) => x.id === r.id) || r, p.resposta); }
       p = { ...p, resposta: soCampos(p.resposta, ent === "documentos" ? ["nome", "documento", "assinatura", "aceite", "aparelho"] : FICHA) };
       if (ent === "documentos") { if (p.resumo !== await resumoDe(p.texto)) throw new Error("texto alterado"); await salvarReg(ent, { ...r, texto: p.texto, status: "Assinado", assinado: iso(new Date(p.respondido)), assinadoCliente: { ...p.resposta, quando: p.respondido, resumo: p.resumo } }, r); }
-      else { const f = p.resposta, et = cfg.etapas.find((x) => norm(x.nome) === "pre-venda")?.nome; await salvarReg(ent, { ...r, ficha: f, token: "", cliente: f.nome || r.cliente, telefone: f.telefone || r.telefone, email: f.email || r.email, data: f.data || r.data, local: f.local || r.local, etapa: et && !["Fechado", "Perdido"].includes(r.etapa) ? et : r.etapa }, r); publicos.apagar(t).catch(() => {}); }
+      else { const f = p.resposta, m = /^pacote:(\S+)\n?/.exec(f.obs || ""), pc = m && (p.pacotes || []).find((x) => x.id === m[1]), junto = []; if (m) f.obs = f.obs.slice(m[0].length);
+        // O link é público: cliente que já existe só tem os campos vazios completados. Com outro CPF, nada é tocado.
+        if (p.pacotes && f.nome) { const cl = db.clientes.find((x) => norm(x.nome) === norm(f.nome)), tem = Object.fromEntries(E.clientes.f.filter((c) => c.k !== "obs" && f[c.k] && !cl?.[c.k]).map((c) => [c.k, f[c.k]])); if (!cl) junto.push(op("clientes", { pessoa: soDoc(f.documento).length === 14 ? "Pessoa Jurídica" : "Pessoa Física", status: "Ativo", criado: hoje(), origem: r.origem || "", ...tem })); else if (!outroDoc(cl.documento, f.documento) && Object.keys(tem).length) junto.push(op("clientes", { ...cl, ...tem })); }
+        const et = cfg.etapas.find((x) => norm(x.nome) === "pre-venda")?.nome; await salvarReg(ent, { ...r, ficha: f, token: "", cliente: f.nome || r.cliente, telefone: f.telefone || r.telefone, email: f.email || r.email, data: f.data || r.data, local: f.local || r.local, etapa: et && !["Fechado", "Perdido"].includes(r.etapa) ? et : r.etapa, ...(pc ? { produto: pc.nome, valor: pc.valor || r.valor || 0, tipo: pc.tipo || r.tipo } : {}) }, r, junto); publicos.apagar(t).catch(() => {}); }
       chegou(ent, r);
     } catch (x) { feito = false; console.error(x); }
   })); }
@@ -609,6 +613,9 @@ export function acompanhar() {
 /* ---------- Pix ---------- */
 // CNPJ com letras existe desde 31/07/2026: cada letra vale o código dela menos 48, e o resto da conta é igual.
 export const docCerto = (v) => { const d = String(v || "").toUpperCase().replace(/[^0-9A-Z]/g, ""); if (!/^(\d{11}|[0-9A-Z]{12}\d\d)$/.test(d) || /^(.)\1+$/.test(d)) return false; const n = d.length === 11, dv = (k) => { let t = 0, p = 2; for (let i = k - 1; i >= 0; i--) { t += (d.charCodeAt(i) - 48) * p; p = !n && p === 9 ? 2 : p + 1; } return t % 11 < 2 ? 0 : 11 - t % 11; }; return dv(d.length - 2) === +d.at(-2) && dv(d.length - 1) === +d.at(-1); };
+const soDoc = (v) => String(v || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+// Mesmo nome e outro CPF: são duas pessoas.
+export const outroDoc = (a, b) => !!(soDoc(a) && soDoc(b) && soDoc(a) !== soDoc(b));
 export function chavePix(k) { k = String(k || "").trim(); if (k.includes("@")) return k.toLowerCase(); if (/^[0-9a-f]{8}-/i.test(k)) return k.toLowerCase(); if (/[a-z]/i.test(k) && docCerto(k)) return k.toUpperCase().replace(/[^0-9A-Z]/g, ""); const d = k.replace(/\D/g, ""); if (k.startsWith("+") || /[()]/.test(k) || (/^[1-9]\d9\d{8}$/.test(d) && !docCerto(d))) return "+" + (d.startsWith("55") && d.length > 11 ? d : "55" + d); return /^55[1-9]\d9\d{8}$/.test(d) ? "+" + d : d; }
 export function pixCodigo(valor, id = "***", c0 = cfg) {
   if (!c0.pixChave) return ""; const t = (k, v) => k + String(v.length).padStart(2, "0") + v, puro = (s, n) => String(s || "").normalize("NFD").replace(/[^\x20-\x7e]/g, "").toUpperCase().slice(0, n).trim();
@@ -656,6 +663,16 @@ export function contratoNovo(ct, { parcelas = [], despesas = [], datas = [], orc
 }
 export const despesaDe = (ct, d) => op("parcelas", { natureza: "Despesa", descricao: d.nome, cliente: ct.cliente, contrato: ct.numero, categoria: "Contratos", grupo: "Custo direto", conta: "Empresa", vencimento: d.data || ct.data || hoje(), valor: d.valor, pago: "", forma: "", obs: "" });
 export const despesasDe = (ct) => (ct.numero ? despesas().filter((p) => p.contrato === ct.numero) : []);
+// Dois clientes com o mesmo nome e um deles vai mudar: devolve o que está no nome antigo, para a pessoa dizer de quem é.
+export function noNomeDe(r, antes) {
+  const de = norm(antes?.nome); if (!de || de === norm(r.nome) || !bruto.clientes.some((x) => x.id !== r.id && !x.excluido && norm(x.nome) === de)) return [];
+  const meu = (x) => norm(x.cliente) === de, cts = bruto.contratos.filter(meu), nums = new Set(cts.map((x) => x.numero).filter(Boolean)), L = [];
+  for (const ct of cts) L.push([`Contrato ${ct.numero || ""}${ct.data ? `, ${dia(ct.data)}` : ""}`, ct.titulo || ct.tipo || "", [["contratos", ct], ...LIGADOS.flatMap((k) => bruto[k].filter((x) => ct.numero && x.contrato === ct.numero && meu(x)).map((x) => [k, x]))]]);
+  for (const o of bruto.orcamentos.filter(meu)) L.push([`Orçamento ${o.numero || ""}${o.data ? `, ${dia(o.data)}` : ""}`, o.tipo || "", [["orcamentos", o]]]);
+  for (const k of LIGADOS) for (const x of bruto[k]) if (meu(x) && !nums.has(x.contrato)) L.push([x.titulo || x.descricao || E[k].nome, dia(x.data || x.vencimento || "") || E[k].nome, [[k, x]]]);
+  return L.filter(([, , P]) => !P[0][1].excluido);
+}
+export const levarNome = (L, nome) => L.flatMap(([, , P]) => P.map(([k, x]) => op(k, { ...x, cliente: nome })));
 export function salvarReg(ent, r, antes, junto = []) {
   const at = antes && bruto[ent].find((x) => x.id === r.id);
   if (at && at.mudou !== antes.mudou) return Promise.reject(Object.assign(new Error("conflito"), { code: "conflito" }));   // outra pessoa salvou antes
@@ -748,6 +765,7 @@ export function lerCSV(t) {
   const cab = L.shift() || []; return L.filter((x) => x.some((y) => y.trim())).map((x) => Object.fromEntries(cab.map((k, i) => [k.trim(), x[i] ?? ""])));
 }
 const AP = { nome: ["nome", "cliente", "name"], telefone: ["celular", "whatsapp", "fone", "contato"], email: ["email"], documento: ["cpf", "cnpj", "cpf / cnpj"], nascimento: ["nascimento", "aniversario"], logradouro: ["logradouro", "endereco", "rua"], numero: ["numero", "nº", "n°", "no", "contrato"], total: ["total", "valor"], valor: ["total", "valor total", "valor da parcela"], pago: ["data de pagamento", "data pagamento"], data: ["data do evento", "data"], obs: ["observacao", "notas"], titulo: ["trabalho", "titulo", "nome"], etapa: ["etapa", "coluna"], preco: ["preco"], vencimento: ["vencimento", "data de vencimento", "prazo", "entrega"], cliente: ["cliente", "nome"], descricao: ["titulo", "nome"], contrato: ["contrato", "numero do contrato"], fechado: ["fechamento", "fechado em"], criado: ["criado em", "data de criacao", "data de cadastro"], origem: ["canal"], tipo: ["tipo"] };
+export const colunasDe = (ent) => new Set(E[ent].f.flatMap((f) => [f.k, f.nome, ...(AP[f.k] || [])]).map(norm));
 export function mapear(ent, linhas) {
   return linhas.map((l) => { const m = Object.fromEntries(Object.entries(l).map(([k, v]) => [norm(k), v])), r = {};
     for (const f of E[ent].f) { const k = [f.k, f.nome, ...(AP[f.k] || [])].map(norm).find((a) => m[a] != null && m[a] !== ""), v = k ? m[k] : ""; r[f.k] = f.t === "money" ? lerValor(v) : f.t === "date" ? lerData(v) : String(v ?? "").trim() || f.pad || (["status", "etapa", "natureza", "conta", "repete"].includes(f.k) ? ops(f)[0] : ""); }

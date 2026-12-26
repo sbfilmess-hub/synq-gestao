@@ -1,5 +1,5 @@
 // Adiar uma parcela: nova data, com ou sem o que já somou de atraso, e o mesmo prazo a mais nas próximas do contrato, se a empresa quiser.
-import { h, brl, db, dia, hoje, dias, somaDias, somaMeses, zap, vencida, cfg, parcelasDe, adiarParcelas, linkDe } from "./nucleo.js?v=40";
+import { h, brl, db, dia, hoje, dias, somaDias, somaMeses, zap, vencida, fimPlano, cfg, parcelasDe, adiarParcelas, linkDe } from "./nucleo.js?v=40";
 import { bt, campo, cp, janela, fechar, toast, tentar, ic } from "./ui.js?v=40";
 import { contas } from "./encargos.js?v=40";
 import { avisarCliente } from "./avisocliente.js?v=40";
@@ -7,7 +7,7 @@ import { abreZap, fonte } from "./fichas.js?v=40";
 export const ultimoAdiamento = (p) => (Array.isArray(p?.adiamentos) ? p.adiamentos.at(-1) : null);
 export const textoAdiada = (p) => `Olá ${p.cliente}! A ${String(p.descricao || "parcela").toLowerCase()}, de ${brl(contas(p).total)}, foi adiada. O novo vencimento é ${dia(p.vencimento)}. ${cfg.empresa}`;
 export function adiar(p0, pronto) {
-  const p = db.parcelas.find((x) => x.id === p0.id) || p0; if (vencida()) return toast("Renove o plano para mudar parcelas."); if (p.pago) return toast("Esta parcela já foi paga."); const h0 = hoje(), base = !p.vencimento || p.vencimento < h0 ? h0 : p.vencimento, c = contas(p), somou = Math.round((c.multa + c.juros + c.antes) * 100) / 100;
+  const p = db.parcelas.find((x) => x.id === p0.id) || p0; if (vencida()) return toast(fimPlano(), "erro"); if (p.pago) return toast("Esta parcela já foi paga."); const h0 = hoje(), base = !p.vencimento || p.vencimento < h0 ? h0 : p.vencimento, c = contas(p), somou = Math.round((c.multa + c.juros + c.antes) * 100) / 100;
   const ct = p.contrato && db.contratos.find((x) => x.numero === p.contrato), prox = ct && p.vencimento ? parcelasDe(ct).filter((x) => x.id !== p.id && !x.pago && x.vencimento >= p.vencimento) : [];
   const data = campo({ t: "date", ob: 1 }, somaDias(base, 7)), motivo = campo({ dica: "Aparece apenas para a empresa" }); motivo.in.maxLength = 200; data.in.min = h0;
   const manter = h("input", { type: "checkbox" }), todas = h("input", { type: "checkbox" }), novo = h("p", { class: "enc-e", role: "status" }), ch = h("div", { class: "rg-d", role: "group", "aria-label": "Prazos prontos" }), b = h("button", { class: "bt p" }, "Adiar parcela"); let d;

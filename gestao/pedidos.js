@@ -1,6 +1,6 @@
 // O chat entende um pedido e prepara a mudança. Aqui ficam a leitura do texto, a conferência de cada campo e a gravação.
 // Nada é salvo sem passar por preparar(): valor, data, nome e permissão são conferidos aqui, nunca pela IA.
-import { E, ops, db, norm, hoje, somaDias, despesas, MESL, dia, brl, lerValor, cfg, funil, colunas, ehFinal, gravar, anotar, novo, salvarReg, paraLixeira, contratoNovo, fatiar, numeroNovo, lancar, pagarParcela, servicoDe, CATS_EQ } from "./nucleo.js?v=40";
+import { E, ops, db, norm, hoje, somaDias, despesas, MESL, dia, brl, lerValor, cfg, funil, colunas, ehFinal, gravar, anotar, novo, salvarReg, paraLixeira, contratoNovo, fatiar, numeroNovo, lancar, pagarParcela, servicoDe, outroDoc, noNomeDe, CATS_EQ } from "./nucleo.js?v=40";
 import { lerColado, docCerto, docFmt } from "./ui.js?v=40";
 import { catDe } from "./equipamentos.js?v=40";
 export const TIPOS = ["clientes", "orcamentos", "contratos", "agenda", "producao", "parcelas", "equipamentos", "produtos", "notas"];
@@ -52,13 +52,14 @@ export function achar(ent, quem, qual, faz) {
 const assinado = (ct) => ct?.numero && db.documentos.some((d) => d.contrato === ct.numero && d.status === "Assinado");
 const mostrar = (f, v) => (f.t === "money" ? brl(v) : f.t === "date" ? dia(v) : v === "" || v == null ? "vazio" : String(v)), pedeCampo = { cliente: "Qual é o nome do cliente?", nome: "Qual é o nome?", titulo: "Que nome eu dou?", data: "Para que dia?", descricao: "Lançamento de quê?", valor: "Qual é o valor?", total: "Qual é o valor total?", tipo: "Qual é o tipo de trabalho?" };
 /* ---------- confere e monta a mudança ---------- */
+const DOIS = (n) => `Já existe um cliente chamado ${n} com outro CPF ou CNPJ. Se for outra pessoa, acrescente algo ao nome, como a cidade. Se for a mesma, corrija a ficha dela.`;
 export function preparar(a) {
   const ent = a.tipo, e = E[ent]; if (!TIPOS.includes(ent)) return { erro: "Isso eu não consigo fazer pelo chat." };
   const c = a.campos || {}, campos = {}, p = { ...a, ent, campos, linhas: [], falta: "", escolha: null }, fora = FORA[ent] || [];
   for (const f of e.f) if (f.k in c) { const v = valorDe(ent, f, c[f.k]); if (v !== undefined) campos[f.k] = v; }
   const linha = (n, d, x) => p.linhas.push([n, d, x]), F = (k) => e.f.find((f) => f.k === k);
   if (a.faz === "criar") {
-    if (ent === "clientes") { const ja = db.clientes.find((x) => norm(x.nome) === norm(campos.nome)); if (ja) { const n = { ...a, faz: "mudar", alvo: ja, campos: { ...c } }; delete n.campos.nome; const r = preparar(n); return r.erro || !r.linhas.length ? { erro: `${ja.nome} já está nos clientes.`, ver: ["clientes", ja] } : { ...r, nota: "Este cliente já existe: vou completar o cadastro." }; } }
+    if (ent === "clientes") { const ja = db.clientes.find((x) => norm(x.nome) === norm(campos.nome)); if (ja && outroDoc(ja.documento, campos.documento)) return { erro: DOIS(ja.nome), ver: ["clientes", ja] }; if (ja) { const n = { ...a, faz: "mudar", alvo: ja, campos: { ...c } }; delete n.campos.nome; const r = preparar(n); return r.erro || !r.linhas.length ? { erro: `${ja.nome} já está nos clientes.`, ver: ["clientes", ja] } : { ...r, nota: "Este cliente já existe: vou completar o cadastro." }; } }
     if (ent === "produtos" || (ent === "equipamentos" && a.arquivo)) { const ja = campos.nome && db[ent].find((x) => norm(x.nome) === norm(campos.nome)); if (ja) { const x = { ...c }; delete x.nome; const r = preparar({ ...a, faz: "mudar", alvo: ja, campos: x }); return r.linhas?.length ? { ...r, nota: "Já existe: vou atualizar." } : { erro: `${ja.nome} já está cadastrado.`, igual: 1, ver: [ent, ja] }; } }
     if (a.arquivo && ent === "parcelas" && campos.descricao && db.parcelas.some((x) => norm(x.descricao) === norm(campos.descricao) && x.valor === campos.valor && x.vencimento === campos.vencimento)) return { erro: "Este lançamento já existe.", igual: 1 };
     if (a.arquivo && ent === "orcamentos" && campos.cliente && db.orcamentos.some((x) => norm(x.cliente) === norm(campos.cliente) && (x.valor || 0) === (campos.valor || 0) && (x.data || "") === (campos.data || ""))) return { erro: "Este orçamento já existe.", igual: 1 };
@@ -67,6 +68,9 @@ export function preparar(a) {
       const orc = a.orc || (() => { const L = campos.cliente ? achar("orcamentos", campos.cliente, "").filter((o) => !["Fechado", "Perdido"].includes(o.etapa)) : []; return L.length === 1 ? L[0] : null; })(); p.orc = orc;
       if (orc) { campos.cliente = orc.cliente; for (const [k, v] of [["tipo", orc.tipo], ["data", orc.data], ["local", orc.local], ["origem", orc.origem], ["produto", orc.produto], ["total", orc.valor]]) if (!campos[k] && v) campos[k] = v; p.nota = `Vou usar o orçamento de ${orc.cliente}, que passa para fechado.`; }
       p.vezes = Math.max(1, Math.min(60, parseInt(c.vezes) || 1)); p.primeira = dataDe(c.primeira || "") || hoje(); p.ficha = { telefone: valorDe("clientes", E.clientes.f.find((f) => f.k === "telefone"), c.telefone), email: valorDe("clientes", { k: "email" }, c.email), documento: valorDe("clientes", { k: "documento" }, c.documento) };
+      // O que o cliente escreveu no formulário entra junto; o que foi dito agora vale mais.
+      for (const f of E.clientes.f) if (f.k !== "nome" && !p.ficha[f.k] && orc?.ficha?.[f.k]) p.ficha[f.k] = orc.ficha[f.k];
+      const dono = db.clientes.find((x) => norm(x.nome) === norm(campos.cliente)); if (dono && outroDoc(dono.documento, p.ficha.documento)) return { erro: DOIS(dono.nome), ver: ["clientes", dono] };
     }
     if (ent === "equipamentos" && campos.nome && !campos.categoria && catDe(campos.nome)) campos.categoria = catDe(campos.nome);
     if (ent === "agenda") { campos.tipo ||= "Reunião"; if (!campos.titulo) campos.titulo = campos.cliente ? `${campos.tipo} com ${campos.cliente}` : campos.tipo; }
@@ -88,6 +92,7 @@ export function preparar(a) {
   if (a.faz === "pagar") { if (ent !== "parcelas") return { erro: "Só parcelas e contas podem ser marcadas como pagas." }; if (r.pago) return { erro: `${r.descricao} já está paga.` }; p.data = dataDe(c.data || c.pago || "", true) || hoje(); if (p.data > hoje()) p.data = hoje(); const v = dinheiroDe(c.valor || 0); p.valor = v && v < r.valor ? v : r.valor; p.forma = valorDe(ent, F("forma"), c.forma) || r.forma || ""; linha(r.natureza === "Despesa" ? "Pago em" : "Recebido em", null, dia(p.data)); linha("Valor", null, brl(p.valor)); if (p.valor < r.valor) linha("Fica em aberto", null, brl(r.valor - p.valor)); if (p.forma) linha("Forma", null, p.forma); return p; }
   if (ent === "contratos" && assinado(r)) return { erro: "Este contrato já foi assinado, então não mudo pelo chat. Abra para fazer um aditivo ou corrigir.", ver: [ent, r] };
   if (ent === "orcamentos" && campos.etapa === "Fechado") return preparar({ faz: "criar", tipo: "contratos", orc: r, campos: { ...c, cliente: r.cliente } }); if (ent === "orcamentos" && campos.etapa === "Perdido") return { erro: "Para marcar como não fechado, abra o orçamento e diga o motivo.", ver: [ent, r] };
+  if (ent === "clientes" && campos.nome && noNomeDe({ ...r, nome: campos.nome }, r).length) return { erro: `Há dois clientes chamados ${r.nome}. Mude o nome pela ficha, para dizer quais contratos são de cada um.`, ver: [ent, r] };
   const barrado = fora.filter((k) => k in campos); for (const k of fora) delete campos[k];
   for (const f of e.f) if (f.k in campos) { if (String(r[f.k] ?? "") === String(campos[f.k])) delete campos[f.k]; else linha(f.nome, mostrar(f, r[f.k]), mostrar(f, campos[f.k])); }
   if (!p.linhas.length) return barrado.length ? { erro: "Isso eu não mudo pelo chat, porque mexe em valores ou vínculos. Abra para alterar.", ver: [ent, r] } : { erro: Object.keys(c).length ? `Em “${nomeDe(ent, r)}” já está assim, ou não entendi o novo valor.` : "O que você quer mudar?", ver: [ent, r] };
@@ -133,7 +138,7 @@ export function deTexto(t, dica = "") {
 }
 /* ---------- dados que não saem do sistema ---------- */
 export function mascarar(t) { const M = {}, n = {}; const troca = (s, re, k) => s.replace(re, (x) => { const c = `[${k}${(n[k] = (n[k] || 0) + 1)}]`; M[c] = x.trim(); return c; }); let s = String(t);
-  s = troca(s, /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "EMAIL"); s = troca(s, /\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, "CHAVE"); s = troca(s, /\b[\dA-Z]{2}\.?[\dA-Z]{3}\.?[\dA-Z]{3}\/[\dA-Z]{4}-?\d{2}\b|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/gi, "CPF"); s = s.replace(/\b(cpf|cnpj)([\s:]*)(\d{11}|[0-9A-Z]{12}\d{2})\b/gi, (x, a, b, d) => a + b + troca(d, /\w+/, "CPF")); s = troca(s, /(?:\+?55\s*)?\(?\b\d{2}\)?\s*9?\s?\d{4}[-\s.]?\d{4}\b/g, "TEL"); s = troca(s, /\b\d{11,14}\b/g, "CPF"); return [s, M]; }
+  s = troca(s, /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "EMAIL"); s = troca(s, /\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, "CHAVE"); s = troca(s, /\b[\dA-Z]{2}\.?[\dA-Z]{3}\.?[\dA-Z]{3}\/[\dA-Z]{4}-?\d{2}\b|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/gi, "CPF"); s = s.replace(/\b(cpf|cnpj)([\s:]*)(\d{11}|[0-9A-Z]{12}\d{2})\b/gi, (x, a, b, d) => a + b + troca(d, /\w+/, "CPF")); s = s.replace(/\b[0-9A-Z]{12}\d{2}\b/gi, (d) => (/[a-z]/i.test(d) && docCerto(d) ? troca(d, /\w+/, "CPF") : d)); s = troca(s, /(?:\+?55\s*)?\(?\b\d{2}\)?\s*9?\s?\d{4}[-\s.]?\d{4}\b/g, "TEL"); s = troca(s, /\b\d{11,14}\b/g, "CPF"); return [s, M]; }
 export const desmascarar = (x, M) => (typeof x === "string" ? x.replace(/\[(?:EMAIL|CHAVE|CPF|TEL)\d+\]/g, (k) => M[k] ?? "") : Array.isArray(x) ? x.map((y) => desmascarar(y, M)) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, desmascarar(v, M)])) : x);
 /* ---------- regras: resolvem os pedidos diretos sem IA ---------- */
 const PARA = new Set("cadastra cadastre cadastrar cria crie criar marca marque marcar agenda agende agendar muda mude mudar troca troque altera altere passa passe coloca coloque lanca lance adiciona adicione novo nova registra registre reuniao cliente contrato orcamento despesa receita parcela hoje amanha sexta segunda terca quarta quinta sabado domingo whatsapp instagram r por para o a ele ela dia mes ano apaga apague exclui remove quente morno frio".split(" "));

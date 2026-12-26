@@ -61,7 +61,7 @@ export const corDoLogo = (src) => new Promise((ok) => { const i = new Image(); i
 // Estilo do contrato. A folha é sempre branca, em qualquer fundo escolhido.
 export function vesteFolha(el, bruto) {
   const v = lerVisual(bruto), L = LETRAS[v.letra]; if (v.cor) { const t = tons(v.cor).claro; for (const [k, x] of [["--rx1", t.az], ["--rxc", t.azc], ["--rxl", mistura(t.az, "#ffffff", .6)], ["--rxf", t.pri], ["--rxs", t.sobre]]) el.style.setProperty(k, x); }
-  if (L) { carregaLetra(v.letra); el.style.setProperty("--tit", `"${L[1]}"`); el.style.setProperty("--titp", String(L[2])); el.style.setProperty("--titk", String(+(L[4] / .8).toFixed(3))); }
+  if (L) { carregaLetra(v.letra); el.style.setProperty("--tit", `"${L[1]}"`); el.style.setProperty("--titp", String(L[2])); el.style.setProperty("--titk", String(+(L[4] / 1.06).toFixed(3))); }
   if (v.capa !== "esquerda") el.classList.add("cp-" + v.capa); if (v.canto === "reto") el.classList.add("cp-reto"); return v;
 }
 // Site e Instagram da empresa, prontos para o rodapé.

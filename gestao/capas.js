@@ -1,7 +1,7 @@
 // O acabamento do PDF: capa, cabeçalho, papel timbrado e certificado de assinatura. O texto do documento não muda, só a roupa.
 import { h } from "./nucleo.js?v=40";
-import { vesteFolha, contatos, logotipo } from "../visual.js?v=68";
-export const ESTILOS_PDF = { cor: ["Cor cheia", "A cor da sua marca na capa inteira"], foto: ["Foto", "Uma foto sua abre o documento"], revista: ["Revista", "Branco, com título grande e faixa lateral"], classico: ["Clássico", "Tudo no centro, com moldura fina"], simples: ["Sem capa", "O texto começa na primeira página"] };
+import { vesteFolha, contatos, logotipo } from "../visual.js?v=69";
+export const ESTILOS_PDF = { cor: ["Cor da marca", "Um cartão com a cor da sua marca e os dados embaixo"], foto: ["Foto", "Uma foto sua abre o documento"], revista: ["Revista", "Branco, com título grande e faixa lateral"], classico: ["Clássico", "Tudo no centro, com moldura fina"], simples: ["Sem capa", "O texto começa na primeira página"] };
 export const TAMANHOS = { compacto: "Compacta", normal: "Normal", grande: "Grande" };
 export const PADRAO_P = { estilo: "cor", tam: "normal", quadros: true, cabeca: true, agua: false, rubrica: false, folha: "", topo: 150, baixo: 130 };
 const IMG = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, lim = (x, a, b, p) => { const n = Math.round(Number(x)); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : p; }, bool = (x, p) => (typeof x === "boolean" ? x : p);
@@ -20,7 +20,7 @@ function capa(P, o, tipo, nome, fatos) {
   const tit = h("div", { class: "pc-t" }, h("span", { class: "pc-k" }, tipo), h("h1", { style: `--tn:${Math.round(corpoNome(nome || tipo) * k)}px` }, nome || o.empresa || ""), o.numero && h("small", {}, `Nº ${o.numero}`));
   const F = fatos.length ? h("dl", { class: "pc-f" }, fatos.map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, b)))) : null, pe = h("p", { class: "pc-p" }, h("b", {}, o.empresa || ""), [V.frase, ...contatos(V).map((x) => x[0])].filter(Boolean).map((x) => h("span", {}, x)));
   if (foto) cx.append(h("img", { class: "fundo1", src: foto.src, alt: "", style: `object-position:50% ${Math.min(100, Math.max(0, Number(foto.y ?? 45) || 0))}%` }));
-  cx.append(h("div", { class: "pc-m" }, marca(o, ""), tit, F, pe)); return cx;
+  cx.append(h("div", { class: "pc-m" }, est === "cor" ? h("div", { class: "pc-c" }, marca(o, ""), tit) : [marca(o, ""), tit], F, pe)); return cx;
 }
 /* ---------- certificado ---------- */
 function certificado(o) {

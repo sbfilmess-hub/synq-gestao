@@ -1,6 +1,6 @@
 // PDF e impressão dos documentos. O PDF é montado aqui no aparelho, sem mandar nada para fora: o papel é desenhado numa folha A4 invisível e copiado linha a linha, com o texto selecionável.
 import { h } from "./nucleo.js?v=40";
-import { letraPronta } from "../visual.js?v=68";
+import { letraPronta } from "../visual.js?v=69";
 import { bt, fechar, janela, toast } from "./ui.js?v=40";
 import { moldura } from "./capas.js?v=40";
 
@@ -10,7 +10,7 @@ const base64 = async (u) => { const r = await fetch(u); if (!r.ok) throw new Err
 function carregar() {
   return pronto ||= Promise.all([
     window.jspdf || new Promise((ok, no) => { const s = document.createElement("script"); s.src = RAIZ + "jspdf-4.2.1.js"; s.onload = ok; s.onerror = () => no(new Error("biblioteca de PDF")); document.head.append(s); }),
-    ...["aleo-400", "aleo-700", "krona-400"].map((n) => base64(`${RAIZ}fontes/${n}.ttf`)),
+    ...["geist-400", "geist-600", "jost-300"].map((n) => base64(`${RAIZ}fontes/${n}.ttf`)),
   ]).then(([, ...F]) => F).catch((e) => { pronto = null; throw e; });
 }
 const cor = (c) => { const m = String(c).match(/[\d.]+/g)?.map(Number) || [0, 0, 0, 0]; if (/^color\(srgb/.test(c)) m.splice(0, 3, ...m.slice(0, 3).map((x) => Math.round(x * 255))); return { r: m[0], g: m[1], b: m[2], a: m[3] ?? 1 }; };
@@ -25,7 +25,7 @@ function linhas(no, cs, base) {
     let i = a; for (const ch of m[0]) { R.setStart(no, i); i += ch.length; R.setEnd(no, i); const r = R.getClientRects()[0]; if (r) junta(ch, r, i === b && esp); }   // palavra partida em duas linhas
   }
   const f = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, x = tela(1, 1).getContext("2d"); x.font = f; const M = x.measureText("Hg"), as = M.fontBoundingBoxAscent ?? parseFloat(cs.fontSize) * .95, de = M.fontBoundingBoxDescent ?? parseFloat(cs.fontSize) * .25;
-  return L.map((l) => ({ t: "txt", s: cs.textTransform === "uppercase" ? l.s.toUpperCase() : l.s, x: l.x, w: l.w, y0: l.top, y1: l.top + l.alt, y: l.top + (l.alt - as - de) / 2 + as, tam: parseFloat(cs.fontSize), fonte: /^"?krona/i.test(cs.fontFamily) ? "krona" : /^"?aleo/i.test(cs.fontFamily) ? "aleo" : "", forte: Number(cs.fontWeight) > 500, c: cor(cs.color), f }));
+  return L.map((l) => ({ t: "txt", s: cs.textTransform === "uppercase" ? l.s.toUpperCase() : l.s, x: l.x, w: l.w, y0: l.top, y1: l.top + l.alt, y: l.top + (l.alt - as - de) / 2 + as, tam: parseFloat(cs.fontSize), fonte: /^"?jost/i.test(cs.fontFamily) && Number(cs.fontWeight) < 350 ? "jost" : /^"?geist/i.test(cs.fontFamily) ? "geist" : "", forte: Number(cs.fontWeight) > 500, c: cor(cs.color), f }));
 }
 function colher(raiz) {
   const mc = raiz.querySelector(".ctr") || raiz.querySelector(".pcab"), hx = mc && getComputedStyle(mc).getPropertyValue("--rx1").trim(), tinta = /^#[0-9a-f]{6}$/i.test(hx) ? { r: parseInt(hx.slice(1, 3), 16), g: parseInt(hx.slice(3, 5), 16), b: parseInt(hx.slice(5, 7), 16) } : { r: 95, g: 37, b: 201 };   // as bolinhas das listas usam a cor da empresa
@@ -40,7 +40,7 @@ function colher(raiz) {
     }
     if (fig) { P.push({ t: el.localName, el, cs, ...r, corte }); if (!el.matches(".fundo1")) travas.push([r.y0, r.y1]); return; }
     if (cs.overflow === "hidden" && el !== raiz && !el.matches(".papel")) corte = r;
-    if (cs.display === "list-item" && cs.listStyleType !== "none") P.push({ t: "bola", c: tinta, x: r.x + 4.5, y0: r.y0, y: r.y0 + parseFloat(cs.paddingTop) + parseFloat(cs.lineHeight) / 2, r: 2.6 });
+    if (el.matches(".quadro1 li:not(.tit9)")) P.push({ t: "bola", c: tinta, x: r.x + 4.5, y0: r.y0, y: r.y0 + parseFloat(cs.paddingTop) + parseFloat(cs.lineHeight) / 2, r: 2.6 });
     if (el.matches(".it .sub2,.solto>div>p:first-child")) P.push({ t: "bola", c: tinta, x: r.x + 4.5, y0: r.y0, y: r.y0 + parseFloat(cs.lineHeight) / 2, r: 2.4 });
     for (const n of el.childNodes) if (n.nodeType === 3) { const L = linhas(n, cs, base); P.push(...L.map((l) => ({ ...l, corte }))); travas.push(...L.map((l) => [l.y0, l.y1])); } else if (n.nodeType === 1) anda(n, corte);
   };
@@ -82,12 +82,12 @@ const el0 = (p, a, b, x0, x1) => Math.abs(a - p.y0) < .5 && Math.abs(b - p.y1) <
 
 /* ---------- monta o arquivo ---------- */
 const folhaA4 = (partes) => { const f = h("div", { class: "a4x" }, partes); for (const p of f.querySelectorAll(".papel")) p.classList.add("a4"); return f; };
-const esperar = (cx) => Promise.all([document.fonts?.ready, ...["400 14px Aleo", "700 14px Aleo", "400 14px 'Krona One'"].map((f) => document.fonts?.load(f).catch(() => {})), ...[...cx.querySelectorAll("img")].map((i) => i.decode().catch(() => {}))]);
+const esperar = (cx) => Promise.all([document.fonts?.ready, ...["400 14px Geist", "600 14px Geist", "300 14px Jost"].map((f) => document.fonts?.load(f).catch(() => {})), ...[...cx.querySelectorAll("img")].map((i) => i.decode().catch(() => {}))]);
 export async function criarPdf(partes, { titulo = "Documento", rodape = "", autor = "", marca } = {}) {
   const M = moldura(marca || { pdf: { estilo: "simples", cabeca: false } }), F = await carregar(), cx = h("div", { class: "a4fora", "aria-hidden": "true", inert: true }, folhaA4(partes), M.cab && h("div", { class: "a4x a4cab" }, M.cab)); document.body.append(cx);
   try {
     await letraPronta(); await esperar(cx); const raiz = cx.firstElementChild, T = M.P.folha, CIMA = T ? M.P.topo : M.cab ? 104 : 54, BAIXO = T ? M.P.baixo : 78, D = colher(raiz), K = M.cab && colher(cx.querySelector(".a4cab")), G = paginar(D, !!raiz.querySelector(".capa1") && !T, CIMA, BAIXO), pdf = new window.jspdf.jsPDF({ unit: "pt", format: "a4", compress: true, putOnlyUsedFonts: true });
-    [["aleo", "normal"], ["aleo", "bold"], ["krona", "normal"]].forEach(([n, e], i) => { const a = `${n}-${e}.ttf`; pdf.addFileToVFS(a, F[i]); pdf.addFont(a, n, e); }); pdf.setProperties({ title: titulo, author: autor, creator: "SYNQ Gestão" });
+    [["geist", "normal"], ["geist", "bold"], ["jost", "normal"]].forEach(([n, e], i) => { const a = `${n}-${e}.ttf`; pdf.addFileToVFS(a, F[i]); pdf.addFont(a, n, e); }); pdf.setProperties({ title: titulo, author: autor, creator: "SYNQ Gestão" });
     const cache = new Map(); let n = 0; for (const p of [...D.P, ...(K?.P || [])]) if (p.t === "svg" || p.t === "img") p.fig = await (p.t === "svg" ? doSvg(p, cache) : daImg(p, n++)).catch(() => null);
     const alfa = (a) => pdf.setGState(new pdf.GState({ opacity: a })), pinta = (c) => { pdf.setFillColor(c.r, c.g, c.b); if (c.a < 1) alfa(c.a); }, tinta = cor(`rgb(${[1, 3, 5].map((i) => parseInt(M.cor.slice(i, i + 2), 16)).join()})`);
     const desenha = (P, g) => {
@@ -96,8 +96,8 @@ export async function criarPdf(partes, { titulo = "Documento", rodape = "", auto
         if (p.t === "txt" || p.t === "bola") { const m = p.t === "txt" ? (p.y0 + p.y1) / 2 : p.y; if (m < g.ini || m >= g.fim) continue; }
         if (p.t === "bola") { pdf.setFillColor(p.c.r, p.c.g, p.c.b); pdf.circle(p.x * PT, Y(p.y), p.r * PT, "F"); continue; }
         if (p.t === "txt") {
-          pdf.setFont(p.fonte || "aleo", p.fonte === "aleo" && p.forte ? "bold" : "normal"); pdf.setFontSize(p.tam * PT); const Mt = pdf.getFont().metadata, s = p.s.normalize("NFC");
-          if (!p.fonte || [...s].some((c) => c !== " " && !Mt.characterToGlyph(c.codePointAt(0)))) { const t = tela((p.w + 4) * 4, (p.y1 - p.y0) * 4), c = t.getContext("2d"); c.scale(4, 4); c.font = p.f; c.fillStyle = `rgb(${p.c.r},${p.c.g},${p.c.b})`; c.fillText(s, 0, p.y - p.y0); pdf.addImage(t.toDataURL("image/png"), "PNG", p.x * PT, Y(p.y0), (p.w + 4) * PT, (p.y1 - p.y0) * PT, undefined, "FAST"); continue; }   // letra que a fonte não tem (emoji, outro alfabeto) vai como figura
+          pdf.setFont(p.fonte || "geist", p.fonte === "geist" && p.forte ? "bold" : "normal"); pdf.setFontSize(p.tam * PT); const Mt = pdf.getFont().metadata, s = p.s.normalize("NFC");
+          if (!p.fonte || [...s].some((c) => c !== " " && !Mt.characterToGlyph(c.codePointAt(0)))) { const t = tela((p.w + 4) * 4, (p.y1 - p.y0) * 4), c = t.getContext("2d"); c.scale(4, 4); c.font = p.f; c.fillStyle = `rgb(${p.c.r},${p.c.g},${p.c.b})`; c.fillText(s, 0, p.y - p.y0, p.w + 1); pdf.addImage(t.toDataURL("image/png"), "PNG", p.x * PT, Y(p.y0), (p.w + 4) * PT, (p.y1 - p.y0) * PT, undefined, "FAST"); continue; }   // letra que a fonte não tem (emoji, outro alfabeto) vai como figura
           pdf.setTextColor(p.c.r, p.c.g, p.c.b); pdf.text(s, p.x * PT, Y(p.y), { charSpace: s.length > 1 ? (p.w * PT - pdf.getTextWidth(s)) / s.length : 0 }); continue;
         }
         const q = p.fig && p.fig.w ? p.fig : p, a = Math.max(p.y0, g.ini, p.corte?.y0 ?? -1e9), b = Math.min(p.y1, g.fim, p.corte?.y1 ?? 1e9), x0 = Math.max(0, p.x, p.corte?.x ?? 0), x1 = Math.min(LARG, p.x + p.w, p.corte ? p.corte.x + p.corte.w : LARG); if (b - a < .3 || x1 - x0 < .3) continue;
@@ -112,10 +112,10 @@ export async function criarPdf(partes, { titulo = "Documento", rodape = "", auto
       desenha(D.P.filter((p) => !(T && p.papel)), g);
       if (agua) { const w = 300, a = Math.min(300, w * agua.naturalHeight / agua.naturalWidth), l = a * agua.naturalWidth / agua.naturalHeight; alfa(.06); pdf.addImage(marca.logo, "PNG", (595.28 - l) / 2, (841.89 - a) / 2, l, a, "agua", "FAST"); alfa(1); }
       if (K && (g.topo || i)) desenha(K.P, { ini: 0, fim: 100, topo: 0 });
-      const pg = `${num} de ${folhas}`, y = T ? 841.89 - M.P.baixo * PT + 20 : 811; pdf.setFont("aleo", "normal"); pdf.setFontSize(8); pdf.setTextColor(110, 104, 122);
+      const pg = `${num} de ${folhas}`, y = T ? 841.89 - M.P.baixo * PT + 20 : 811; pdf.setFont("geist", "normal"); pdf.setFontSize(8); pdf.setTextColor(110, 104, 122);
       if (!T) { pdf.setFillColor(226, 221, 236); pdf.rect(60 * PT, 795, 595.28 - 120 * PT, .6, "F"); pdf.setFillColor(tinta.r, tinta.g, tinta.b); pdf.rect(60 * PT, 794.6, 34, 1.4, "F"); pdf.text(pdf.splitTextToSize(rodape || M.pe, M.P.rubrica ? 270 : 400)[0] || "", 60 * PT, y, { charSpace: 0 }); }
       if (M.P.rubrica) { pdf.text("Rubrica", 372, y, { charSpace: 0 }); pdf.setFillColor(150, 144, 162); pdf.rect(402, y + 1, 78, .5, "F"); }
-      pdf.setFont("aleo", "bold"); pdf.setTextColor(tinta.r, tinta.g, tinta.b); pdf.text(pg, 595.28 - 60 * PT - pdf.getTextWidth(pg), y, { charSpace: 0 });
+      pdf.setFont("geist", "bold"); pdf.setTextColor(tinta.r, tinta.g, tinta.b); pdf.text(pg, 595.28 - 60 * PT - pdf.getTextWidth(pg), y, { charSpace: 0 });
     });
     return { blob: pdf.output("blob"), paginas: G.length };
   } finally { cx.remove(); }

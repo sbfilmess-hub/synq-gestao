@@ -1,6 +1,6 @@
 // "Sua marca": logotipo, cor, letra, fundo e frases, com a prévia das páginas verdadeiras do cliente ao lado.
 import { h, cfg, db, hoje, somaDias, salvarCfg, resumoDe, daCasa, temGaleria, exemploG, galeria, perfilDe } from "./nucleo.js?v=40";
-import { LETRAS, CAPAS, PADRAO_V, lerVisual, siteLimpo, instaLimpo, carregaLetra, corDoLogo, contraste } from "../visual.js?v=68";
+import { LETRAS, CAPAS, PADRAO_V, lerVisual, siteLimpo, instaLimpo, carregaLetra, corDoLogo, contraste } from "../visual.js?v=69";
 import { ic, toast, tentar, bt, campo, cp, lerImagem, lerFotoLeve, perguntar, erroEm } from "./ui.js?v=40";
 import { exemploDoc, exemploPdf } from "./fichas.js?v=40";
 import { ESTILOS_PDF, TAMANHOS, PADRAO_P, lerPdf, lerFolha, guiaA4, moldura } from "./capas.js?v=40";

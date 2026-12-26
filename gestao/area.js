@@ -1,7 +1,7 @@
 // O que o cliente vê: a área dele (tudo em um link) e a página de avaliação.
 import { avisosArea } from "./avisosarea.js?v=40";
 import { $, h, brl, hoje, dias, qr, dia, diaDe, zap, DEMO, linkDe, abrirPortal, abrirPublico, linkGoogle } from "./nucleo.js?v=40";
-import { vestir, fundo, logotipo, contatos } from "../visual.js?v=68";
+import { vestir, fundo, logotipo, contatos } from "../visual.js?v=69";
 import { ic, toast, campo, cp, copiar, bt, janela } from "./ui.js?v=40";
 const certo = (k) => /^[\w-]{8,64}$/.test(k || ""), COD = /^[A-Za-z0-9]{24,64}$/, vivo = async (k) => { try { return COD.test(k) ? await abrirPublico(k) : null; } catch { return null; } };
 

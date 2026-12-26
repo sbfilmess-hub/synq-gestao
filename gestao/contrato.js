@@ -1,5 +1,5 @@
 // Criar e editar contrato: quatro passos curtos, com o resumo sempre à vista.
-import { $, h, brl, hoje, dia, dias, norm, soma, somaDias, somaMeses, FORMAS, E, cfg, db, todos, gravar, parcelasDe, totalDe, numeroNovo, fatiar, contratoNovo, salvarReg, eventoDe, ramoDe, servicoDe, servicoDito, jeitoDe, prazoDe, PERFIS, pode, novoId, vencida, fimPlano } from "./nucleo.js?v=40";
+import { $, h, brl, hoje, dia, dias, norm, soma, somaDias, somaMeses, FORMAS, E, cfg, db, todos, gravar, parcelasDe, totalDe, numeroNovo, fatiar, contratoNovo, salvarReg, eventoDe, ramoDe, servicoDe, servicoDito, jeitoDe, prazoDe, PERFIS, pode, novoId, vencida, fimPlano, outroDoc } from "./nucleo.js?v=40";
 import { ligarCep, ic, toast, tentar, bt, fechar, janela, perguntar, campo, cp, lista, erroEm, parado, colarDados, docCerto } from "./ui.js?v=40";
 import { camposM, faltam } from "./mensal.js?v=40";
 import { avisarData, fonte, verContrato, gerarDoc } from "./fichas.js?v=40";
@@ -20,9 +20,9 @@ export function formContrato(item = {}, orc, abreEm = 0) {   // abreEm: já most
   C.obs.in.setAttribute("aria-label", "Observações");
 
   /* 1. cliente */
-  const FD = orc?.ficha || {}, soDoc = (v) => String(v || "").toUpperCase().replace(/[^0-9A-Z]/g, ""), de = fonte(item.cliente);
+  const FD = orc?.ficha || {}, de = fonte(item.cliente);
   // Mesmo nome e outro CPF: quem preencheu o formulário não é o cliente que já estava cadastrado.
-  const outraPessoa = (x) => !!(novo && x.id && x.documento && FD.documento && soDoc(x.documento) !== soDoc(FD.documento)), deFora = outraPessoa(de);
+  const outraPessoa = (x) => !!(novo && x.id && outroDoc(x.documento, FD.documento)), deFora = outraPessoa(de);
   const fc = novo ? Object.fromEntries(CAD.map((k) => [k, campo(E.clientes.f.find((f) => f.k === k), FD[k] || (!deFora && de[k]) || (k !== "numero" && orc?.[k]) || "")])) : {};
   ligarCep(fc); let ligado = de.id || "", verDados = false;
   const cartao = h("div", { class: "cl1", role: "status" }), nomes = { telefone: "telefone", email: "e-mail", documento: "CPF/CNPJ" };
@@ -35,7 +35,7 @@ export function formContrato(item = {}, orc, abreEm = 0) {   // abreEm: já most
     cartao.hidden = !n;
   };
   // Trocou de cliente: os dados do anterior nunca vão parar no cadastro do outro.
-  C.cliente.in.addEventListener("change", () => { const x = fonte(C.cliente.ler()); if (novo && (x.id || "") !== ligado) { if (x.id) for (const k in fc) fc[k].por(x[k] || ""); else if (ligado) for (const k in fc) fc[k].por(FD[k] || ""); ligado = x.id || ""; verDados = false; } pintaCl(); resumir(); });
+  C.cliente.in.addEventListener("change", () => { const x = fonte(C.cliente.ler()); if (novo && (x.id || "") !== ligado) { if (x.id) { const f = outraPessoa(x) ? {} : FD; for (const k in fc) fc[k].por(f[k] || x[k] || ""); } else if (ligado) for (const k in fc) fc[k].por(FD[k] || ""); ligado = x.id || ""; verDados = false; } pintaCl(); resumir(); });
   C.cliente.in.addEventListener("input", () => { pintaCl(); resumir(); });
   const colar = novo && colarDados((x) => { if (x.nome && !C.cliente.ler()) { C.cliente.por(x.nome); C.cliente.in.dispatchEvent(new Event("change")); } for (const k in fc) if (x[k]) fc[k].por(x[k]); if (x.data && !C.data.ler()) { C.data.por(x.data); C.data.in.dispatchEvent(new Event("input", { bubbles: true })); } if (x.local && !C.local.ler()) C.local.por(x.local); verDados = true; pintaCl(); resumir(); });
   const s2 = marca(item.segundo?.nome), S = { nome: campo({}, item.segundo?.nome), documento: campo({ k: "documento" }, item.segundo?.documento), telefone: campo({ t: "tel", k: "telefone" }, item.segundo?.telefone) }, cxS = h("div", { class: "campos" }, cp("Nome", S.nome, 1), cp("CPF", S.documento), cp("Telefone", S.telefone));

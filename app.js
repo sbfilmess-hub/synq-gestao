@@ -1,6 +1,6 @@
 import { firebaseConfig, googleDriveConfig } from "./firebase-config.js";
 import { fecharLink, abrirLink, chaveDaSenha } from "./fechadura.js?v=68";
-import { vestir, fundo, logotipo, contatos } from "./visual.js?v=68";
+import { vestir, fundo, logotipo, contatos } from "./visual.js?v=69";
 import { lerFotos, urlFoto, gradeFotos, abrirFoto, painelBaixar } from "./fotos.js?v=68";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";

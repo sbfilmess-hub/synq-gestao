@@ -12,8 +12,7 @@ import { sup } from "./suporte.js?v=40";
 export const ehComeco = () => sess.papel === "dono" && cfg.comeco !== false && !db.contratos.length && !db.parcelas.length;
 const doContrato = (c) => ({ fechado: hoje(), data: "", hora: "", fim: "", local: "", origem: "", obs: "", produto: "", servico: servicoDe(c.tipo), numero: numeroNovo(), desconto: 0, vendas: [], titulo: [c.tipo, c.cliente].filter(Boolean).join(" "), itens: c.total ? [{ nome: c.tipo || "Serviço contratado", valor: c.total }] : [], ...c });
 // Um formulário curto. "monta" devolve o que falta fazer depois de gravar, ou nada se algum campo precisa de correção.
-function curto(titulo, dica, C, botao, faz1) { if (vencida() && !Object.values(PEDIDOS).some((p) => p[0] === titulo)) return toast(fimPlano(), "erro");   // sair com os dados funciona mesmo com o teste acabado
- 
+function curto(titulo, dica, C, botao, faz1) {
   let indo = false; const ok = h("button", { class: "bt p" }, botao), d = janela(titulo, h("form", { onsubmit: async (e) => { e.preventDefault(); if (indo) return; indo = true; ok.disabled = true; try { await faz1(() => fechar(d)); } finally { indo = false; ok.disabled = false; } } },
     h("p", { class: "txt" }, dica), h("div", { class: "campos" }, C), h("div", { class: "pe" }, bt("Cancelar", () => fechar(d), "vai"), ok)));
 }
@@ -45,7 +44,7 @@ function parcelas() {
   });
 }
 export const caminhos = () => h("section", { class: "bloco com1", "aria-labelledby": "h-com" }, h("div", { class: "bt0" }, h("h2", { id: "h-com" }, "O que você quer resolver hoje?"), h("button", { class: "limpar", onclick: () => tentar(() => salvarCfg({ comeco: false })) }, "Agora não")),
-  h("div", { class: "tres" }, [["contratos", "Enviar um contrato", "O cliente lê e assina pelo celular", contrato], temGaleria() && faz("filme") && ["producao", "Receber pedido de alteração em um filme", "O cliente marca o segundo exato", ajuste], ["parcelas", "Organizar parcelas", "Cada vencimento no seu lugar", parcelas]].filter(Boolean).map(([i, t, s, f]) => h("button", { type: "button", class: "bloco atalho", onclick: f }, h("i", {}, ic(i)), h("b", {}, t), h("small", {}, s)))));
+  h("div", { class: "tres" }, [["contratos", "Enviar um contrato", "O cliente lê e assina pelo celular", contrato], temGaleria() && faz("filme") && ["producao", "Receber pedido de alteração em um filme", "O cliente marca o segundo exato", ajuste], ["parcelas", "Organizar parcelas", "Cada vencimento no seu lugar", parcelas]].filter(Boolean).map(([i, t, s, f]) => h("button", { type: "button", class: "bloco atalho", onclick: () => (vencida() ? toast(fimPlano(), "erro") : f()) }, h("i", {}, ic(i)), h("b", {}, t), h("small", {}, s)))));
 
 /* ---------- cancelar e sair ---------- */
 const PEDIDOS = { cancelar: ["Cancelar assinatura", "Pedido para cancelar a assinatura."], sair: ["Sair com os meus dados", "Pedido para sair do SYNQ levando os dados."] };
