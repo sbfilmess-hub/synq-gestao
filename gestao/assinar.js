@@ -2,7 +2,7 @@
 import { h, brl, cfg, conta, sess, semPlano } from "./nucleo.js?v=41";
 import { bt, campo, cp, fechar, janela, perguntar, toast } from "./ui.js?v=41";
 
-const FORMAS = [["pix", "Pix automático", "Você autoriza uma vez no aplicativo do banco e o valor sai da conta todo mês. Sem a autorização, você paga cada mês por aqui."], ["credito", "Cartão de crédito", "O valor é cobrado no cartão todo mês, sem você precisar fazer nada."]];
+const FORMAS = [["pix", "Pix", "Se a página de pagamento mostrar o Pix Automático, você autoriza uma vez e o valor sai da conta todo mês. Sem ele, você paga cada mês por aqui."], ["credito", "Cartão de crédito", "O valor é cobrado no cartão todo mês, sem você precisar fazer nada."]];
 const pede = async (rota, x = {}) => { try { return await conta.cobranca(rota, x); } catch (e) { console.error(rota, e.message); toast(/\s/.test(e.message) && !/fetch|network/i.test(e.message) ? e.message : navigator.onLine ? "Não consegui agora. Tente de novo em alguns minutos." : "Sem internet.", "erro"); } };
 const opcoes = (nome, tit, L, atual) => h("div", {}, h("h3", { id: "as-" + nome }, tit), h("div", { class: "pac1", role: "radiogroup", "aria-labelledby": "as-" + nome }, L.map(([k, t, s, v], i) => h("label", {}, h("input", { type: "radio", name: nome, value: k, required: true, checked: atual ? atual === k : !i }), h("span", {}, h("b", {}, t), v && h("strong", {}, v), h("small", {}, s))))));
 

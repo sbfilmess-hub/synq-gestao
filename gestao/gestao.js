@@ -564,7 +564,7 @@ const synq = () => { const m = h("div", { class: "synq", role: "img", "aria-labe
 const logo = () => (cfg.logo && vivo ? h("img", { class: "logo", src: cfg.logo, alt: cfg.empresa }) : h("span", { class: "logo" }, cfg.empresa));
 const irConversa = (id) => { vista.neg = "c"; irPara(id); location.hash = "#/assinantes"; desenhar(); };
 // Toque em uma notificação: abre o lugar certo.
-const irAviso = (x) => { const [k, id] = x.split(":"); if (k === "empresas" && sess.admin) { vista.neg = "e"; location.hash = "#/assinantes"; desenhar(); } else if (k === "conversa" && sess.admin) irConversa(id); else if (menuDe().some((m) => m[0] === k)) location.hash = "#/" + k; };
+const irAviso = (x) => { const [k, id] = x.split(":"); if (k === "empresas" && sess.admin) { vista.neg = "e"; location.hash = "#/assinantes"; desenhar(); } else if (k === "conversa" && sess.admin) irConversa(id); else if (k === "plano" && sess.papel === "dono") location.hash = "#/ajustes/p"; else if (menuDe().some((m) => m[0] === k)) location.hash = "#/" + k; };
 // Mensagens não lidas, no menu.
 const seloMenu = () => {
   const n = novas(), poe = (k, q, t, forte) => { const a = $(`.lado a[data-k="${k}"]`); if (!a) return; a.querySelector("em")?.remove(); if (q) a.append(h("em", { class: forte ? "" : "leve", "aria-label": `${q} ${t}`, title: `${q} ${t}` }, q > 99 ? "99+" : q)); };
