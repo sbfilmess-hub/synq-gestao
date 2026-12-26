@@ -1,7 +1,7 @@
 // Quadro visual: tela livre com textos, notas, imagens, ideias, grupos, paletas e galerias, ligados por linhas.
 // O mesmo desenho serve para editar (quadros.js) e para o cliente ver pelo link, só para leitura (publico.js).
-import { h } from "./nucleo.js?v=41";
-import { ic, bi, bt, janela, fechar, toast, parado, copiar } from "./ui.js?v=41";
+import { h } from "./nucleo.js?v=42";
+import { ic, bi, bt, janela, fechar, toast, parado, copiar } from "./ui.js?v=42";
 const NS = "http://www.w3.org/2000/svg", S = (t, a = {}, ...k) => { const e = document.createElementNS(NS, t); for (const [n, v] of Object.entries(a)) e.setAttribute(n, v); e.append(...k); return e; };
 export const TIPOS_Q = { texto: ["Texto", "texto", 420, 60], nota: ["Nota", "notas", 280, 150], imagem: ["Imagem", "foto", 320, 260], ideia: ["Ideia", "ideia", 280, 170], grupo: ["Grupo", "grupo", 620, 420], paleta: ["Paleta", "paleta", 320, 170], galeria: ["Galeria", "camadas", 260, 300] };
 const TAM = { min: 90, max: 2400 }, idN = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10), clona = (x) => JSON.parse(JSON.stringify(x)), prende = (v, a, b) => Math.min(b, Math.max(a, v));

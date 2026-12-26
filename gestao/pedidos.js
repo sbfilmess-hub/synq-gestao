@@ -1,8 +1,8 @@
 // O chat entende um pedido e prepara a mudança. Aqui ficam a leitura do texto, a conferência de cada campo e a gravação.
 // Nada é salvo sem passar por preparar(): valor, data, nome e permissão são conferidos aqui, nunca pela IA.
-import { E, ops, db, norm, hoje, somaDias, despesas, MESL, dia, brl, lerValor, cfg, funil, colunas, ehFinal, gravar, anotar, novo, salvarReg, paraLixeira, contratoNovo, fatiar, numeroNovo, lancar, pagarParcela, servicoDe, outroDoc, noNomeDe, CATS_EQ } from "./nucleo.js?v=41";
-import { lerColado, docCerto, docFmt } from "./ui.js?v=41";
-import { catDe } from "./equipamentos.js?v=41";
+import { E, ops, db, norm, hoje, somaDias, despesas, MESL, dia, brl, lerValor, cfg, funil, colunas, ehFinal, gravar, anotar, novo, salvarReg, paraLixeira, contratoNovo, fatiar, numeroNovo, lancar, pagarParcela, servicoDe, outroDoc, noNomeDe, CATS_EQ } from "./nucleo.js?v=42";
+import { lerColado, docCerto, docFmt } from "./ui.js?v=42";
+import { catDe } from "./equipamentos.js?v=42";
 export const TIPOS = ["clientes", "orcamentos", "contratos", "agenda", "producao", "parcelas", "equipamentos", "produtos", "notas"];
 // O que nunca muda pelo chat: vínculos internos, números e o que só vale com assinatura.
 const FORA = { contratos: ["numero", "galeria", "status", "total", "cliente", "servico"], parcelas: ["contrato", "pago"], orcamentos: ["numero", "motivo"], producao: ["entregue"], clientes: ["criado"], agenda: ["repete"] };

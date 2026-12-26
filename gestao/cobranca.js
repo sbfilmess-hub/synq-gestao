@@ -1,9 +1,9 @@
 // Cobrança com baixa automática. A empresa liga a própria conta no Asaas, no Mercado Pago ou na InfinitePay; o dinheiro vai direto para ela.
 // As chaves ficam no servidor (nuvem/_worker.js) e nunca voltam para a tela. Aqui só existe o nome da conta e o link de cada parcela.
-import { DEMO, h, brl, dia, hoje, cfg, pode, sess, conta, db, gere, vencida, salvarCfg, salvarReg, parcelasDe, pagarParcela, FORMAS, iso } from "./nucleo.js?v=41";
-import { cobAtiva, cobLigada, temCob, linkVale, linkServe, contas, meioDe, cartaoEnc } from "./encargos.js?v=41";
+import { DEMO, h, brl, dia, hoje, cfg, pode, sess, conta, db, gere, vencida, salvarCfg, salvarReg, parcelasDe, pagarParcela, FORMAS, iso } from "./nucleo.js?v=42";
+import { cobAtiva, cobLigada, temCob, linkVale, linkServe, contas, meioDe, cartaoEnc } from "./encargos.js?v=42";
 export { cobAtiva, linkVale, linkServe };
-import { bt, campo, cp, janela, fechar, perguntar, tentar, toast, ic, selo, cart, copiar } from "./ui.js?v=41";
+import { bt, campo, cp, janela, fechar, perguntar, tentar, toast, ic, selo, cart, copiar } from "./ui.js?v=42";
 export const SERVS = {
   infinitepay: { n: "InfinitePay", i: "raio", tem: ["Pix", "Crédito", "Apple Pay"], r: "Precisa apenas do nome da sua conta.", bt: "Usar minha InfiniteTag", campo: "Sua InfiniteTag", ex: "suaempresa", site: "https://www.infinitepay.io/taxas", custo: "Pix sem tarifa. Cartão com tarifa.",
     p: ["No aplicativo da InfinitePay, abra Configurações do Checkout e ligue o checkout integrado.", "Digite aqui a sua InfiniteTag, o nome que começa com $."] },

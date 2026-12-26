@@ -1,4 +1,4 @@
-import { NOVOS, JEITO_NOVO } from "./ramos-novos.js?v=41";
+import { NOVOS, JEITO_NOVO } from "./ramos-novos.js?v=42";
 // Os ramos que o sistema atende e o que cada um usa. Só dados: quem decide o que aparece é o nucleo.js.
 // tipos: os tipos de trabalho do ramo. tb: tipos que ele também vende, mas que não dizem qual é o ramo.
 // sem: telas que começam escondidas. campos: o que só este ramo pergunta no contrato (vai para {chave} no documento).

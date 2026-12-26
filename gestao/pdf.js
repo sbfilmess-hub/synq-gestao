@@ -1,8 +1,8 @@
 // PDF e impressão dos documentos. O PDF é montado aqui no aparelho, sem mandar nada para fora: o papel é desenhado numa folha A4 invisível e copiado linha a linha, com o texto selecionável.
-import { h } from "./nucleo.js?v=41";
+import { h } from "./nucleo.js?v=42";
 import { letraPronta } from "../visual.js?v=69";
-import { bt, fechar, janela, toast } from "./ui.js?v=41";
-import { moldura } from "./capas.js?v=41";
+import { bt, fechar, janela, toast } from "./ui.js?v=42";
+import { moldura } from "./capas.js?v=42";
 
 const LARG = 794, ALT = 1123, PT = 595.28 / LARG, RAIZ = new URL("../vendor/", import.meta.url).href;
 let pronto = null;

@@ -1,7 +1,7 @@
 // Página que o cliente abre para aprovar as peças: uma por vez, com Aprovar ou Pedir ajuste. Não pede senha.
 // O que ele marca fica guardado no aparelho até enviar. Tudo que veio de fora entra na tela como texto puro.
-import { h, dia, zap, publicos } from "./nucleo.js?v=41";
-import { ic, bt, toast, vigiar } from "./ui.js?v=41";
+import { h, dia, zap, publicos } from "./nucleo.js?v=42";
+import { ic, bt, toast, vigiar } from "./ui.js?v=42";
 
 const CH = (t) => "aprov-" + t.slice(0, 12), ler = (t) => { try { return JSON.parse(localStorage.getItem(CH(t))) || {}; } catch { return {}; } }, guarda = (t, x) => { try { localStorage.setItem(CH(t), JSON.stringify({ ...ler(t), ...x })); } catch {} };
 const seguro = (u) => { try { return new URL(u).protocol === "https:" ? u : ""; } catch { return ""; } }, figura = (s) => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s || "") || /^img\//.test(s || "");

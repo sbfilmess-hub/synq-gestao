@@ -1,7 +1,7 @@
 // "Como funciona": cada tela tem um tutorial animado, com uma cena curta por função. É desenhado na hora, sem vídeo para baixar.
 // Cena: [título, explicação, tipo, ...dados]. O que está entre “ ” e os nomes de botão existem na tela: video/testes/tutorial.mjs confere.
-import { h, brl } from "./nucleo.js?v=41";
-import { ic, bt, janela } from "./ui.js?v=41";
+import { h, brl } from "./nucleo.js?v=42";
+import { ic, bt, janela } from "./ui.js?v=42";
 export const CENAS = {
   inicio: [
     ["Veja o que pede atenção", "Em “Precisa de você” aparece o que está parado: contrato sem assinatura, parcela vencida, entrega chegando. Toque para resolver.", "acao", "Contrato de Ana Lima|Esperando assinatura", "Lembrar", "Parado", "Lembrado"],

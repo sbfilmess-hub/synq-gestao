@@ -1,10 +1,10 @@
 // O jeito de falar do dia a dia. Lê o pedido antes das regras diretas, sem IA: tira a gentileza, entende abreviação, apelido e frase solta.
 // Devolve { r } (uma resposta), { acoes } (algo para conferir e salvar), { ir } (uma tela) ou null, quando não é com ele.
-import { h, db, cfg, norm, brl, dia, hoje, soma, receitas, despesas, situacao, colunas, linkDe, mostra } from "./nucleo.js?v=41";
-import { nomeCob } from "./encargos.js?v=41";
-import { bt, copiar } from "./ui.js?v=41";
-import { ver, abreZap, fonte, cobrar, formContrato, lembrar, gerarDoc } from "./fichas.js?v=41";
-import { achar, nomeEm, dataDe, horaDe, dinheiroDe, camposEm, FORMA, regras } from "./pedidos.js?v=41";
+import { h, db, cfg, norm, brl, dia, hoje, soma, receitas, despesas, situacao, colunas, linkDe, mostra } from "./nucleo.js?v=42";
+import { nomeCob } from "./encargos.js?v=42";
+import { bt, copiar } from "./ui.js?v=42";
+import { ver, abreZap, fonte, cobrar, formContrato, lembrar, gerarDoc } from "./fichas.js?v=42";
+import { achar, nomeEm, dataDe, horaDe, dinheiroDe, camposEm, FORMA, regras } from "./pedidos.js?v=42";
 
 /* ---------- arruma a frase ---------- */
 const TROCA = [[/\bvcs?\b/gi, "você"], [/\bhj\b/gi, "hoje"], [/\b(?:amnh?|amanh)\b(?!ã)/gi, "amanhã"], [/\b(?:qto|qnto|qnt|qt)\b/gi, "quanto"], [/\bqtos\b/gi, "quantos"], [/\bqdo\b/gi, "quando"], [/\bqm\b/gi, "quem"], [/\bpq\b/gi, "por que"], [/\btb[mn]?\b/gi, "também"], [/\b(?:pfv|pf|plis|pls)\b,?/gi, ""], [/\b(?:msg|msn|mensage)\b/gi, "mensagem"], [/\b(?:zap|zapzap|whats|wpp|wats)\b/gi, "whatsapp"], [/\bor[cç]am[ne]*to\b/gi, "orçamento"], [/\bcontarto\b|\bcontato(?= (?:da|do|de) .*(?:assin|pdf))/gi, "contrato"], [/\bagen?dna\b/gi, "agenda"], [/\breun[iã]+[oã]o?\b/gi, "reunião"], [/\bmeio[- ]dia\b/gi, "12h"], [/\bmeia[- ]noite\b/gi, "00h"], [/\b(\d{1,2})(?:h| horas?)? e meia\b/gi, "$1:30"], [/\b(\d{1,2}) ?hrs?\b/gi, "$1h"], [/\bpagaram\b/gi, "pagou"], [/\bquitaram\b/gi, "quitou"], [/\bfecharam\b/gi, "fechou"], [/\bassinaram\b/gi, "assinou"]];

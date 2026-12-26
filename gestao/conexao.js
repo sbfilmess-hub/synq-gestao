@@ -1,8 +1,8 @@
 // Conexão com o Claude e o ChatGPT. A pessoa escolhe se a IA apenas consulta ou se também cadastra. Quem cuida disso é o servidor (nuvem/_worker.js).
-import { pode, DEMO, h, sess, gere, conta, db, ENTS } from "./nucleo.js?v=41";
-import { bt, janela, fechar, perguntar, tentar, copiar, toast, ic, selo, cart } from "./ui.js?v=41";
-import { opcoes } from "./perfil.js?v=41";
-import { ver } from "./fichas.js?v=41";
+import { pode, DEMO, h, sess, gere, conta, db, ENTS } from "./nucleo.js?v=42";
+import { bt, janela, fechar, perguntar, tentar, copiar, toast, ic, selo, cart } from "./ui.js?v=42";
+import { opcoes } from "./perfil.js?v=42";
+import { ver } from "./fichas.js?v=42";
 const ENDERECO = "https://synqgestao.com.br/ia", COMANDO = "claude mcp add --transport http synq " + ENDERECO;
 const PASSOS = {
   Claude: { i: "raio", p: ["No Claude, abra Personalizar e depois Conectores.", "Escolha adicionar um conector personalizado. O nome é SYNQ Gestão, e o endereço é o que está aqui em cima.", "Clique em Conectar. O SYNQ abre e pergunta o que você quer liberar.", "Pronto. Peça, por exemplo: cadastre a Ana Souza e crie um orçamento de casamento de 4.500 reais."], n: "Funciona no site, no computador e no celular. No plano gratuito, o Claude aceita um conector próprio. Nos planos Team e Enterprise, quem adiciona é o dono da conta." },

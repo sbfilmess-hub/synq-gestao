@@ -1,10 +1,10 @@
 // O negócio de quem administra a plataforma: assinaturas, cobranças, interessados e dinheiro.
 // Tudo o que é seu fica em "negocio", que nenhuma empresa lê. O cadastro da empresa guarda só nome, situação e validade.
-import { DEMO, h, iso, brl, hoje, dia, MESES, norm, soma, somaDias, somaMeses, dias, sess, cfg, conta as K, linkDe, novoId, pixCodigo, qr, trocarTexto, zap, FORMAS } from "./nucleo.js?v=41";
-import { telaConversas, conversarCom, novas, sup, irPara, semResposta, enviarPara, PRONTAS } from "./suporte.js?v=41";
-import { iniciais } from "./fichas.js?v=41";
-import { AZUL, FERRO, barrasV, barrasH, linhas } from "./graficos.js?v=41";
-import { ic, toast, tentar, bt, bi, bz, selo, fechar, janela, perguntar, campo, cp, secao, lista, copiar } from "./ui.js?v=41";
+import { DEMO, h, iso, brl, hoje, dia, MESES, norm, soma, somaDias, somaMeses, dias, sess, cfg, conta as K, linkDe, novoId, pixCodigo, qr, trocarTexto, zap, FORMAS } from "./nucleo.js?v=42";
+import { telaConversas, conversarCom, novas, sup, irPara, semResposta, enviarPara, PRONTAS } from "./suporte.js?v=42";
+import { iniciais } from "./fichas.js?v=42";
+import { AZUL, FERRO, barrasV, barrasH, linhas } from "./graficos.js?v=42";
+import { ic, toast, tentar, bt, bi, bz, selo, fechar, janela, perguntar, campo, cp, secao, lista, copiar } from "./ui.js?v=42";
 
 let ir = () => {}, S = null, P = null, falta = false, V = { aba: "v", sit: "", etapa: "", ano: hoje().slice(0, 4), nat: "" };
 export const esquecerNegocio = () => { S = P = null; falta = false; };
@@ -96,7 +96,7 @@ const lancaPago = async (e, id, x, l, situacao = {}, minimo = "") => { const ant
 // Dias de acesso depois da próxima cobrança: quem paga em dia não trava enquanto o painel não é aberto. Não acumula de um mês para o outro.
 const FOLGA = 5; let liberando = false;
 // Assinaturas pagas pelo Asaas: libera o acesso e avisa o servidor. O lançamento tem número fixo, então repetir não renova duas vezes.
-// shortcut: só libera com o sistema aberto por quem administra, dar ao servidor uma chave do Firebase quando houver muitos assinantes.
+// O servidor libera sozinho quando tem a conta de serviço do Firebase. Aqui fica o que ele não conseguiu.
 export async function liberarPagos() {
   if (liberando) return; liberando = true;
   try {

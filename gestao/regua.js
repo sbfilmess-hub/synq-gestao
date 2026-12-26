@@ -1,12 +1,12 @@
 // Central de cobranças pelo WhatsApp. O sistema escolhe quem cobrar hoje, escreve a mensagem e prepara o link ou o Pix.
 // O envio é um toque da empresa, pelo próprio WhatsApp dela: não há robô, custo por mensagem nem risco de bloqueio por automação.
-import { h, brl, cfg, db, dia, hoje, dias, norm, zap, gere, vencida, salvarCfg, salvarReg, trocarTexto, pixCodigo } from "./nucleo.js?v=41";
-import { bt, bi, ic, janela, fechar, tentar, toast, selo, copiar } from "./ui.js?v=41";
-import { contas, resumoC, meioDe } from "./encargos.js?v=41";
-import { cobAtiva, linkVale, linkDaParcela } from "./cobranca.js?v=41";
-import { adiar } from "./adiar.js?v=41";
-import { avisarCliente } from "./avisocliente.js?v=41";
-import { abreZap, abrir, fonte, cobrar } from "./fichas.js?v=41";
+import { h, brl, cfg, db, dia, hoje, dias, norm, zap, gere, vencida, salvarCfg, salvarReg, trocarTexto, pixCodigo } from "./nucleo.js?v=42";
+import { bt, bi, ic, janela, fechar, tentar, toast, selo, copiar } from "./ui.js?v=42";
+import { contas, resumoC, meioDe } from "./encargos.js?v=42";
+import { cobAtiva, linkVale, linkDaParcela } from "./cobranca.js?v=42";
+import { adiar } from "./adiar.js?v=42";
+import { avisarCliente } from "./avisocliente.js?v=42";
+import { abreZap, abrir, fonte, cobrar } from "./fichas.js?v=42";
 const OPCOES = [-7, -3, -1, 0, 1, 3, 7, 15, 30], nomeE = (n) => (n < 0 ? `${-n} ${n === -1 ? "dia" : "dias"} antes` : n ? `${n} ${n === 1 ? "dia" : "dias"} depois` : "No dia");
 const quando = (n) => (n < -1 ? `Vence em ${-n} dias` : n === -1 ? "Vence amanhã" : !n ? "Vence hoje" : n === 1 ? "Venceu ontem" : `Venceu há ${n} dias`);
 const avisosDe = (p) => (Array.isArray(p.cobrancas) ? p.cobrancas : []), etapa = (n) => Math.max(...(cfg.cobDias || []).filter((x) => x <= n));
